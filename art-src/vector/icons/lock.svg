@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: lock</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="white">
+    <rect x="16.16" y="30.08" width="31.68" height="23.04" rx="2" ry="2" fill="#1c1b1f"/>
+    <path d="M 21.92 29.6 A 10.08 10.08 0 0 1 42.08 29.6" fill="none" stroke="#1c1b1f" stroke-width="5.28" stroke-linecap="round"/>
+  </g>
+</svg>

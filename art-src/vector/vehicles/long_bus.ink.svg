@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="100" viewBox="0 0 290 100">
+  <title>Vehicle: long_bus (inkable base)</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="body_fill" data-role="neutral_body">
+    <rect x="1.5" y="1.5" width="287" height="97" rx="14" ry="14" fill="#dfe2e6"/>
+  </g>
+  <g id="body_outline" data-role="neutral_dark">
+    <rect x="3.5" y="3.5" width="283" height="93" rx="12" ry="12" fill="none" stroke="#3e4837" stroke-width="4"/>
+  </g>
+  <g id="bus_roof_fill" data-role="ink_primary">
+    <rect x="73.25" y="15.08" width="132.02" height="69.84" rx="12" ry="12" fill="#416392"/>
+  </g>
+  <g id="bus_roof_outline" data-role="ink_outline">
+    <rect x="73.75" y="15.58" width="131.02" height="68.84" rx="11.5" ry="11.5" fill="none" stroke="#2c4363" stroke-width="1"/>
+  </g>
+  <g id="bus_side_bands" data-role="ink_primary">
+    <rect x="73.25" y="4.9" width="132.02" height="12.61" rx="2" ry="2" fill="#416392"/>
+    <rect x="73.25" y="82.5" width="132.02" height="12.61" rx="2" ry="2" fill="#416392"/>
+  </g>
+  <g id="ink_symbol" data-role="ink_on" data-dynamic="logical_shape">
+    <circle cx="139.26" cy="50" r="20.95" fill="#fffdf8"/>
+  </g>
+  <g id="pod_1_fill" data-role="neutral_body_shade">
+    <rect x="104.82" y="36.42" width="17.22" height="27.16" rx="2" ry="2" fill="#c4c7ca"/>
+  </g>
+  <g id="pod_1_outline" data-role="neutral_dark">
+    <rect x="105.32" y="36.92" width="16.22" height="26.16" rx="1.5" ry="1.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+  </g>
+  <g id="pod_2_fill" data-role="neutral_body_shade">
+    <rect x="150.74" y="36.42" width="17.22" height="27.16" rx="2" ry="2" fill="#c4c7ca"/>
+  </g>
+  <g id="pod_2_outline" data-role="neutral_dark">
+    <rect x="151.24" y="36.92" width="16.22" height="26.16" rx="1.5" ry="1.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+  </g>
+  <g id="pod_3_fill" data-role="neutral_body_shade">
+    <rect x="196.66" y="36.42" width="17.22" height="27.16" rx="2" ry="2" fill="#c4c7ca"/>
+  </g>
+  <g id="pod_3_outline" data-role="neutral_dark">
+    <rect x="197.16" y="36.92" width="16.22" height="26.16" rx="1.5" ry="1.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+  </g>
+  <g id="long_bus_seams" data-role="neutral_dark" data-preview-opacity="0.45">
+    <line x1="87.6" y1="13.14" x2="87.6" y2="86.86" stroke="#3e4837" stroke-width="3.4" stroke-linecap="round" opacity="0.45"/>
+    <line x1="225.36" y1="13.14" x2="225.36" y2="86.86" stroke="#3e4837" stroke-width="3.4" stroke-linecap="round" opacity="0.45"/>
+  </g>
+  <g id="windshield_fill" data-role="glass">
+    <rect x="196.66" y="17.02" width="48.79" height="65.96" rx="9" ry="9" fill="#13212e"/>
+  </g>
+  <g id="windshield_outline" data-role="glass_border">
+    <rect x="198.66" y="19.02" width="44.79" height="61.96" rx="7" ry="7" fill="none" stroke="#081018" stroke-width="4"/>
+  </g>
+  <g id="windshield_highlight" data-role="glass_highlight" data-preview-opacity="0.52">
+    <line x1="212.27" y1="28.89" x2="212.27" y2="60.55" stroke="#b8d4ea" stroke-width="3.88" stroke-linecap="round" opacity="0.52"/>
+  </g>
+  <g id="engine_deck_fill" data-role="neutral_mid_shade">
+    <rect x="14.41" y="16.05" width="54.53" height="67.9" rx="9" ry="9" fill="#4e504c"/>
+  </g>
+  <g id="engine_deck_outline" data-role="neutral_dark">
+    <rect x="15.91" y="17.55" width="51.53" height="64.9" rx="7.5" ry="7.5" fill="none" stroke="#3e4837" stroke-width="3"/>
+  </g>
+  <g id="engine_deck_slats" data-role="neutral_dark" data-preview-opacity="0.85">
+    <line x1="21.23" y1="25.56" x2="21.23" y2="74.44" stroke="#3e4837" stroke-width="2.73" stroke-linecap="round" opacity="0.85"/>
+    <line x1="34.86" y1="25.56" x2="34.86" y2="74.44" stroke="#3e4837" stroke-width="2.73" stroke-linecap="round" opacity="0.85"/>
+    <line x1="48.5" y1="25.56" x2="48.5" y2="74.44" stroke="#3e4837" stroke-width="2.73" stroke-linecap="round" opacity="0.85"/>
+    <line x1="62.13" y1="25.56" x2="62.13" y2="74.44" stroke="#3e4837" stroke-width="2.73" stroke-linecap="round" opacity="0.85"/>
+  </g>
+  <g id="mirrors" data-role="ink_outline">
+    <rect x="190.92" y="2.96" width="18.66" height="12.61" rx="2" ry="2" fill="#2c4363"/>
+    <rect x="190.92" y="84.44" width="18.66" height="12.61" rx="2" ry="2" fill="#2c4363"/>
+  </g>
+  <g id="mirror_outlines" data-role="neutral_dark">
+    <rect x="191.42" y="3.46" width="17.66" height="11.61" rx="1.5" ry="1.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+    <rect x="191.42" y="84.94" width="17.66" height="11.61" rx="1.5" ry="1.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+  </g>
+  <g id="headlights" data-role="headlight">
+    <circle cx="272.71" cy="25.75" r="7.27" fill="#ffe7a3"/>
+    <circle cx="272.71" cy="74.25" r="7.27" fill="#ffe7a3"/>
+  </g>
+  <g id="taillights" data-role="taillight">
+    <circle cx="17.29" cy="26.72" r="5.33" fill="#e2645f"/>
+    <circle cx="17.29" cy="73.28" r="5.33" fill="#e2645f"/>
+  </g>
+  <g id="exhaust_rim" data-role="exhaust_rim">
+    <circle cx="6.67" cy="79.1" r="8.25" fill="#7f8b98"/>
+  </g>
+  <g id="exhaust" data-role="exhaust">
+    <circle cx="6.67" cy="79.1" r="4.78" fill="#0b0e12"/>
+  </g>
+  <g id="exhaust_vent" data-role="exhaust_rim">
+    <circle cx="6.67" cy="20.9" r="3.46" fill="#7f8b98"/>
+  </g>
+  <g id="destination_board_fill" data-role="neutral_body_highlight">
+    <rect x="252.62" y="40.3" width="15.79" height="19.4" rx="1" ry="1" fill="#e2e4e8"/>
+  </g>
+  <g id="destination_board_outline" data-role="neutral_dark">
+    <rect x="253.12" y="40.8" width="14.79" height="18.4" rx="0.5" ry="0.5" fill="none" stroke="#3e4837" stroke-width="1"/>
+  </g>
+  <g id="destination_board_line" data-role="ink_outline">
+    <line x1="256.07" y1="50" x2="264.97" y2="50" stroke="#2c4363" stroke-width="4.85" stroke-linecap="round"/>
+  </g>
+  <!-- Dynamic ink_symbol anchor: centre [139.26, 50] size [46.09, 46.09] (viewBox coords); replaced by the logical shape selected from color_id. -->
+</svg>

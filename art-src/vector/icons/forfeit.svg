@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: forfeit</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="white">
+    <rect x="15.68" y="15.68" width="15.84" height="32.64" rx="0" ry="0" fill="none" stroke="#1c1b1f" stroke-width="4.8"/>
+    <line x1="29.6" y1="32" x2="50.72" y2="32" stroke="#1c1b1f" stroke-width="4.8" stroke-linecap="round"/>
+    <polyline points="40.16,21.92 50.72,32 40.16,42.08" fill="none" stroke="#1c1b1f" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

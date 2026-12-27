@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480">
+  <title>UI chrome reference: panel</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="panel" data-role="panel">
+    <rect x="0" y="0" width="360" height="480" rx="20" ry="20" fill="#faf4ea"/>
+  </g>
+  <g id="panel_border" data-role="white">
+    <rect x="1.5" y="1.5" width="357" height="477" rx="18.5" ry="18.5" fill="none" stroke="#1c1b1f" stroke-width="3"/>
+  </g>
+</svg>

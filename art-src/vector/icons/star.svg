@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: star</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="gold">
+    <polygon points="32,8 38.49,23.07 54.83,24.58 42.5,35.41 46.11,51.42 32,43.04 17.89,51.42 21.5,35.41 9.17,24.58 25.51,23.07" fill="#c8b273"/>
+  </g>
+</svg>

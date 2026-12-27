@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: next</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="white">
+    <polygon points="14.72,17.12 29.6,32 14.72,46.88" fill="#1c1b1f"/>
+    <polyline points="33.92,17.12 48.32,32 33.92,46.88" fill="none" stroke="#1c1b1f" stroke-width="4.32" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="50.24" y1="17.12" x2="50.24" y2="46.88" stroke="#1c1b1f" stroke-width="4.32" stroke-linecap="round"/>
+  </g>
+</svg>

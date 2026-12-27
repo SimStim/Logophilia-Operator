@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: bus</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="white">
+    <path d="M 16.4 15.68 H 47.6 A 7.2 7.2 0 0 1 54.8 22.88 V 41.12 A 7.2 7.2 0 0 1 47.6 48.32 H 16.4 A 7.2 7.2 0 0 1 9.2 41.12 V 22.88 A 7.2 7.2 0 0 1 16.4 15.68 Z M 14.48 20.96 H 24.56 V 29.6 H 14.48 Z M 26 20.96 H 36.08 V 29.6 H 26 Z M 37.52 20.96 H 47.6 V 29.6 H 37.52 Z" fill="#1c1b1f" fill-rule="evenodd"/>
+    <circle cx="18.32" cy="48.32" r="4.8" fill="#1c1b1f"/>
+    <circle cx="45.68" cy="48.32" r="4.8" fill="#1c1b1f"/>
+  </g>
+</svg>

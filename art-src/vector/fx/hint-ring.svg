@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="120" viewBox="0 0 220 120">
+  <title>Call Frank hint ring (representative pulse=0.5)</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="hint_ring" data-role="fx">
+    <rect x="9.1" y="9.1" width="201.8" height="101.8" rx="14.5" ry="14.5" fill="none" stroke="#ffde59" stroke-width="3" opacity="0.75"/>
+    <rect x="5.6" y="5.6" width="208.8" height="108.8" rx="18" ry="18" fill="none" stroke="#ffde59" stroke-width="2" opacity="0.57"/>
+  </g>
+</svg>

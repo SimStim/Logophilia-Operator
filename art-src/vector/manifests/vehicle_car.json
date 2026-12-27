@@ -1,0 +1,107 @@
+{
+  "id": "vehicle.car",
+  "source": "vehicles/car.ink.svg",
+  "designSize": [
+    170,
+    75
+  ],
+  "viewBox": [
+    0,
+    0,
+    170,
+    75
+  ],
+  "exportScale": 3,
+  "layers": [
+    {
+      "svgId": "body_fill",
+      "role": "neutral_body"
+    },
+    {
+      "svgId": "body_outline",
+      "role": "neutral_dark"
+    },
+    {
+      "svgId": "car_roof_fill",
+      "role": "ink_primary"
+    },
+    {
+      "svgId": "car_roof_outline",
+      "role": "ink_outline"
+    },
+    {
+      "svgId": "ink_symbol",
+      "role": "ink_on",
+      "dynamic": "logical_shape"
+    },
+    {
+      "svgId": "car_stripe_fill",
+      "role": "ink_primary"
+    },
+    {
+      "svgId": "car_stripe_outline",
+      "role": "ink_outline"
+    },
+    {
+      "svgId": "windshield_fill",
+      "role": "glass"
+    },
+    {
+      "svgId": "windshield_outline",
+      "role": "glass_border"
+    },
+    {
+      "svgId": "windshield_highlight",
+      "role": "glass_highlight"
+    },
+    {
+      "svgId": "rear_window_fill",
+      "role": "glass"
+    },
+    {
+      "svgId": "rear_window_outline",
+      "role": "glass_border"
+    },
+    {
+      "svgId": "hood_contours",
+      "role": "neutral_dark"
+    },
+    {
+      "svgId": "mirrors",
+      "role": "neutral_dark"
+    },
+    {
+      "svgId": "mirror_outlines",
+      "role": "neutral_dark"
+    },
+    {
+      "svgId": "headlights",
+      "role": "headlight"
+    },
+    {
+      "svgId": "taillights",
+      "role": "taillight"
+    },
+    {
+      "svgId": "exhaust_rim",
+      "role": "exhaust_rim"
+    },
+    {
+      "svgId": "exhaust",
+      "role": "exhaust"
+    }
+  ],
+  "anchors": {
+    "ink_symbol": {
+      "center": [
+        73.31,
+        37.5
+      ],
+      "size": [
+        17.64,
+        17.64
+      ],
+      "role": "ink_on"
+    }
+  }
+}

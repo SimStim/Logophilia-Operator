@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>UI icon: restart</title>
+  <!-- Operator vector base exported from current code-drawn placeholder.
+       Preview colours are only for editing; runtime maps each layer role
+       through src/themes/default_palette.gd. See docs/VECTOR_ART_PIPELINE.md. -->
+  <g id="icon" data-role="white">
+    <path d="M 40.53 19.81 A 14.88 14.88 0 1 1 28.15 17.63" fill="none" stroke="#1c1b1f" stroke-width="5.28" stroke-linecap="round"/>
+    <polygon points="45.22,13.13 46.83,24.22 34.24,15.41" fill="#1c1b1f"/>
+  </g>
+</svg>
