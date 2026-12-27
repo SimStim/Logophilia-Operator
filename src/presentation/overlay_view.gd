@@ -8,6 +8,7 @@ const FrankArt = preload("res://src/presentation/frank_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
+const AudioSettings = preload("res://src/app/audio_settings.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const VAULT_WARNING_TEXT: String = "Entering the Vault will forfeit the current level."
@@ -15,7 +16,10 @@ const OUT_OF_MOVES_TEXT: String = "Out of valid moves"
 const THEME_CHOICES: Array[String] = ["system", "light", "dark"]
 const THEME_LABELS: Dictionary = {"system": "System", "light": "Light", "dark": "Dark"}
 const LICENSES_TITLE: String = "Licenses"
-const LICENSES_TEXT: String = """The EB Garamond font was designed by Georg Duffner and Octavio Pardo. Copyright 2017 The EB Garamond Project Authors.
+const LICENSES_TEXT: String = """Idoru Toei's music used by permission.
+YouTube playlists: https://lphi.top/ytpl.
+
+The EB Garamond font was designed by Georg Duffner and Octavio Pardo. Copyright 2017 The EB Garamond Project Authors.
 
 The Comfortaa font was designed by Johan Aakerlund. Copyright 2011 The Comfortaa Project.
 
@@ -38,8 +42,8 @@ var mode: String = UI.READY
 var elapsed_ms: int = 0
 var placeholder_score: int = 0
 var result_breakdown: Dictionary = {}
-var settings_sound: bool = true
-var settings_music: bool = true
+var settings_sound_volume: int = AudioSettings.DEFAULT_VOLUME
+var settings_music_volume: int = AudioSettings.DEFAULT_VOLUME
 var settings_auto_play: bool = true
 var settings_theme: String = "system"
 var vault_available: bool = true
@@ -119,9 +123,9 @@ func hide_frank_quip() -> void:
 	queue_redraw()
 
 
-func set_settings(sound_on: bool, music_on: bool, auto_play_on: bool = true, theme_mode: String = "system") -> void:
-	settings_sound = sound_on
-	settings_music = music_on
+func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system") -> void:
+	settings_sound_volume = AudioSettings.normalize_volume(sound_percent)
+	settings_music_volume = AudioSettings.normalize_volume(music_percent)
 	settings_auto_play = auto_play_on
 	settings_theme = theme_mode if THEME_CHOICES.has(theme_mode) else "system"
 	queue_redraw()
@@ -237,7 +241,7 @@ func _settings_panel_rect() -> Rect2:
 	var w: float = float(m["w"])
 	var h: float = float(m["h"])
 	var panel_w: float = w * 0.78
-	var panel_h: float = h * 0.44
+	var panel_h: float = h * 0.50
 	return Rect2((w - panel_w) * 0.5, (h - panel_h) * 0.5, panel_w, panel_h)
 
 
@@ -247,8 +251,8 @@ func _settings_theme_button_rect(index: int) -> Rect2:
 	var gap: float = panel.size.x * 0.035
 	var total_w: float = panel.size.x - side_pad * 2.0
 	var button_w: float = (total_w - gap * 2.0) / 3.0
-	var button_h: float = clampf(panel.size.y * 0.085, 42.0, 58.0)
-	var y: float = panel.position.y + panel.size.y * 0.20
+	var button_h: float = clampf(panel.size.y * 0.08, 40.0, 56.0)
+	var y: float = panel.position.y + panel.size.y * 0.125
 	var x: float = panel.position.x + side_pad + float(index) * (button_w + gap)
 	return Rect2(x, y, button_w, button_h)
 
@@ -264,33 +268,63 @@ func _settings_theme_label_area() -> Rect2:
 
 func _settings_theme_label_y() -> float:
 	var panel: Rect2 = _settings_panel_rect()
-	return panel.position.y + panel.size.y * 0.125
+	return panel.position.y + panel.size.y * 0.07
+
+
+func _settings_slider_track_rect(key: String) -> Rect2:
+	var panel: Rect2 = _settings_panel_rect()
+	var track_h: float = clampf(panel.size.y * 0.018, 8.0, 14.0)
+	var frac: float = 0.305 if key == "sound" else 0.465
+	var x: float = panel.position.x + panel.size.x * 0.12
+	var track_w: float = panel.size.x * 0.76
+	return Rect2(x, panel.position.y + panel.size.y * frac, track_w, track_h)
+
+
+func _settings_slider_label_center_y(key: String) -> float:
+	var panel: Rect2 = _settings_panel_rect()
+	var frac: float = 0.225 if key == "sound" else 0.385
+	return panel.position.y + panel.size.y * frac
+
+
+func _settings_slider_thumb_radius() -> float:
+	var panel: Rect2 = _settings_panel_rect()
+	return clampf(panel.size.y * 0.028, 12.0, 22.0)
+
+
+func _settings_slider_hit_rect(key: String) -> Rect2:
+	var track: Rect2 = _settings_slider_track_rect(key)
+	var r: float = _settings_slider_thumb_radius()
+	var pad_y: float = maxf(r * 1.6, 26.0)
+	return Rect2(track.position.x - r, track.get_center().y - pad_y, track.size.x + r * 2.0, pad_y * 2.0)
+
+
+func settings_slider_key_at(pos: Vector2) -> String:
+	if _settings_slider_hit_rect("sound").has_point(pos):
+		return "sound"
+	if _settings_slider_hit_rect("music").has_point(pos):
+		return "music"
+	return ""
+
+
+func settings_slider_value_at(key: String, pos_x: float) -> int:
+	var track: Rect2 = _settings_slider_track_rect(key)
+	var ratio: float = (pos_x - track.position.x) / maxf(track.size.x, 1.0)
+	return AudioSettings.level_from_ratio(ratio)
 
 
 func _settings_toggle_radius() -> float:
-	var m: Dictionary = _metrics()
 	var panel: Rect2 = _settings_panel_rect()
 	return clampf(min(panel.size.x, panel.size.y) * 0.17, 22.0, 42.0)
 
 
-func _settings_sound_center() -> Vector2:
-	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.22, panel.position.y + panel.size.y * 0.53)
-
-
-func _settings_music_center() -> Vector2:
-	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.50, panel.position.y + panel.size.y * 0.53)
-
-
 func _settings_auto_play_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.78, panel.position.y + panel.size.y * 0.53)
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.625)
 
 
 func _settings_close_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.50, panel.position.y + panel.size.y * 0.86)
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.89)
 
 
 func _settings_close_rect() -> Rect2:
@@ -310,29 +344,44 @@ func _about_panel_rect() -> Rect2:
 	return Rect2((w - panel_w) * 0.5, (h - panel_h) * 0.5, panel_w, panel_h)
 
 
-func _about_license_center() -> Vector2:
+func _about_button_half_w() -> float:
 	var panel: Rect2 = _about_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.30, panel.position.y + panel.size.y * 0.90)
+	return clampf(panel.size.x * 0.26, 80.0, 175.0)
+
+
+func _about_button_half_h() -> float:
+	var panel: Rect2 = _about_panel_rect()
+	return clampf(min(panel.size.x, panel.size.y) * 0.075, 20.0, 32.0)
+
+
+func _about_button_gap() -> float:
+	var panel: Rect2 = _about_panel_rect()
+	return clampf(panel.size.y * 0.016, 12.0, 20.0)
 
 
 func _about_close_center() -> Vector2:
 	var panel: Rect2 = _about_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.70, panel.position.y + panel.size.y * 0.90)
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.90)
+
+
+func _about_license_center() -> Vector2:
+	## Stacked vertically above Close with a clear gap between the buttons.
+	var close_c: Vector2 = _about_close_center()
+	var step: float = _about_button_half_h() * 2.0 + _about_button_gap()
+	return Vector2(close_c.x, close_c.y - step)
 
 
 func _about_license_rect() -> Rect2:
-	var panel: Rect2 = _about_panel_rect()
 	var c: Vector2 = _about_license_center()
-	var half_w: float = clampf(panel.size.x * 0.20, 70.0, 150.0)
-	var half_h: float = clampf(min(panel.size.x, panel.size.y) * 0.075, 20.0, 32.0)
+	var half_w: float = _about_button_half_w()
+	var half_h: float = _about_button_half_h()
 	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
 
 
 func _about_close_rect() -> Rect2:
-	var panel: Rect2 = _about_panel_rect()
 	var c: Vector2 = _about_close_center()
-	var half_w: float = clampf(panel.size.x * 0.20, 70.0, 150.0)
-	var half_h: float = clampf(min(panel.size.x, panel.size.y) * 0.075, 20.0, 32.0)
+	var half_w: float = _about_button_half_w()
+	var half_h: float = _about_button_half_h()
 	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
 
 
@@ -570,11 +619,12 @@ func button_at(pos: Vector2) -> String:
 			for i in range(THEME_CHOICES.size()):
 				if _settings_theme_button_rect(i).grow(3.0).has_point(pos):
 					return "settings_theme_" + THEME_CHOICES[i]
-			var toggle_r: float = _settings_toggle_radius() * 1.25
-			if _hud_button_rect(_settings_sound_center(), toggle_r).has_point(pos):
+			var slider_key: String = settings_slider_key_at(pos)
+			if slider_key == "sound":
 				return "settings_sound"
-			if _hud_button_rect(_settings_music_center(), toggle_r).has_point(pos):
+			if slider_key == "music":
 				return "settings_music"
+			var toggle_r: float = _settings_toggle_radius() * 1.25
 			if _hud_button_rect(_settings_auto_play_center(), toggle_r).has_point(pos):
 				return "settings_auto_play"
 			if _settings_close_rect().has_point(pos):
@@ -940,16 +990,54 @@ func _draw_settings() -> void:
 	for i in range(THEME_CHOICES.size()):
 		var theme_id: String = THEME_CHOICES[i]
 		_draw_theme_button(_settings_theme_button_rect(i), str(THEME_LABELS.get(theme_id, theme_id)), theme_id == settings_theme)
+	_draw_volume_slider("sound", "Sound", settings_sound_volume)
+	_draw_volume_slider("music", "Music", settings_music_volume)
 	var tr: float = _settings_toggle_radius()
-	_draw_toggle_button(_settings_sound_center(), tr, "sound", settings_sound)
-	_draw_toggle_button(_settings_music_center(), tr, "music", settings_music)
-	_draw_toggle_button(_settings_auto_play_center(), tr, "auto", settings_auto_play)
-	var label_y: float = _settings_sound_center().y + tr + 30.0
-	_draw_centered_panel_text("Sound", Rect2(panel.position.x + panel.size.x * 0.04, panel.position.y, panel.size.x * 0.36, panel.size.y), label_y, body)
-	_draw_centered_panel_text("Music", Rect2(panel.position.x + panel.size.x * 0.32, panel.position.y, panel.size.x * 0.36, panel.size.y), label_y, body)
-	_draw_centered_panel_text("Auto Play", Rect2(panel.position.x + panel.size.x * 0.60, panel.position.y, panel.size.x * 0.36, panel.size.y), label_y, body)
-	_draw_centered_panel_text("on Idle", Rect2(panel.position.x + panel.size.x * 0.60, panel.position.y, panel.size.x * 0.36, panel.size.y), label_y + float(body) * 1.18, body)
+	var auto_c: Vector2 = _settings_auto_play_center()
+	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
+	var label_y: float = auto_c.y + tr + 30.0
+	var label_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
+	_draw_centered_panel_text("Auto Play", label_area, label_y, body)
+	_draw_centered_panel_text("on Idle", label_area, label_y + float(body) * 1.18, body)
 	_draw_text_button(_settings_close_rect(), "Close")
+
+
+func _draw_volume_slider(key: String, label: String, value: int) -> void:
+	var panel: Rect2 = _settings_panel_rect()
+	var track: Rect2 = _settings_slider_track_rect(key)
+	var label_cy: float = _settings_slider_label_center_y(key)
+	var font: Font = Fonts.heading()
+	var body: int = Palette.BODY_FONT_SIZE
+	var icon_r: float = clampf(panel.size.y * 0.017, 8.0, 12.0)
+	var icon_c := Vector2(track.position.x + icon_r, label_cy)
+	var icon_color: Color = Palette.WHITE if value > 0 else Color(Palette.WHITE, 0.55)
+	if key == "sound":
+		_draw_speaker_icon(icon_c, icon_r * 1.2, icon_color)
+	else:
+		_draw_music_icon(icon_c, icon_r * 1.2, icon_color)
+	if font != null:
+		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
+		draw_string(font, Vector2(track.position.x + icon_r * 2.6, label_cy + ts.y * 0.32),
+			label, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
+		var pct_text: String = str(value) + "%"
+		var pct_size: Vector2 = font.get_string_size(pct_text, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
+		draw_string(font, Vector2(track.end.x - pct_size.x, label_cy + pct_size.y * 0.32),
+			pct_text, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
+	_draw_box(track, Palette.BACKGROUND, Palette.BORDER, int(track.size.y * 0.5), 1)
+	var ratio: float = float(value) / 100.0
+	if ratio > 0.0:
+		var fill_w: float = maxf(track.size.y, track.size.x * ratio)
+		_draw_box(Rect2(track.position.x, track.position.y, fill_w, track.size.y),
+			Palette.ACCENT, Palette.ACCENT, int(track.size.y * 0.5), 0)
+	for level in AudioSettings.VOLUME_LEVELS:
+		var tx: float = track.position.x + track.size.x * float(level) / 100.0
+		draw_line(Vector2(tx, track.end.y + 4.0), Vector2(tx, track.end.y + 8.0),
+			Color(Palette.BORDER, 0.8), 2.0)
+	var thumb_r: float = _settings_slider_thumb_radius()
+	var thumb_c := Vector2(track.position.x + track.size.x * ratio, track.get_center().y)
+	draw_circle(thumb_c, thumb_r, Palette.PANEL_LIGHT)
+	draw_arc(thumb_c, thumb_r, 0.0, TAU, 28, Palette.WHITE, 2.5, true)
+	draw_circle(thumb_c, thumb_r * 0.34, Palette.ACCENT)
 
 
 func _draw_theme_button(rect: Rect2, label: String, selected: bool) -> void:
@@ -980,9 +1068,9 @@ func _draw_about() -> void:
 	var title_h: float = float(title_font) * 1.15
 	var body_h: float = float(Palette.BODY_FONT_SIZE) * 1.15
 	var total_h: float = portrait_h + 10.0 + title_h + body_h + body_h + 8.0 + godot_h
-	var button_half_h: float = clampf(min(panel.size.x, panel.size.y) * 0.075, 20.0, 32.0)
+	var button_half_h: float = _about_button_half_h()
 	var area_top: float = panel.position.y + panel.size.y * 0.035
-	var area_bottom: float = panel.position.y + panel.size.y * 0.90 - button_half_h - panel.size.y * 0.02
+	var area_bottom: float = _about_license_center().y - button_half_h - panel.size.y * 0.02
 	var cursor_y: float = area_top + maxf(0.0, (area_bottom - area_top - total_h) * 0.5)
 	var portrait_rect := Rect2(panel.get_center().x - content_w * 0.5, cursor_y, content_w, portrait_h)
 	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)

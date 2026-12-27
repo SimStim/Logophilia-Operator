@@ -13,6 +13,7 @@ const RunTimer = preload("res://src/app/run_timer.gd")
 const Scoring = preload("res://src/app/scoring.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
+const AudioSettings = preload("res://src/app/audio_settings.gd")
 const SaveStore = preload("res://src/app/save_store.gd")
 const BoardView = preload("res://src/presentation/board_view.gd")
 const VehicleView = preload("res://src/presentation/vehicle_view.gd")
@@ -83,6 +84,7 @@ var _lane_departure_queue: Array = []  # departing buses waiting for lane access
 var save_store_override: RefCounted = null
 var save_store: RefCounted = null
 var progression_override: RefCounted = null
+var audio_service_override: Node = null
 var level_record: Dictionary = {}
 var best_score: int = 0
 var current_run_assisted: bool = false
@@ -139,6 +141,7 @@ var _android_back_guard_until_ms: int = 0
 var _license_drag_active: bool = false
 var _license_drag_moved: bool = false
 var _license_drag_last_y: float = 0.0
+var _settings_slider_drag_key: String = ""
 
 
 func _ready() -> void:
@@ -155,8 +158,11 @@ func _ready() -> void:
 		save_store = SaveStore.new(save_path)
 		save_store.load_save()
 	_frank_quips = FrankQuips.new()
-	audio_service = AudioService.new()
-	add_child(audio_service)
+	if audio_service_override != null:
+		audio_service = audio_service_override
+	else:
+		audio_service = AudioService.new()
+		add_child(audio_service)
 	Palette.apply_settings(save_store.get_settings())
 	_load_level()
 	set_process(true)
@@ -239,14 +245,13 @@ func _load_level() -> void:
 	overlay_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if save_store != null:
 		var saved_settings: Dictionary = save_store.get_settings()
-		overlay_view.set_settings(
-			bool(saved_settings.get("sound", true)),
-			bool(saved_settings.get("music", true)),
-			bool(saved_settings.get("autoPlay", true)),
-			str(saved_settings.get("theme", "system"))
-		)
+		_apply_settings_to_overlay(saved_settings)
 		if audio_service != null:
-			audio_service.configure(bool(saved_settings.get("sound", true)), bool(saved_settings.get("music", true)))
+			audio_service.configure(
+				int(saved_settings.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
+				int(saved_settings.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
+				save_store
+			)
 	_refresh_level_record()
 	overlay_view.demo_mode = demo_mode
 	overlay_view.set_next_available(next_level_id != "" and not demo_mode)
@@ -299,8 +304,54 @@ func _notification(what: int) -> void:
 				run_timer.resume()
 
 
+func _handle_settings_slider_input(event: InputEvent) -> bool:
+	if overlay_view == null or mode != UI.SETTINGS:
+		return false
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			var key: String = overlay_view.settings_slider_key_at(mb.position)
+			if key != "":
+				_settings_slider_drag_key = key
+				_set_volume_setting(key, overlay_view.settings_slider_value_at(key, mb.position.x))
+				return true
+		elif _settings_slider_drag_key != "":
+			_settings_slider_drag_key = ""
+			return true
+	elif event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event
+		if _settings_slider_drag_key != "" and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_set_volume_setting(_settings_slider_drag_key,
+				overlay_view.settings_slider_value_at(_settings_slider_drag_key, mm.position.x))
+			return true
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed:
+			var key2: String = overlay_view.settings_slider_key_at(st.position)
+			if key2 != "":
+				_settings_slider_drag_key = key2
+				_set_volume_setting(key2, overlay_view.settings_slider_value_at(key2, st.position.x))
+				return true
+		elif _settings_slider_drag_key != "":
+			_settings_slider_drag_key = ""
+			return true
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if _settings_slider_drag_key != "":
+			_set_volume_setting(_settings_slider_drag_key,
+				overlay_view.settings_slider_value_at(_settings_slider_drag_key, sd.position.x))
+			return true
+	return false
+
+
 func _input(event: InputEvent) -> void:
 	if _handle_about_license_input(event):
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		return
+	if _handle_settings_slider_input(event):
 		if is_inside_tree() and get_viewport() != null:
 			get_viewport().set_input_as_handled()
 		return
@@ -398,6 +449,13 @@ func _convert_demo_to_playable() -> void:
 
 func _handle_pointer(pos: Vector2) -> void:
 	_demo_idle_elapsed = 0.0
+	if mode == UI.SETTINGS and overlay_view != null:
+		var slider_key: String = overlay_view.settings_slider_key_at(pos)
+		if slider_key != "":
+			if demo_mode and _auto_play_active:
+				_stop_auto_play()
+			_set_volume_setting(slider_key, overlay_view.settings_slider_value_at(slider_key, pos.x))
+			return
 	if demo_mode:
 		if _auto_play_active:
 			# Stop auto-play on any tap, but never swallow the tap: an icon
@@ -511,10 +569,6 @@ func _on_overlay_button(button: String) -> void:
 					_close_about()
 				else:
 					_open_about_from_bar()
-			"settings_sound":
-				_toggle_setting("sound")
-			"settings_music":
-				_toggle_setting("music")
 			"settings_auto_play":
 				_toggle_setting("autoPlay")
 			"settings_about":
@@ -557,10 +611,6 @@ func _on_overlay_button(button: String) -> void:
 				_close_about()
 			else:
 				_open_about_from_bar()
-		"settings_sound":
-			_toggle_setting("sound")
-		"settings_music":
-			_toggle_setting("music")
 		"settings_auto_play":
 			_toggle_setting("autoPlay")
 		"settings_about":
@@ -817,15 +867,10 @@ func _open_settings() -> void:
 		run_timer.pause()
 	_pause_animations()
 	_demo_idle_elapsed = 0.0
+	_settings_slider_drag_key = ""
 	mode = UI.SETTINGS
 	if save_store != null:
-		var s: Dictionary = save_store.get_settings()
-		overlay_view.set_settings(
-			bool(s.get("sound", true)),
-			bool(s.get("music", true)),
-			bool(s.get("autoPlay", true)),
-			str(s.get("theme", "system"))
-		)
+		_apply_settings_to_overlay(save_store.get_settings())
 	overlay_view.set_mode(mode)
 
 
@@ -885,6 +930,7 @@ func _close_about() -> void:
 func _close_settings(allow_auto: bool = true) -> void:
 	if mode != UI.SETTINGS:
 		return
+	_settings_slider_drag_key = ""
 	mode = _pre_settings_mode if _pre_settings_mode != "" else UI.READY
 	if _settings_timer_was_running and run_timer.is_paused():
 		run_timer.resume()
@@ -903,6 +949,34 @@ func _close_settings(allow_auto: bool = true) -> void:
 		_maybe_start_auto_resolution()
 
 
+func _apply_settings_to_overlay(settings: Dictionary) -> void:
+	if overlay_view == null:
+		return
+	overlay_view.set_settings(
+		int(settings.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
+		int(settings.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
+		bool(settings.get("autoPlay", true)),
+		str(settings.get("theme", "system"))
+	)
+
+
+func _set_volume_setting(key: String, percent: int) -> void:
+	if mode != UI.SETTINGS or save_store == null:
+		return
+	var volume_key: String = "soundVolume" if key == "sound" else "musicVolume"
+	if not save_store.set_setting(volume_key, percent):
+		return
+	var updated: Dictionary = save_store.get_settings()
+	_apply_settings_to_overlay(updated)
+	if audio_service != null:
+		var volume: int = int(updated.get(volume_key, AudioSettings.DEFAULT_VOLUME))
+		if volume_key == "soundVolume":
+			audio_service.set_sound_volume(volume)
+		else:
+			audio_service.set_music_volume(volume)
+		audio_service.play_cue("settings")
+
+
 func _toggle_setting(key: String) -> void:
 	if mode != UI.SETTINGS or save_store == null:
 		return
@@ -910,17 +984,13 @@ func _toggle_setting(key: String) -> void:
 	var next_value: bool = not bool(current.get(key, true))
 	save_store.set_setting(key, next_value)
 	var updated: Dictionary = save_store.get_settings()
-	var sound_on: bool = bool(updated.get("sound", true))
-	var music_on: bool = bool(updated.get("music", true))
+	_apply_settings_to_overlay(updated)
 	var auto_play_on: bool = bool(updated.get("autoPlay", true))
-	overlay_view.set_settings(sound_on, music_on, auto_play_on, str(updated.get("theme", "system")))
 	if key == "autoPlay" and demo_mode:
 		_demo_idle_elapsed = 0.0
 		if not auto_play_on:
 			_stop_auto_play()
 	if audio_service != null:
-		audio_service.set_sound_enabled(sound_on)
-		audio_service.set_music_enabled(music_on)
 		audio_service.play_cue("settings")
 
 
@@ -932,12 +1002,7 @@ func _set_theme_setting(theme_id: String) -> void:
 	if not save_store.set_setting("theme", theme_id):
 		return
 	var updated: Dictionary = save_store.get_settings()
-	overlay_view.set_settings(
-		bool(updated.get("sound", true)),
-		bool(updated.get("music", true)),
-		bool(updated.get("autoPlay", true)),
-		str(updated.get("theme", "system"))
-	)
+	_apply_settings_to_overlay(updated)
 	Palette.apply_settings(updated)
 	if is_inside_tree():
 		Palette.redraw_tree(get_tree().root)

@@ -1,6 +1,6 @@
 extends RefCounted
-## Local versioned save store (Milestone 3; saveVersion 2 keys level records
-## by canonical contentHash rather than level id/file name).
+## Local versioned save store (Milestone 3; saveVersion 3 keys level records
+## by canonical contentHash and stores sound/music volume percentages).
 ## Stores settings + per-level-content solved/vaulted flags and clean/hinted
 ## best scores. Records for removed levels remain in the save as inert orphan
 ## entries (not displayed, not challengeable); renumbering/retitling/re-tiering
@@ -9,9 +9,13 @@ extends RefCounted
 ## the isolated paid module). Writes atomically via .tmp and keeps a .bak
 ## backup; corrupt files fall back to the backup or a clean save.
 
-const SAVE_VERSION: int = 2
+const AudioSettings = preload("res://src/app/audio_settings.gd")
+
+const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
-const SETTING_KEYS: Array[String] = ["sound", "music", "autoPlay"]
+const SETTING_KEYS: Array[String] = ["autoPlay"]
+const VOLUME_SETTING_KEYS: Array[String] = ["soundVolume", "musicVolume"]
+const LEGACY_VOLUME_BOOL_KEYS: Dictionary = {"soundVolume": "sound", "musicVolume": "music"}
 const THEME_SETTING_KEY: String = "theme"
 const THEME_VALUES: Array[String] = ["system", "light", "dark"]
 const DEFAULT_THEME: String = "system"
@@ -60,8 +64,14 @@ func ensure_loaded() -> void:
 func _clean_data() -> Dictionary:
 	return {
 		"saveVersion": SAVE_VERSION,
-		"settings": {"sound": true, "music": true, "autoPlay": true, "theme": DEFAULT_THEME},
+		"settings": {
+			"soundVolume": AudioSettings.DEFAULT_VOLUME,
+			"musicVolume": AudioSettings.DEFAULT_VOLUME,
+			"autoPlay": true,
+			"theme": DEFAULT_THEME,
+		},
 		"levels": {},
+		"musicPlayCounts": {},
 	}
 
 
@@ -93,6 +103,17 @@ func _migrate(raw: Dictionary) -> Dictionary:
 		for key in SETTING_KEYS:
 			if s.has(key):
 				out["settings"][key] = bool(s[key])
+		# Volumes are 0/25/50/75/100 percent; migrate legacy bool sound/music
+		# settings (true -> 100, false -> 0) when volumes are absent.
+		for volume_key in VOLUME_SETTING_KEYS:
+			var legacy_key: String = str(LEGACY_VOLUME_BOOL_KEYS.get(volume_key, ""))
+			var fallback_volume: int = AudioSettings.DEFAULT_VOLUME
+			if legacy_key != "" and s.has(legacy_key):
+				fallback_volume = AudioSettings.DEFAULT_VOLUME if bool(s[legacy_key]) else 0
+			if s.has(volume_key):
+				out["settings"][volume_key] = AudioSettings.normalize_volume(s[volume_key], fallback_volume)
+			else:
+				out["settings"][volume_key] = fallback_volume
 		var raw_theme: Variant = s.get(THEME_SETTING_KEY, DEFAULT_THEME)
 		if typeof(raw_theme) == TYPE_STRING and THEME_VALUES.has(str(raw_theme)):
 			out["settings"][THEME_SETTING_KEY] = str(raw_theme)
@@ -115,6 +136,16 @@ func _migrate(raw: Dictionary) -> Dictionary:
 				warnings.append("ignored invalid record for level key '%s'" % str(raw_key))
 				continue
 			out["levels"][str(raw_key)] = _normalise_record(raw_rec)
+
+	var raw_music_counts: Variant = raw.get("musicPlayCounts", {})
+	if typeof(raw_music_counts) == TYPE_DICTIONARY:
+		var music_counts_in: Dictionary = raw_music_counts
+		for raw_track_id in music_counts_in.keys():
+			if typeof(raw_track_id) != TYPE_STRING or str(raw_track_id) == "":
+				continue
+			var raw_count: Variant = music_counts_in[raw_track_id]
+			if _is_integral(raw_count):
+				out["musicPlayCounts"][str(raw_track_id)] = max(0, int(raw_count))
 	return out
 
 
@@ -223,6 +254,14 @@ func set_setting(key: String, value: Variant) -> bool:
 			return true
 		s[THEME_SETTING_KEY] = theme_value
 		return save()
+	if VOLUME_SETTING_KEYS.has(key):
+		if not AudioSettings.is_valid_volume(value):
+			return false
+		var volume_value: int = int(value)
+		if int(s.get(key, AudioSettings.DEFAULT_VOLUME)) == volume_value:
+			return true
+		s[key] = volume_value
+		return save()
 	if not SETTING_KEYS.has(key):
 		return false
 	var bool_value: bool = bool(value)
@@ -230,6 +269,26 @@ func set_setting(key: String, value: Variant) -> bool:
 		return true
 	s[key] = bool_value
 	return save()
+
+
+func get_music_play_counts() -> Dictionary:
+	ensure_loaded()
+	var counts: Variant = data.get("musicPlayCounts", {})
+	if typeof(counts) == TYPE_DICTIONARY:
+		return (counts as Dictionary).duplicate(true)
+	return {}
+
+
+func record_music_play(track_id: String) -> int:
+	ensure_loaded()
+	if track_id == "":
+		return 0
+	var counts: Dictionary = data.get("musicPlayCounts", {})
+	var next_count: int = max(0, int(counts.get(track_id, 0))) + 1
+	counts[track_id] = next_count
+	data["musicPlayCounts"] = counts
+	save()
+	return next_count
 
 
 func get_level(level_hash: String) -> Dictionary:

@@ -9,6 +9,7 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const OverlayView = preload("res://src/presentation/overlay_view.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
+const AudioSettings = preload("res://src/app/audio_settings.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -23,6 +24,7 @@ signal idle_timeout
 var catalog: RefCounted = null
 var progression: RefCounted = null
 var save_store: RefCounted = null
+var audio_service: Node = null
 var vault_mode: bool = false
 var settings_open: bool = false
 var _about_returns_to_settings: bool = false
@@ -36,6 +38,7 @@ var _pointer_down: bool = false
 var _pointer_dragged: bool = false
 var _pointer_start: Vector2 = Vector2.ZERO
 var _license_drag_last_y: float = 0.0
+var _settings_slider_drag_key: String = ""
 var _android_back_guard_until_ms: int = 0
 var _app_paused: bool = false
 
@@ -52,10 +55,11 @@ func _ready() -> void:
 	settings_overlay.set_mode(UI.SETTINGS)
 
 
-func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null) -> void:
+func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null, p_audio_service: Node = null) -> void:
 	catalog = p_catalog
 	progression = p_progression
 	save_store = p_save_store
+	audio_service = p_audio_service
 	if save_store != null:
 		Palette.apply_settings(save_store.get_settings())
 	vault_mode = p_vault_mode
@@ -94,8 +98,8 @@ func _sync_settings_overlay() -> void:
 		return
 	var s: Dictionary = save_store.get_settings() if save_store != null else {}
 	settings_overlay.set_settings(
-		bool(s.get("sound", true)),
-		bool(s.get("music", true)),
+		int(s.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
+		int(s.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
 		bool(s.get("autoPlay", true)),
 		str(s.get("theme", "system"))
 	)
@@ -105,6 +109,7 @@ func _sync_settings_overlay() -> void:
 
 func _open_settings() -> void:
 	settings_open = true
+	_settings_slider_drag_key = ""
 	_about_returns_to_settings = false
 	_reset_idle()
 	if settings_overlay != null:
@@ -116,6 +121,7 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	settings_open = false
+	_settings_slider_drag_key = ""
 	_about_returns_to_settings = false
 	_reset_idle()
 	if settings_overlay != null:
@@ -164,6 +170,22 @@ func _toggle_setting(key: String) -> void:
 		return
 	var current: Dictionary = save_store.get_settings()
 	save_store.set_setting(key, not bool(current.get(key, true)))
+	_reset_idle()
+	_sync_settings_overlay()
+	queue_redraw()
+
+
+func _set_volume_setting(key: String, percent: int) -> void:
+	if not settings_open or save_store == null:
+		return
+	var volume_key: String = "soundVolume" if key == "sound" else "musicVolume"
+	if not save_store.set_setting(volume_key, percent):
+		return
+	if audio_service != null:
+		if volume_key == "soundVolume":
+			audio_service.set_sound_volume(percent)
+		else:
+			audio_service.set_music_volume(percent)
 	_reset_idle()
 	_sync_settings_overlay()
 	queue_redraw()
@@ -567,6 +589,48 @@ func _license_drag_update(pos: Vector2) -> void:
 		_license_drag_last_y = pos.y
 
 
+func _handle_settings_slider_input(event: InputEvent) -> bool:
+	if not settings_open or settings_overlay == null:
+		return false
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			var key: String = settings_overlay.settings_slider_key_at(mb.position)
+			if key != "":
+				_settings_slider_drag_key = key
+				_set_volume_setting(key, settings_overlay.settings_slider_value_at(key, mb.position.x))
+				return true
+		elif _settings_slider_drag_key != "":
+			_settings_slider_drag_key = ""
+			return true
+	elif event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event
+		if _settings_slider_drag_key != "" and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_set_volume_setting(_settings_slider_drag_key,
+				settings_overlay.settings_slider_value_at(_settings_slider_drag_key, mm.position.x))
+			return true
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed:
+			var key2: String = settings_overlay.settings_slider_key_at(st.position)
+			if key2 != "":
+				_settings_slider_drag_key = key2
+				_set_volume_setting(key2, settings_overlay.settings_slider_value_at(key2, st.position.x))
+				return true
+		elif _settings_slider_drag_key != "":
+			_settings_slider_drag_key = ""
+			return true
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if _settings_slider_drag_key != "":
+			_set_volume_setting(_settings_slider_drag_key,
+				settings_overlay.settings_slider_value_at(_settings_slider_drag_key, sd.position.x))
+			return true
+	return false
+
+
 func _input(event: InputEvent) -> void:
 	# Hovering the mouse over the emulator/desktop window emits motion events
 	# without player input; only actual taps/drags/keys should reset the idle
@@ -578,6 +642,10 @@ func _input(event: InputEvent) -> void:
 	else:
 		_reset_idle()
 	if _handle_about_license_input(event):
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		return
+	if _handle_settings_slider_input(event):
 		if is_inside_tree() and get_viewport() != null:
 			get_viewport().set_input_as_handled()
 		return
@@ -650,12 +718,13 @@ func _input(event: InputEvent) -> void:
 func _handle_pointer(pos: Vector2) -> void:
 	_reset_idle()
 	if settings_open and settings_overlay != null:
+		if settings_overlay.mode == UI.SETTINGS:
+			var slider_key: String = settings_overlay.settings_slider_key_at(pos)
+			if slider_key != "":
+				_set_volume_setting(slider_key, settings_overlay.settings_slider_value_at(slider_key, pos.x))
+				return
 		var sbtn: String = settings_overlay.button_at(pos)
 		match sbtn:
-			"settings_sound":
-				_toggle_setting("sound")
-			"settings_music":
-				_toggle_setting("music")
 			"settings_auto_play":
 				_toggle_setting("autoPlay")
 			"settings_theme_system":

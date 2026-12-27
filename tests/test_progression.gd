@@ -167,7 +167,7 @@ static func run(t) -> void:
 	# Save/reload persistence of vaulted + solved state; records for a removed
 	# level stay present in the save but never surface in catalog/Vault views.
 	store.set_vaulted(catalog.level_hash("level-0003"), true)
-	store.set_setting("sound", false)
+	store.set_setting("soundVolume", 50)
 	var orphan_hash: String = "cd".repeat(32)
 	store.record_win(orphan_hash, 4242, 2, 1, false)
 	t.check(store.has_level_record(orphan_hash), "removed-level score stays in save")
@@ -176,7 +176,7 @@ static func run(t) -> void:
 	var prog2 = Progression.new(catalog, store2)
 	t.check(prog2.is_vaulted("level-0003"), "vaulted state persists across reload")
 	t.check(prog2.is_solved("level-0001"), "solved state persists across reload")
-	t.check(not bool(store2.get_settings()["sound"]), "settings persist across reload")
+	t.eq(int(store2.get_settings()["soundVolume"]), 50, "settings persist across reload")
 	t.eq(prog2.vault_count(), 1, "vault count persists")
 	t.eq(int(store2.get_level(orphan_hash).get("bestScore", 0)), 4242, "removed-level score persists in save")
 	t.eq(prog2.vault_count(), 1, "removed-level record does not appear in Vault count")

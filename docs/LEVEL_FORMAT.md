@@ -158,7 +158,7 @@ Free artifacts bundle only `data/packs/free.json`; paid artifacts also bundle `d
 
 `id`, `title`, `tier`, `contentHash` and `solver` are excluded, so a title/ID/tier-only edit leaves the hash unchanged while any gameplay data edit changes it. The implementation is `LevelDef.canonical_gameplay_json()` / `LevelDef.content_hash()`.
 
-`contentHash` is also the runtime identity for local saves (`user://save.json`, `saveVersion = 2`) and future leaderboard records: renumbering, retitling or re-tiering a level keeps its hash and therefore its saved progress/scores; changing gameplay content creates a new identity with a fresh record; removing a level leaves its old hash-keyed record present in saves/leaderboards but unrouted/unshown and unchallengeable (frozen in time).
+`contentHash` is also the runtime identity for local saves (`user://save.json`, `saveVersion = 3`) and future leaderboard records: renumbering, retitling or re-tiering a level keeps its hash and therefore its saved progress/scores; changing gameplay content creates a new identity with a fresh record; removing a level leaves its old hash-keyed record present in saves/leaderboards but unrouted/unshown and unchallengeable (frozen in time).
 
 ---
 

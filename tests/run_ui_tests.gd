@@ -104,6 +104,21 @@ func _wait_ui_idle(screen: Control, max_frames: int = 400) -> int:
 	return frames
 
 
+func _settings_slider_point(overlay: Control, key: String, ratio: float) -> Vector2:
+	var track: Rect2 = overlay._settings_slider_track_rect(key)
+	return Vector2(track.position.x + track.size.x * ratio, track.get_center().y)
+
+
+func _audio_stream_peak(stream: AudioStreamWAV) -> float:
+	if stream == null:
+		return 0.0
+	var data: PackedByteArray = stream.data
+	var peak: float = 0.0
+	for i in range(0, data.size() - 1, 2):
+		peak = maxf(peak, absf(float(data.decode_s16(i)) / 32768.0))
+	return peak
+
+
 func _expected_after(level: RefCounted, state: RefCounted, vid: String, cache: Dictionary) -> Dictionary:
 	var result = Core.apply_action(level, state, vid, {"solver_cache": cache})
 	if not result.ok:
@@ -737,8 +752,8 @@ func _test_save_and_settings() -> void:
 	var screen2 = await _spawn_screen(clock, true, save_path)
 	t.eq(screen2.best_score, win_score, "reload restores saved best score")
 	t.eq(bool(screen2.level_record.get("solved", false)), true, "reload restores solved status")
-	t.eq(screen2.overlay_view.settings_sound, true, "default sound setting shown")
-	t.eq(screen2.overlay_view.settings_music, true, "default music setting shown")
+	t.eq(screen2.overlay_view.settings_sound_volume, 100, "default sound volume shown")
+	t.eq(screen2.overlay_view.settings_music_volume, 100, "default music volume shown")
 	t.eq(screen2.overlay_view.settings_auto_play, true, "default auto play on idle setting shown")
 	t.eq(screen2.overlay_view.settings_theme, "system", "default theme setting shown")
 
@@ -764,17 +779,25 @@ func _test_save_and_settings() -> void:
 	t.eq(str(screen2.save_store.get_settings()["theme"]), "dark", "dark theme saved")
 	t.eq(screen2.overlay_view.settings_theme, "dark", "dark theme selected")
 	t.check(Palette.is_dark(), "dark palette applied")
-	# Toggle sound + music icon buttons.
-	screen2._handle_pointer(screen2.overlay_view._settings_sound_center())
-	t.eq(screen2.overlay_view.settings_sound, false, "sound toggle off")
-	t.eq(bool(screen2.save_store.get_settings()["sound"]), false, "sound setting saved")
-	screen2._handle_pointer(screen2.overlay_view._settings_music_center())
-	t.eq(screen2.overlay_view.settings_music, false, "music toggle off")
-	t.eq(bool(screen2.save_store.get_settings()["music"]), false, "music setting saved")
+	# Volume sliders: discrete 0/25/50/75/100% steps, tap + drag.
+	var sound_mid: Vector2 = _settings_slider_point(screen2.overlay_view, "sound", 0.5)
+	t.eq(screen2.overlay_view.button_at(sound_mid), "settings_sound", "sound slider hit area")
+	screen2._handle_pointer(sound_mid)
+	t.eq(screen2.overlay_view.settings_sound_volume, 50, "sound slider sets 50%")
+	t.eq(int(screen2.save_store.get_settings()["soundVolume"]), 50, "sound volume saved")
+	t.eq(screen2.audio_service.sound_volume, 50, "audio service sound volume updated")
+	var music_quarter: Vector2 = _settings_slider_point(screen2.overlay_view, "music", 0.25)
+	t.eq(screen2.overlay_view.button_at(music_quarter), "settings_music", "music slider hit area")
+	screen2._handle_pointer(music_quarter)
+	t.eq(screen2.overlay_view.settings_music_volume, 25, "music slider sets 25%")
+	t.eq(int(screen2.save_store.get_settings()["musicVolume"]), 25, "music volume saved")
+	t.eq(screen2.audio_service.music_volume, 25, "audio service music volume updated")
 	var about_center: Vector2 = screen2.overlay_view._hud_about_center()
 	t.eq(screen2.overlay_view.button_at(about_center), "about", "level top-bar About hit")
 	screen2._handle_pointer(about_center)
 	t.eq(screen2.mode, UI.ABOUT, "level top-bar About page opens")
+	t.check(not screen2.overlay_view._about_license_rect().intersects(screen2.overlay_view._about_close_rect()), "About Licenses/Close buttons do not overlap")
+	t.check(screen2.overlay_view._about_license_rect().end.y < screen2.overlay_view._about_close_rect().position.y, "About buttons stacked with spacing")
 	t.eq(screen2.overlay_view.button_at(screen2.overlay_view._about_close_rect().get_center()), "about_close", "level About Close hit")
 	screen2._handle_pointer(screen2.overlay_view._about_close_rect().get_center())
 	t.eq(screen2.mode, UI.SETTINGS, "level About closes back to Settings")
@@ -805,8 +828,8 @@ func _test_save_and_settings() -> void:
 	t.eq(screen2.overlay_view.button_at(menu_settings), "settings", "MENU settings hit area")
 	screen2._handle_pointer(menu_settings)
 	t.eq(screen2.mode, UI.SETTINGS, "menu opens settings")
-	t.eq(screen2.overlay_view.settings_sound, false, "reloaded settings sound off")
-	t.eq(screen2.overlay_view.settings_music, false, "reloaded settings music off")
+	t.eq(screen2.overlay_view.settings_sound_volume, 50, "reloaded settings sound volume 50%")
+	t.eq(screen2.overlay_view.settings_music_volume, 25, "reloaded settings music volume 25%")
 	t.eq(screen2.overlay_view.settings_auto_play, false, "reloaded settings auto play off")
 	screen2._handle_pointer(screen2.overlay_view._settings_close_center())
 	t.eq(screen2.mode, UI.MENU, "settings close returns MENU")
@@ -814,8 +837,8 @@ func _test_save_and_settings() -> void:
 
 	# Toggled settings persist across fresh reload.
 	var screen3 = await _spawn_screen(clock, true, save_path)
-	t.eq(screen3.overlay_view.settings_sound, false, "persisted sound setting reloaded")
-	t.eq(screen3.overlay_view.settings_music, false, "persisted music setting reloaded")
+	t.eq(screen3.overlay_view.settings_sound_volume, 50, "persisted sound volume reloaded")
+	t.eq(screen3.overlay_view.settings_music_volume, 25, "persisted music volume reloaded")
 	t.eq(screen3.overlay_view.settings_auto_play, false, "persisted auto play setting reloaded")
 	t.eq(screen3.overlay_view.settings_theme, "dark", "persisted theme setting reloaded")
 	await _free_screen(screen3, false)
@@ -862,11 +885,12 @@ func _test_level_select_and_progression() -> void:
 	select_view._handle_pointer(select_view._header_settings_center())
 	t.check(select_view.settings_open, "level select opens settings")
 	t.check(select_view.settings_overlay != null and select_view.settings_overlay.visible, "level select settings overlay visible")
-	t.eq(select_view.button_at(select_view.settings_overlay._settings_sound_center()), "settings_sound", "level select settings sound hit")
-	select_view._handle_pointer(select_view.settings_overlay._settings_sound_center())
-	t.eq(bool(app.save_store.get_settings().get("sound", true)), false, "level select sound toggle saved")
-	select_view._handle_pointer(select_view.settings_overlay._settings_sound_center())
-	t.eq(bool(app.save_store.get_settings().get("sound", true)), true, "level select sound toggle restored")
+	var select_sound_mid: Vector2 = _settings_slider_point(select_view.settings_overlay, "sound", 0.25)
+	t.eq(select_view.button_at(select_sound_mid), "settings_sound", "level select settings sound slider hit")
+	select_view._handle_pointer(select_sound_mid)
+	t.eq(int(app.save_store.get_settings().get("soundVolume", -1)), 25, "level select sound volume saved")
+	select_view._handle_pointer(_settings_slider_point(select_view.settings_overlay, "sound", 1.0))
+	t.eq(int(app.save_store.get_settings().get("soundVolume", -1)), 100, "level select sound volume restored")
 	select_view._handle_pointer(select_view.settings_overlay._settings_close_center())
 	t.check(not select_view.settings_open, "level select settings closes")
 	# About now has its own top-bar button and closes as a modal.
@@ -1178,6 +1202,8 @@ func _test_call_frank_and_scoring() -> void:
 	t.check(screen._frank_billboard_at(billboard.get_center()), "billboard is the Call Frank hit target")
 	t.check(not screen.overlay_view.has_method("_hud_frank_center"), "no Call Frank button in top HUD")
 	t.check(screen.audio_service != null, "audio service attached to level screen")
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, 0.0), "music at 100% plays at 0 dB")
+	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, 0.0), "SFX at 100% play at 0 dB")
 	# Call Frank on the initial READY state via the billboard: proven winning
 	# move, no state/timer change.
 	var key_before: String = Core.canonical_key(level, screen.state)
@@ -1341,10 +1367,48 @@ func _test_audio_and_coverage() -> void:
 	# CRT camera overlay/vehicle layer wiring and terminal lane.
 	t.check(screen._garage_fx != null and screen._garage_fx.get_parent() == screen.board_view, "CRT scanline overlay above garage viewport")
 	t.check(screen._garage_layer.clip_contents, "garage layer clipped to CRT viewport")
-	# Android AudioTrack crash workaround: runtime WAV music is non-looping and
-	# restarted on `finished` instead of using AudioStreamWAV loop_mode.
-	screen.audio_service._ensure_music()
-	t.eq(screen.audio_service._music_stream.loop_mode, AudioStreamWAV.LOOP_DISABLED, "music stream avoids runtime WAV loop mode")
+	# Imported Ogg Vorbis music playlist: random track starts on app/level start,
+	# 3 s gap after finish, then another least-played track.
+	t.eq(screen.audio_service.music_track_count(), 12, "12 music tracks available")
+	t.check(screen.audio_service.current_music_track_index() >= 0, "random music track selected on start")
+	var first_track_id: String = screen.audio_service.current_music_track_id()
+	t.check(first_track_id != "", "current music track has an id")
+	t.check(screen.audio_service._music_player.stream is AudioStreamOggVorbis, "music uses Ogg Vorbis stream")
+	t.check(not screen.audio_service._music_player.stream.loop, "music track plays one-shot")
+	t.check(screen.audio_service._music_player.playing, "music plays by default at 100%")
+	t.eq(int(screen.save_store.get_music_play_counts().get(first_track_id, 0)), 1, "first track play count recorded")
+	screen.audio_service.music_gap_seconds = 3.0
+	screen.audio_service._on_music_finished()
+	t.check(screen.audio_service.is_between_music_tracks(), "music gap starts after track finishes")
+	screen.audio_service._process(2.9)
+	t.eq(screen.audio_service.current_music_track_id(), first_track_id, "3 second gap before next track")
+	t.check(screen.audio_service.is_between_music_tracks(), "still in gap before 3 seconds")
+	screen.audio_service._process(0.2)
+	t.check(not screen.audio_service.is_between_music_tracks(), "next track starts after gap")
+	var second_track_id: String = screen.audio_service.current_music_track_id()
+	t.check(second_track_id != first_track_id, "next track differs from just-finished track")
+	t.eq(int(screen.save_store.get_music_play_counts().get(second_track_id, 0)), 1, "next track play count recorded")
+	# Selection picks among tracks with the lowest persisted play count.
+	var counts_now: Dictionary = screen.save_store.get_music_play_counts()
+	var lowest_id: String = ""
+	for i in range(screen.audio_service.music_track_count()):
+		var tid: String = screen.audio_service.music_track_id_at(i)
+		if int(counts_now.get(tid, 0)) == 0:
+			lowest_id = tid
+			break
+	t.check(lowest_id != "", "unplayed tracks remain after two plays")
+	for i2 in range(screen.audio_service.music_track_count()):
+		var tid2: String = screen.audio_service.music_track_id_at(i2)
+		if tid2 == lowest_id:
+			continue
+		while int(screen.save_store.get_music_play_counts().get(tid2, 0)) < 3:
+			screen.save_store.record_music_play(tid2)
+	screen.audio_service._music_track_index = -1
+	t.eq(screen.audio_service.music_track_id_at(screen.audio_service._choose_music_track_index()), lowest_id, "random pick restricted to lowest play-count tracks")
+	screen.audio_service.play_cue("dispatch")
+	t.check(_audio_stream_peak(screen.audio_service._sfx_streams.get("dispatch")) >= 0.95, "SFX stream peak normalized for 0 dB playback")
+	screen.audio_service.play_cue("refill")
+	t.check(_audio_stream_peak(screen.audio_service._sfx_streams.get("refill")) >= 0.6, "quiet SFX cues normalized to audible level")
 	var screen_rect: Rect2 = screen.board_view.garage_screen_rect()
 	t.check(screen._garage_layer.position.distance_to(screen_rect.position) < 0.01, "garage layer aligned to CRT screen")
 	t.check(screen._garage_fx.size.distance_to(screen_rect.size) < 0.01, "CRT overlay sized to garage screen")
@@ -1357,12 +1421,19 @@ func _test_audio_and_coverage() -> void:
 	var settings_c: Vector2 = screen.overlay_view._hud_settings_center()
 	screen._handle_pointer(settings_c)
 	t.eq(screen.mode, UI.SETTINGS, "settings opens for audio test")
-	screen._handle_pointer(screen.overlay_view._settings_sound_center())
-	t.check(not screen.audio_service.sound_enabled, "sound toggle disables audio cues")
-	t.eq(bool(screen.save_store.get_settings().get("sound", true)), false, "sound toggle saved")
-	screen._handle_pointer(screen.overlay_view._settings_music_center())
-	t.check(not screen.audio_service.music_enabled, "music toggle disables music")
-	t.eq(bool(screen.save_store.get_settings().get("music", true)), false, "music toggle saved")
+	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "sound", 0.0))
+	t.eq(screen.audio_service.sound_volume, 0, "sound slider 0% mutes audio cues")
+	t.eq(int(screen.save_store.get_settings().get("soundVolume", -1)), 0, "sound volume 0% saved")
+	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.0))
+	t.eq(screen.audio_service.music_volume, 0, "music slider 0% mutes music")
+	t.check(not screen.audio_service._music_player.playing, "music player stopped at 0%")
+	t.eq(int(screen.save_store.get_settings().get("musicVolume", -1)), 0, "music volume 0% saved")
+	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.5))
+	t.eq(screen.audio_service.music_volume, 50, "music slider 50% raises volume and resumes music")
+	t.check(screen.audio_service._music_player.playing, "music player playing at 50%")
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.5)), "music 50% modulates 0 dB down by 50%")
+	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.25))
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.25)), "music 25% modulates 0 dB down to 25%")
 	screen._handle_pointer(screen.overlay_view._settings_close_center())
 	t.eq(screen.mode, UI.READY, "settings closes after audio test")
 	await _free_screen(screen)

@@ -19,7 +19,7 @@ static func _fixed_clock() -> Callable:
 
 static func run(t) -> void:
 	t.begin("save")
-	t.eq(SaveStore.SAVE_VERSION, 2, "saveVersion 2 keys level records by content hash")
+	t.eq(SaveStore.SAVE_VERSION, 3, "saveVersion 3 keys level records by content hash + volume settings")
 	var base: String = "user://test_save_%d" % OS.get_process_id()
 	var path: String = base + ".json"
 	_remove(path)
@@ -27,11 +27,12 @@ static func run(t) -> void:
 	var store = SaveStore.new(path, _fixed_clock())
 	var loaded: Dictionary = store.load_save()
 	t.eq(int(loaded["saveVersion"]), SaveStore.SAVE_VERSION, "fresh load saveVersion")
-	t.eq(bool(loaded["settings"]["sound"]), true, "default sound setting true")
-	t.eq(bool(loaded["settings"]["music"]), true, "default music setting true")
+	t.eq(int(loaded["settings"]["soundVolume"]), 100, "default sound volume 100%")
+	t.eq(int(loaded["settings"]["musicVolume"]), 100, "default music volume 100%")
 	t.eq(bool(loaded["settings"]["autoPlay"]), true, "default auto play on idle setting true")
 	t.eq(str(loaded["settings"]["theme"]), "system", "default theme setting system")
 	t.eq((loaded["levels"] as Dictionary).size(), 0, "fresh load has no level records")
+	t.eq((loaded["musicPlayCounts"] as Dictionary).size(), 0, "fresh load has no music play counts")
 	t.check(store.warnings.size() >= 1, "fresh load records a warning")
 
 	var rec: Dictionary = store.record_win("test-level-a", 1200, 2, 1, false)
@@ -62,16 +63,22 @@ static func run(t) -> void:
 	t.eq(hinted_only["bestCleanScore"], null, "hinted-only win leaves clean best empty")
 
 	# Settings are saved atomically and survive reload.
-	t.check(store.set_setting("music", false), "music setting toggle saves")
+	t.check(store.set_setting("musicVolume", 75), "music volume setting saves")
+	t.check(store.set_setting("soundVolume", 25), "sound volume setting saves")
+	t.eq(store.set_setting("soundVolume", 33), false, "non-step volume rejected")
+	t.eq(store.set_setting("musicVolume", 101), false, "out-of-range volume rejected")
 	t.eq(store.set_setting("voice", true), false, "unknown setting rejected")
-	t.check(store.set_setting("sound", false), "sound setting toggle saves")
+	t.eq(store.set_setting("sound", false), false, "legacy bool sound key rejected")
 	t.check(store.set_setting("autoPlay", false), "auto play setting toggle saves")
 	t.check(store.set_setting("theme", "dark"), "theme setting saves")
 	t.eq(store.set_setting("theme", "sepia"), false, "invalid theme rejected")
+	t.eq(store.record_music_play("track-01"), 1, "music play count starts at 1")
+	t.eq(store.record_music_play("track-01"), 2, "music play count increments")
 	var reloaded = SaveStore.new(path, _fixed_clock())
 	var data2: Dictionary = reloaded.load_save()
-	t.eq(bool(data2["settings"]["music"]), false, "music setting persisted")
-	t.eq(bool(data2["settings"]["sound"]), false, "sound setting persisted")
+	t.eq(int(data2["musicPlayCounts"]["track-01"]), 2, "music play counts persist across reload")
+	t.eq(int(data2["settings"]["musicVolume"]), 75, "music volume setting persisted")
+	t.eq(int(data2["settings"]["soundVolume"]), 25, "sound volume setting persisted")
 	t.eq(bool(data2["settings"]["autoPlay"]), false, "auto play setting persisted")
 	t.eq(str(data2["settings"]["theme"]), "dark", "theme setting persisted")
 	var rec2: Dictionary = reloaded.get_level("test-level-a")
@@ -142,8 +149,8 @@ static func run(t) -> void:
 	var mstore = SaveStore.new(mig_path, _fixed_clock())
 	var mdata: Dictionary = mstore.load_save()
 	t.eq(int(mdata["saveVersion"]), SaveStore.SAVE_VERSION, "migration updates saveVersion")
-	t.eq(bool(mdata["settings"]["sound"]), false, "migration preserves set setting")
-	t.eq(bool(mdata["settings"]["music"]), true, "migration fills missing setting default")
+	t.eq(int(mdata["settings"]["soundVolume"]), 0, "migration maps legacy sound=false to 0%")
+	t.eq(int(mdata["settings"]["musicVolume"]), 100, "migration defaults missing music volume to 100%")
 	t.eq(bool(mdata["settings"]["autoPlay"]), true, "migration defaults auto play on idle to on")
 	t.eq(str(mdata["settings"]["theme"]), "system", "migration defaults theme to system")
 	var mrec: Dictionary = mdata["levels"]["test-level-b"]
@@ -161,6 +168,24 @@ static func run(t) -> void:
 	t.eq(int(mstore2.get_level(hash_key).get("bestScore", -1)), 2100, "content-hash record persists across reload")
 	t.eq(int(mstore2.get_level("test-level-b").get("bestScore", -1)), 1500, "legacy orphan record persists across reload")
 	_remove(mig_path)
+
+	# Legacy bool sound/music=true maps to 100%, false to 0%.
+	var legacy_vol_path: String = base + "_legacy_vol.json"
+	_remove(legacy_vol_path)
+	var legacy_vol: Dictionary = {
+		"saveVersion": 2,
+		"settings": {"sound": true, "music": false, "autoPlay": false},
+		"levels": {},
+	}
+	var lvf: FileAccess = FileAccess.open(legacy_vol_path, FileAccess.WRITE)
+	lvf.store_string(JSON.stringify(legacy_vol))
+	lvf.close()
+	var lvstore = SaveStore.new(legacy_vol_path, _fixed_clock())
+	var lvdata: Dictionary = lvstore.load_save()
+	t.eq(int(lvdata["settings"]["soundVolume"]), 100, "legacy sound=true maps to 100% volume")
+	t.eq(int(lvdata["settings"]["musicVolume"]), 0, "legacy music=false maps to 0% volume")
+	t.eq(bool(lvdata["settings"]["autoPlay"]), false, "migration preserves autoPlay")
+	_remove(legacy_vol_path)
 
 	# Rules/score version change resets incomparable bests.
 	var ver_path: String = base + "_ver.json"

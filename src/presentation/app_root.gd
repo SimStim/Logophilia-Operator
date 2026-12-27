@@ -4,6 +4,7 @@ extends Control
 ## LevelScreen still renders Core state/events only.
 
 const SaveStore = preload("res://src/app/save_store.gd")
+const AudioService = preload("res://src/app/audio_service.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
@@ -16,6 +17,7 @@ const LEVEL_SCREEN_SCENE: String = "res://src/presentation/level_screen.tscn"
 var save_path: String = SaveStore.DEFAULT_PATH
 var pack_id_override: String = ""
 var save_store: RefCounted = null
+var audio_service: Node = null
 var catalog: RefCounted = null
 var progression: RefCounted = null
 var current_view: Control = null
@@ -31,6 +33,14 @@ func _ready() -> void:
 	save_store.load_save()
 	Palette.apply_settings(save_store.get_settings())
 	set_process(true)
+	audio_service = AudioService.new()
+	add_child(audio_service)
+	var initial_settings: Dictionary = save_store.get_settings()
+	audio_service.configure(
+		int(initial_settings.get("soundVolume", 100)),
+		int(initial_settings.get("musicVolume", 100)),
+		save_store
+	)
 	catalog = LevelCatalog.new(pack_id_override)
 	if not catalog.ok:
 		push_error("AppRoot catalog failed: " + str(catalog.errors))
@@ -67,7 +77,7 @@ func _show_level_select() -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, false, save_store)
+	view.bind(catalog, progression, false, save_store, audio_service)
 	view.level_selected.connect(_open_level)
 	view.vault_requested.connect(_show_vault)
 	view.idle_timeout.connect(_show_demo)
@@ -81,7 +91,7 @@ func _show_vault() -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, true, save_store)
+	view.bind(catalog, progression, true, save_store, audio_service)
 	view.level_selected.connect(_open_level)
 	view.back_requested.connect(_show_level_select)
 	view.idle_timeout.connect(_show_demo)
@@ -111,6 +121,7 @@ func _open_level(level_id: String) -> void:
 	scene.level_path = catalog.level_path(level_id)
 	scene.save_store_override = save_store
 	scene.progression_override = progression
+	scene.audio_service_override = audio_service
 	level_screen = scene
 	current_view = scene
 	active_level_id = level_id
@@ -142,6 +153,7 @@ func _show_demo() -> void:
 	scene.level_path = catalog.level_path(demo_id)
 	scene.save_store_override = save_store
 	scene.progression_override = progression
+	scene.audio_service_override = audio_service
 	scene.demo_mode = true
 	level_screen = scene
 	current_view = scene

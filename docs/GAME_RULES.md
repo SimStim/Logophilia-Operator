@@ -322,7 +322,7 @@ The scoring algorithm is finalized as follows and implemented in Milestone 5 (`s
   - `scoreVersion`
 - Individual scoring factors do not need to be persisted.
 - Per-level-content best score and solved status are saved locally (clean/hinted bests separate); online sync is a later, paid-edition, offline-first enhancement. Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
-- `saveVersion = 2` uses content-hash keys in `levels`; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
+- `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages (0/25/50/75/100%; legacy bool settings map `true`→100, `false`→0); legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
 
 ---
 
