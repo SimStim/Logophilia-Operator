@@ -8,5 +8,7 @@ func is_available() -> bool:
 	return false
 
 
-func submit_score(_level_id: String, _score: int, _assisted: bool) -> bool:
+func submit_score(_level_hash: String, _score: int, _assisted: bool) -> bool:
+	## _level_hash is the canonical gameplay content hash (stable across
+	## level id/file renumbering; removed levels stay frozen by hash).
 	return false

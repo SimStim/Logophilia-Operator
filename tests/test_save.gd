@@ -19,6 +19,7 @@ static func _fixed_clock() -> Callable:
 
 static func run(t) -> void:
 	t.begin("save")
+	t.eq(SaveStore.SAVE_VERSION, 2, "saveVersion 2 keys level records by content hash")
 	var base: String = "user://test_save_%d" % OS.get_process_id()
 	var path: String = base + ".json"
 	_remove(path)
@@ -150,6 +151,15 @@ static func run(t) -> void:
 	t.eq(mrec["bestHintedScore"], null, "migration fills missing hinted best")
 	t.check(not mrec.has("legacyExtra"), "migration drops unknown fields")
 	t.check(not mdata.has("legacyTopLevel"), "migration drops unknown top-level fields")
+	# Legacy id-keyed records remain present but inert next to hash-keyed records.
+	var hash_key: String = "ab".repeat(32)
+	mstore.record_win(hash_key, 2100, 2, 2, false)
+	t.check(mstore.has_level_record(hash_key), "content-hash record stored alongside legacy record")
+	t.check(mstore.has_level_record("test-level-b"), "legacy id-keyed record preserved as orphan")
+	var mstore2 = SaveStore.new(mig_path, _fixed_clock())
+	var mdata2: Dictionary = mstore2.load_save()
+	t.eq(int(mstore2.get_level(hash_key).get("bestScore", -1)), 2100, "content-hash record persists across reload")
+	t.eq(int(mstore2.get_level("test-level-b").get("bestScore", -1)), 1500, "legacy orphan record persists across reload")
 	_remove(mig_path)
 
 	# Rules/score version change resets incomparable bests.

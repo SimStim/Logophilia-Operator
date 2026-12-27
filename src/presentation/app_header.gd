@@ -1,0 +1,38 @@
+extends RefCounted
+## Shared app header title line: Logophilia logo + "Operator" on the left.
+## Layout metrics live in BoardLayout.header_metrics() so the top menu and
+## board/explorer all reserve the same notch-safe header strip.
+
+const Palette = preload("res://src/themes/default_palette.gd")
+const Fonts = preload("res://src/themes/fonts.gd")
+const AssetArt = preload("res://src/presentation/asset_art.gd")
+const BoardLayout = preload("res://src/presentation/board_layout.gd")
+
+const TITLE_TEXT: String = "Operator"
+
+
+static func draw_title(canvas: CanvasItem, host_size: Vector2) -> void:
+	if host_size.x <= 0.0 or host_size.y <= 0.0:
+		return
+	var m: Dictionary = BoardLayout.header_metrics(host_size)
+	var logo_rect: Rect2 = m["logo_rect"]
+	AssetArt.draw_fit(canvas, AssetArt.LOGOPHILIA_LOGO, logo_rect, Palette.WHITE)
+	var font: Font = Fonts.heading()
+	if font == null:
+		return
+	var font_size: int = int(m["title_font_size"])
+	var ts: Vector2 = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var x: float = float(m["title_x"])
+	var y: float = float(m["title_center_y"]) + ts.y * 0.32
+	canvas.draw_string(font, Vector2(x, y), TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+
+
+static func title_rect(host_size: Vector2) -> Rect2:
+	var m: Dictionary = BoardLayout.header_metrics(host_size)
+	var logo_rect: Rect2 = m["logo_rect"]
+	var font: Font = Fonts.heading()
+	var text_w: float = 0.0
+	if font != null:
+		text_w = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m["title_font_size"])).x
+	var w: float = (float(m["title_x"]) - logo_rect.position.x) + text_w
+	return Rect2(logo_rect.position.x, 0.0, w, float(m["title_h"]))

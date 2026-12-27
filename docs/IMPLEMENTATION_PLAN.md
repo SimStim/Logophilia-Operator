@@ -97,7 +97,7 @@ The hard parts are therefore **clarity of rules, feel of the cascade, level cura
 | Platforms | Android phones, portrait (v1); PC/Steam later | No landscape/tablet layouts in v1; test 9:16 through 9:21+ tall phones, notches and punch-holes. Desktop layout uses scalable/windowed UI and mouse input. |
 | Rules location | `src/core/` pure GDScript classes, no scene tree nodes | One implementation shared by runtime, solver, validator, tests and CI; platform-independent for the eventual Steam port. |
 | Presentation | `src/presentation/` scenes and scripts | Animations consume **events** produced by the core. They never mutate rules state. Theme/ink tokens live under `src/themes/` and theme data. |
-| Persistence | Versioned JSON in `user://`, atomic writes | No mid-level state; save settings, solved levels and local best scores. Leaderboard sync queue exists only in the paid build. |
+| Persistence | Versioned JSON in `user://`, atomic writes | No mid-level state; save settings, solved levels and local best scores keyed by canonical level `contentHash`. Leaderboard sync queue exists only in the paid build. |
 | Solver/tools | Headless Godot scripts, GDScript first | Benchmark early-doom search and larger levels (20–30 vehicles). Fallback options: precomputed losing-state sets for device lookup, or a faster offline solver that still replays witnesses through the GDScript engine. |
 | CI | GitHub Actions (planned) | Headless core tests + level verification + build-flavor artifact scans on every push; signed Android builds on demand/tags. |
 | Themes | Theme-token architecture from day 1; full themes post-v1 | Logical colour IDs never depend on art. Neutral tourist art + ink masks make recolouring and C64/ZX/ASCII/symbol themes cheap to add later. |
@@ -277,7 +277,7 @@ The Vault is the primary “skip this level for now” feature. It is an app-lay
 - **Main progression:** vaulted levels are never offered automatically again: level select/auto-advance skips them. Vaulting the current level must make the next non-vaulted level available even if the level order normally unlocks sequentially; keep `unlocked`, `solved` and `vaulted` as separate concepts. If every remaining level is vaulted, the main path simply has no next level; the Vault remains accessible.
 - **Vault screen:** reached from a vault/archive icon (with a badge/count) on the main/level-select screen. It lists only vaulted levels. Tapping one plays it normally (no special penalty). Winning marks it solved and removes it from the Vault; quitting/leaving without a win leaves it vaulted. Solved levels never live in the Vault.
 - **No text:** vault icon + suction animation + Vault screen should be self-explanatory; a first-time bounce/suck animation can demonstrate the button when available.
-- **Persistence:** store vaulted level IDs in the local save (see section 7.1); migrated with save schema versions. Available in both free and paid editions; free/paid level pack separation is unaffected.
+- **Persistence:** store vaulted level content hashes in the local save (see section 7.1); migrated with save schema versions. Available in both free and paid editions; free/paid level pack separation is unaffected.
 - **No interaction with rules/solver/scoring:** no core events, no witness changes, no score, no earning-credit increments, no global rank. Top-bar Vault remains active during RESOLVING/AUTO_FINISHING/result/fail: it opens the forfeit warning, then on confirm aborts the in-progress action/animations, stops the timer, syncs to last applied state, then runs the suction flow; solved levels still cannot be vaulted.
 
 ### 4.10 Call Frank (next-move hint) and deferred courier
@@ -472,25 +472,25 @@ When the level is small, empty vertical space is fine; do not stretch vehicles i
 
 ### 7.1 Local save
 
-`user://save.json`, versioned:
+`user://save.json`, versioned (`saveVersion = 2`, level records keyed by canonical gameplay `contentHash` rather than level id/filename):
 
 ```json
 {
-  "saveVersion": 1,
-  "settings": { "sound": true, "music": true },
+  "saveVersion": 2,
+  "settings": { "sound": true, "music": true, "autoPlay": true, "theme": "system" },
   "levels": {
-    "tutorial-01": {
+    "a3a356a3cf4606ef841f7b5919ac68c4e76a0f6e5b931dd4e646abcf1f51a179": {
       "solved": true,
       "solvedClean": true,
       "vaulted": false,
       "bestScore": 1234,
       "bestCleanScore": 1234,
       "bestHintedScore": null,
-      "rulesVersion": 1,
+      "rulesVersion": 2,
       "scoreVersion": 2,
       "updatedAt": "2026-12-24T12:00:00Z"
     },
-    "easy-004": {
+    "843da62c549cd890a022bf6f2f90e5b51ca6c1cadcf9d80bd62dee987c1cdf32": {
       "solved": false,
       "solvedClean": false,
       "vaulted": true,
@@ -506,6 +506,7 @@ When the level is small, empty vertical space is fine; do not stretch vehicles i
 
 - Write atomically: write `save.json.tmp`, fsync/close, replace `save.json`, keep a backup. On load failure, fall back to backup or start clean without crashing.
 - Never store mid-level state. Restart/forfeit leaves saved results untouched.
+- **Content-hash identity (D-056):** keys are the level's canonical gameplay `contentHash` (see `LEVEL_FORMAT.md` §3.6; excludes `id`, `title`, `tier`, `contentHash`, `solver`). Renumbering/re-titling/re-tiering a level therefore keeps its progress and scores. Removed levels' records remain present in `levels` as inert orphan entries (not displayed, not challengeable); changing gameplay content creates a new hash/fresh record; the same hash can match future leaderboard records (leaderboard identity is the hash too). Legacy `saveVersion = 1` id-keyed entries are preserved untouched as inert orphans during migration.
 - A **win** (clean or hinted) sets `solved = true` and updates `bestScore`; keep `bestCleanScore` and `bestHintedScore` separate so hinted runs never overwrite clean bests. Frank hint calls are not persisted individually beyond the resulting flagged score; the run's hint count/penalty is computed on the result screen. `solvedClean` is true only for unassisted wins.
 - **Vaulting:** sets `vaulted = true` without setting `solved`; discards any best/score for that abandoned run. Vaulting an unsolved level leaves `bestScore` empty unless it was solved before (solved levels are not vaulted). On winning a vaulted level, set `solved = true` and `vaulted = false`. Auto-advance/unlocking skips `vaulted` levels and treats vaulting as progression past that level; persisted `unlocked` state may be derived from `solved OR vaulted` for prior levels.
 - `pendingLeaderboardScores` and any sync fields belong to the **paid** build only; the free build omits the queue, URLs, IDs and related code. Local solved/vaulted/best-score records exist in both editions.
@@ -608,7 +609,7 @@ The visible level-explorer difficulty tiers use ARPG names and colors; `tier` va
 - **Epic (purple):** hard range.
 - **Legendary (orange/gold):** hardest range (e.g. highest baseScore levels; currently populated).
 
-Each tier is its own unlock path: its first level is always playable, later levels unlock sequentially within that tier. Exact thresholds are tuned via solver reports + playtests; “more colours” is not automatically harder. `tools/index_levels.php` re-computes the quantile distribution whenever content changes (pre-release), renumbers files/IDs and updates pack manifests/specs; save progress is expected to reset when IDs change.
+Each tier is its own unlock path: its first level is always playable, later levels unlock sequentially within that tier. Exact thresholds are tuned via solver reports + playtests; “more colours” is not automatically harder. `tools/index_levels.php` re-computes the quantile distribution whenever content changes (pre-release), renumbers files/IDs and updates pack manifests/specs. Because saves are keyed by `contentHash`, renumbering/re-tiering preserves progress for surviving levels; removed levels' records remain as frozen orphan entries (not displayed/challengeable).
 
 ### 9.2 Scoring (finalized; `scoreVersion = 2`)
 
@@ -619,8 +620,8 @@ Final algorithm (documented in GAME_RULES §9; M3 placeholder used `scoreVersion
 - Call Frank: `hintPenalty = floor(cleanScore * 10 / 100)` per successful call (fixed linear step, e.g. 7356 → 735 per hint); `finalScore = max(0, cleanScore - hintCalls * hintPenalty)`. Calls with no winning move are not charged. Hints mark the run `assisted`; clean and hinted bests are stored separately.
 - Failed runs and Vaulting score nothing; Vaulting has no assisted flag/leaderboard entry.
 - Result screen shows icon/number breakdown: base score, time loss, clean score, hint penalty, total. Auto-finish stops the timer at trigger; animation time is excluded.
-- Save `rulesVersion`, `scoreVersion`, `levelId`, `score`, `assisted`; no per-factor breakdown persisted. Bump `scoreVersion` on any scoring change (`scoreVersion = 2` is the finalized formula; do not reuse placeholder scores).
-- Leaderboards (paid-only, later) scoped to one level version; clean entries rank above hinted entries (never allow hinted to outrank clean); hinted score floors at 0. Vaulted levels never appear until actually solved.
+- Save `rulesVersion`, `scoreVersion`, `contentHash`, `score`, `assisted`; no per-factor breakdown persisted. Bump `scoreVersion` on any scoring change (`scoreVersion = 2` is the finalized formula; do not reuse placeholder scores).
+- Leaderboards (paid-only, later) scoped to one level content hash (one level version); clean entries rank above hinted entries (never allow hinted to outrank clean); hinted score floors at 0. Vaulted levels never appear until actually solved. Removing a level leaves old hash-keyed leaderboard entries frozen but unshown/unchallengeable; renumbering/retitling/re-tiering never changes the hash.
 
 ### 9.3 Content volume
 
@@ -928,7 +929,7 @@ Not scheduled: the clearing/wildcard courier (section 4.10.2). It would be a new
 | D-027 | Clearing/wildcard courier deferred, not in v1. If ever adopted, it requires a new `rulesVersion` changing the win condition to “all tourists are in buses”, solver/witness/solution/auto-finish updates, and an explicit courier removal/refill rule; removing tourists alone can still jam parking because buses only depart when full. | Deferred |
 | D-028 | Add `AGENT.md` orientation for future sessions (plus `AGENTS.md` pointer) covering authority order, rule invariants, Vault/Frank/courier status, repo state, and Android emulator startup from the shared `medium_phone_36` AVD; emulator is shared, GUI detached start, never wipe. | Accepted |
 | D-029 | **Oriented arbitrary-angle garage geometry (rulesVersion 2 / schemaVersion 2):** vehicles have rotated rectangular footprints at integer angles 0–359° and move only forward along their facing angle; one forward swept corridor per vehicle to garage bounds; arbitrary blocker counts; exact fixed-point integer geometry; procedural layout generator; garage presentation is a separate camera viewport with clipped exits and fixed-right-side parking arrival. | Accepted (2026-12-25; supersedes cardinal grid corridors of D-004/D-022) |
-| D-030 | **Local save + icon-only settings (M3):** versioned `user://save.json` stores solved/solvedClean/vaulted, clean/hinted bests, rulesVersion/scoreVersion/updatedAt and sound/music settings; atomic `.tmp`+`.bak` writes, backup/clean fallback, migration; no mid-level state; free save omits paid sync fields. Icon-only settings placeholder pauses/resumes hidden timer; no prose. | Accepted (2026-12-25) |
+| D-030 | **Local save + icon-only settings (M3):** versioned `user://save.json` stores solved/solvedClean/vaulted, clean/hinted bests, rulesVersion/scoreVersion/updatedAt and sound/music settings; atomic `.tmp`+`.bak` writes, backup/clean fallback, migration; no mid-level state; free save omits paid sync fields. Icon-only settings placeholder pauses/resumes hidden timer; no prose. Record keys are content hashes since D-056 (`saveVersion = 2`). | Accepted (2026-12-25) |
 | D-031 | **Format/capacity/content freezes (M3):** `schemaVersion = 2` / `rulesVersion = 2` frozen (no rule change); `vehicle_types.json` frozen at 4/8/12/16/24; content bounds W 2–7 and P 4–7 enforced by validator with tier guidance (W upper bound raised to 16 in D-051 and to 30 in D-052; P unchanged); two-row parking for P>=4 calibrated across 9:16–9:21 phones (terminal superseded by single-row 45° in M5). | Accepted (2026-12-25) |
 | D-032 | **Free/paid build flavors + artifact isolation (M3):** presets generate free (`eu.logophilia.operator`) and paid (`eu.logophilia.operator.paid`) builds with explicit exclude lists removing `src/paid/**`/paid packs from free artifacts; build script + artifact scanner gate CI; no leaderboard plugins added; release secrets injected only at build time. | Accepted (2026-12-25) |
 | D-033 | **Early-doom/auto-finish strategy (M3):** keep exact memoised on-device solver with shared per-level cache (auto-finish structural check first) gated by measured latency/state budgets; M4 rejects over-budget levels and uses worker-thread/precomputed lookup fallback for large 20–30-vehicle candidates; never heuristic hints/doom. | Accepted (2026-12-25) |
@@ -954,6 +955,7 @@ Not scheduled: the clearing/wildcard courier (section 4.10.2). It would be a new
 | D-053 | **Post-M5 polish & session wrap-up (2026-12-26, user-requested):** fail modal now shows “Out of valid moves” text + large in-modal Restart icon (symbol helpers removed); level creation template `waitingSlots` switched to overlapping per-tier `[min,max]` ranges across 10–30 sampled deterministically per seed, global validator bound widened to W 2–30, PHP `create_levels.php --min-waiting-slots=N` floor documented in `tools/README.md`, indexer re-syncs spec ranges on re-tier; brand fonts Comfortaa (headings/labels) + EB Garamond regular/italic (body/quips/score) added with OFL files and license-page attributions; Settings theme selector System/Light/Dark (System default follows phone setting) using Logophilia Light (Pearled Ivory) and Dark (Bright Cobalt) palettes; loading text Comfortaa/bigger; star-only tier tabs and Comfortaa level cards; removed vertical feed guide boxes, slot boxes/rounded borders, and parking boxes; final CRT monitor overlay, bus-platforms background, and terminal-indoors upper background integrated; refill token/queue shift speed +50% and queue/refill animations serialized; core boarding cycle separated into waiting-slot sweep → departures → refill sweep (same final states, solver/proofs unchanged); auto-play delay 15s, global across views except active run timer, hover-motion ignored, board/restart tap converts demo to normal playable level (reset initial, normal save/Next wiring), fonts/themes/assets/boarding phases documented; test suites updated (core 7,659 checks; UI 7,499 checks; validator 25/25 + packs; PHP lint clean). Core rules/`rulesVersion = 2` unchanged. | Accepted (2026-12-26) |
 | D-054 | **Release signing, AAB packaging, app name and Milestone 5 completion (2026-12-26, user-requested):** release signing mirrors Embers — keystore and password live outside the repo in Nextcloud `Documents/keystores/operator-release.keystore` + `operator-release-KEYSTORE-PASSWORD.txt` (RSA 4096, alias `operator`, `CN=Operator Release, OU=Mobile, O=Logophilia, C=DE`), pointed at by git-ignored `keystore.properties` at repo root; `tools/generate_export_presets.py` reads it with `OPERATOR_KEYSTORE_RELEASE*` env overrides, and `tools/build_release.sh` rejects release/AAB builds without signing config. Add Gradle AAB presets `Android Free AAB`/`Android Paid AAB` (`gradle_build/use_gradle_build=true`, `gradle_build/export_format=1`, using `android_source.zip` from the Godot export templates; generated `android/` git-ignored) and `aab` build kind in `tools/build_release.sh`; scan artifact automatically. App name is **Operator** (removed remaining old working-title references in README/AGENT/project description). Milestone 5 marked complete; remaining work is fine-tuning and level generation. First real-key signed free/paid AABs built and scanned clean/expected at version `0.0.1` (version code `1`, later superseded by the R8-minified code-2 AABs in D-055; ~31.5 MiB each pre-minification; cert SHA-256 `17:3A:19:6D:16:5C:35:96:3C:DE:01:3A:36:06:A5:19:AB:ED:73:D4:DF:4F:0A:CD:64:78:E1:F0:8D:5C:02:A5`). No secrets committed. | Accepted (2026-12-26) |
 | D-055 | **Enable R8 minification for AAB builds (2026-12-26, user-requested):** set `gradle_build/minification=true` on both Gradle AAB presets (`Android Free AAB`/`Android Paid AAB`; release APK presets remain prebuilt-template). `tools/build_release.sh <flavor> aab` copies the generated R8 mapping from `android/build/build/outputs/mapping/standardRelease/mapping.txt` beside the artifact as `build/operator-<flavor>-release-mapping.txt`; the mapping is also embedded in the AAB at `BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`, which clears Play Console's deobfuscation warning (issue #126000 confirms Godot's `gradle_build/minification=true` drops that warning). Measured: free AAB 33,066,879 → 31,795,695 bytes (~3.8% smaller), paid 33,070,175 → 31,799,055 bytes; compressed DEX 1,785,932 → 249,595 bytes (~86% smaller, ~250 KB). Install-time ART cost is negligible; R8/JNI risk mitigated by Godot's broad keep rules in `proguard-rules.pro`. Native debug symbols warning (1) remains advisory because official Godot 4.8 Android templates ship stripped libraries with `debugSymbolLevel='NONE'`; useful symbols require building custom Android templates with `debug_symbols=yes separate_debug_symbols=yes`. Default Android version code bumped to `2` (versionName `0.0.1`) since Play Console consumed code `1` for the first upload. | Accepted (2026-12-26) |
+| D-056 | **Content-hash keyed saves/leaderboards (2026-12-26, user-requested):** level save records (`solved`/`solvedClean`/`vaulted`, clean/hinted bests, versions) are keyed by canonical gameplay `contentHash` (`LevelDef.content_hash()`: `rulesVersion` + colors/garage/feed/waitingSlots/parkingBays/vehicles; excludes `id`/`title`/`tier`/`contentHash`/`solver`) instead of level id/filename; `saveVersion` bumped to 2. `LevelCatalog` exposes `contentHash`/`level_hash()`, `Progression` maps ids to hashes, `LevelScreen` reads/writes by `level.content_hash()`, future leaderboard ports take `_level_hash`. Consequence: renumbering/re-titling/re-tiering preserves progress and scores across `index_levels.php` or content updates; removed levels' records stay present in saves/leaderboards as inert frozen orphans (not displayed/challengeable); gameplay edits yield a new hash/fresh record; legacy ID-keyed save records are preserved untouched as inert orphans. Core rules/`rulesVersion = 2` and level files unchanged. | Accepted (2026-12-26) |
 
 ---
 

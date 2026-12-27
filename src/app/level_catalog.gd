@@ -84,6 +84,7 @@ func load_catalog(pack_id_override: String, packs_dir: String, levels_dir: Strin
 			"tier": lv.tier,
 			"path": path,
 			"index": levels.size(),
+			"contentHash": lv.content_hash(),
 			"colors": lv.colors.duplicate(),
 			"vehicleCount": lv.vehicles.size(),
 			"touristCount": lv.feed_stream.size(),
@@ -125,3 +126,10 @@ func level_path(level_id: String) -> String:
 	if not _by_id.has(level_id):
 		return ""
 	return str((_by_id[level_id] as Dictionary)["path"])
+
+
+func level_hash(level_id: String) -> String:
+	## Canonical gameplay content hash used as the save/leaderboard identity.
+	if not _by_id.has(level_id):
+		return ""
+	return str((_by_id[level_id] as Dictionary).get("contentHash", ""))

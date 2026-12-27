@@ -316,12 +316,13 @@ The scoring algorithm is finalized as follows and implemented in Milestone 5 (`s
 - Failed runs score nothing. Vaulting a level produces no score, no assisted flag and no leaderboard entry; it is not a win.
 - The in-play HUD never shows a running timer or counts. The result screen shows the word/number breakdown: `Target` (base score), `Timer` (time loss), and `Frank` (hint penalty, when hinted), plus the final total in the star header.
 - Only the final score and identifying/version metadata are saved locally:
-  - `levelId`
+  - `contentHash` (canonical gameplay content hash of the level, used as the record key instead of level id/filename)
   - `score`
   - `rulesVersion`
   - `scoreVersion`
 - Individual scoring factors do not need to be persisted.
-- Per-level best score and solved status are saved locally (clean/hinted bests separate); online sync is a later, paid-edition, offline-first enhancement.
+- Per-level-content best score and solved status are saved locally (clean/hinted bests separate); online sync is a later, paid-edition, offline-first enhancement. Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
+- `saveVersion = 2` uses content-hash keys in `levels`; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
 
 ---
 

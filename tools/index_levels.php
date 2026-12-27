@@ -10,8 +10,11 @@ declare(strict_types=1);
  * buckets (common/uncommon/rare/epic/legendary), renumbered sequentially as
  * level-0001.json ..., and pack manifests + campaign specs are updated.
  *
- * Pre-release utility: renumbering changes level IDs, so existing local save
- * records keyed by old level IDs will no longer match.
+ * Renumbering changes level IDs/filenames, but local save records and future
+ * leaderboard entries are keyed by canonical gameplay contentHash (excluding
+ * id/title/tier), so surviving levels keep their progress/scores. Deleted
+ * levels' records stay in saves/leaderboards as inert frozen entries.
+ * Note: campaign specs for deleted levels must be pruned manually.
  *
  * Usage:
  *   php tools/index_levels.php [--dry-run]
@@ -240,4 +243,4 @@ if (is_file($specsPath)) {
     }
 }
 
-echo "Indexed $n level(s). Existing saves keyed by old level IDs will no longer match.\n";
+echo "Indexed $n level(s). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";

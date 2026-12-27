@@ -237,6 +237,7 @@ func _test_initial_and_hud() -> void:
 	t.check(absf(ov._hud_restart_center().x - ov.size.x * 0.5) < 0.01, "Restart is centred in top bar")
 	t.check(ov._hud_vault_center().x < ov.size.x * 0.25, "Vault sits in top-left corner")
 	t.check(ov._hud_settings_center().x > ov.size.x * 0.75, "Settings sits in top-right corner")
+	t.check(ov._hud_restart_center().y > float(ov._metrics()["title_h"]), "top menu sits below title line")
 	_assert_visual_sync(screen, "initial")
 	await _free_screen(screen)
 
@@ -716,6 +717,8 @@ func _test_save_and_settings() -> void:
 	t.eq(bool(screen.level_record.get("solvedClean", false)), true, "clean win records solvedClean")
 	t.eq(int(screen.level_record.get("bestCleanScore", -1)), screen.placeholder_score, "clean win records clean best")
 	t.check(FileAccess.file_exists(save_path), "win writes local save file")
+	t.check(screen.save_store.has_level_record(level.content_hash()), "win stored under level contentHash")
+	t.check(not screen.save_store.has_level_record(level.id), "win not stored under level id/file name")
 	var win_score: int = screen.placeholder_score
 	# Restart and win slower -> lower placeholder score does not overwrite best.
 	screen._restart_level()
@@ -827,6 +830,7 @@ func _test_fonts_and_assets() -> void:
 	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780, "CRT monitor asset loads")
 	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
 	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
+	t.check(AssetArt.LOGOPHILIA_LOGO != null and AssetArt.LOGOPHILIA_LOGO.get_width() == 480, "Logophilia logo SVG loads")
 	t.eq(Palette.resolve_is_dark("system", true), true, "system follows dark phone setting")
 	t.eq(Palette.resolve_is_dark("system", false), false, "system follows light phone setting")
 	t.eq(Palette.resolve_is_dark("light", true), false, "explicit light overrides dark system")
@@ -846,6 +850,7 @@ func _test_level_select_and_progression() -> void:
 	t.check(app.progression.is_unlocked("level-0001"), "first level unlocked on select")
 	t.check(not app.progression.is_unlocked("level-0002"), "second level locked initially")
 	t.check(select_view.tier_entry_count() == 5, "Common category holds 5 levels")
+	t.check(select_view._header_vault_center().y > float(select_view._metrics()["title_h"]), "level select menu sits below title line")
 	# Persistent top bar: Vault top-left, Levels, About, Settings; no demo icon.
 	t.eq(select_view.button_at(select_view._header_vault_center()), "vault", "level select Vault top-left hit")
 	t.eq(select_view.button_at(select_view._header_levels_center()), "levels", "level select Levels hit")
@@ -911,6 +916,8 @@ func _test_level_select_and_progression() -> void:
 	var select2 = app.current_view
 	t.eq(select2.card_count(), 25, "explorer still shows all 25 levels")
 	t.check(app.progression.is_solved("level-0001"), "level-0001 remains solved after forfeit")
+	t.check(app.save_store.has_level_record(app.catalog.level_hash("level-0001")), "win saved under contentHash")
+	t.check(not app.save_store.has_level_record("level-0001"), "win not saved under level id/file name")
 	t.check(app.progression.is_unlocked("level-0002"), "level-0002 unlocked after win")
 	t.check(not app.progression.is_solved("level-0002"), "forfeited level-0002 not solved")
 	t.check(app.progression.best_score("level-0001") > 0, "best score recorded for solved level")
@@ -1123,7 +1130,7 @@ func _test_vault_flow() -> void:
 	t.eq(anim_screen.mode, UI.MENU, "animated vault returns MENU when standalone")
 	t.eq(anim_screen.board_view.vault_suction, 0.0, "animated vault resets board suction")
 	t.eq(anim_screen.overlay_view.vault_progress, 0.0, "animated vault resets overlay progress")
-	t.eq(bool(anim_screen.save_store.get_level("ui-flow-level").get("vaulted", false)), true, "animated vault persisted")
+	t.eq(bool(anim_screen.save_store.get_level(anim_screen.level.content_hash()).get("vaulted", false)), true, "animated vault persisted under contentHash")
 	await _free_screen(anim_screen, true)
 	_cleanup_save_file(anim_path)
 
@@ -1135,7 +1142,7 @@ func _test_all_vaulted_select() -> void:
 	store.load_save()
 	var catalog = load("res://src/app/level_catalog.gd").new()
 	for i in range(catalog.count()):
-		store.set_vaulted(str(catalog.level_entry_at(i)["id"]), true)
+		store.set_vaulted(catalog.level_hash(str(catalog.level_entry_at(i)["id"])), true)
 	var app = await _spawn_app(save_path)
 	var select_view = app.current_view
 	t.eq(select_view.vault_mode, false, "all-vaulted main select still shows")
@@ -1650,8 +1657,9 @@ func _test_demo_mode() -> void:
 		frames += 1
 	t.eq(screen.mode, UI.WON, "demo auto-plays witness to win")
 	t.check(frames < 200, "demo playback completes promptly")
-	t.check(not bool(app.save_store.get_level("level-0001").get("solved", false)), "demo writes no solved progress")
-	t.check(not FileAccess.file_exists(save_path) or app.save_store.get_level("level-0001").get("bestScore") == null, "demo writes no score")
+	var demo_hash: String = app.catalog.level_hash("level-0001")
+	t.check(not bool(app.save_store.get_level(demo_hash).get("solved", false)), "demo writes no solved progress")
+	t.check(not FileAccess.file_exists(save_path) or app.save_store.get_level(demo_hash).get("bestScore") == null, "demo writes no score")
 	t.eq(screen.overlay_view.button_at(screen.overlay_view._hud_vault_center()), "vault", "demo keeps Vault top-left")
 	t.eq(screen.overlay_view.button_at(screen.overlay_view._hud_levels_center()), "levels", "demo keeps Levels active")
 	t.eq(screen.overlay_view.button_at(screen.overlay_view._hud_restart_center()), "restart", "demo keeps Restart top-centre")

@@ -4,6 +4,7 @@ extends Control
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
+const AppHeader = preload("res://src/presentation/app_header.gd")
 
 const MESSAGE: String = "Let's get you set up!"
 
@@ -17,6 +18,7 @@ func _draw() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.BACKGROUND, true)
+	AppHeader.draw_title(self, size)
 	var portrait_h: float = min(size.y * 0.42, size.x * 1.10)
 	var portrait_w: float = portrait_h * 0.75
 	var portrait_rect := Rect2(

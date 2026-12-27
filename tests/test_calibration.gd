@@ -34,6 +34,11 @@ static func _rects_overlap(a: Rect2, b: Rect2, eps: float = 0.01) -> bool:
 static func run(t) -> void:
 	t.begin("calibration")
 	t.eq(BoardLayout.QUEUE_TOKEN_DIAMETER, 44.0, "queue tourist diameter is fixed independent of feed length")
+	var header_metrics: Dictionary = BoardLayout.header_metrics(Vector2(720, 1600))
+	t.eq(float(header_metrics["top_bar"]), float(header_metrics["row_h"]) * 2.0, "header reserves title row + top menu row")
+	t.check(float(header_metrics["menu_center_y"]) > float(header_metrics["title_center_y"]), "top menu sits below title line")
+	var logo_rect: Rect2 = header_metrics["logo_rect"]
+	t.check(logo_rect.position.x >= 0.0 and logo_rect.position.y >= 0.0 and logo_rect.end.y <= float(header_metrics["title_h"]), "title logo fits in title row")
 	# Frozen vehicle capacity table + loader checks.
 	var types_res: Dictionary = VehicleTypes.load_file("res://data/vehicle_types.json")
 	t.check(bool(types_res.get("ok", false)), "frozen vehicle_types.json loads")
@@ -80,6 +85,7 @@ static func run(t) -> void:
 			var r: Rect2 = m[rect_name]
 			t.check(r.size.x > 100.0 and r.size.y > 40.0, "%s %s has positive size" % [label, rect_name])
 			t.check(whole.encloses(r), "%s %s inside board" % [label, rect_name])
+		t.check(queue_rect.position.y >= float(m["top_bar"]) + 0.01, "%s board queue starts below header" % label)
 		t.check(queue_rect.end.y <= waiting_rect.position.y + 0.01, "%s queue before waiting" % label)
 		t.check(waiting_rect.end.y <= parking_rect.position.y + 0.01, "%s waiting before parking" % label)
 		t.check(parking_rect.end.y <= garage_rect.position.y + 0.01, "%s parking before garage" % label)

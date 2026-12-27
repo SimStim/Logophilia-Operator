@@ -11,9 +11,10 @@ func is_available() -> bool:
 	return false
 
 
-func submit_score(_level_id: String, _score: int, _assisted: bool) -> bool:
+func submit_score(_level_hash: String, _score: int, _assisted: bool) -> bool:
 	# Server-validated paid leaderboard submission is deferred to a later
-	# milestone; no fake success is reported here.
+	# milestone; no fake success is reported here. _level_hash is the
+	# canonical gameplay content hash (level identity independent of id/file).
 	return false
 
 

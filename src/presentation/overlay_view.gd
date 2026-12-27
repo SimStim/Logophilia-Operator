@@ -6,6 +6,8 @@ const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const FrankArt = preload("res://src/presentation/frank_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
+const AppHeader = preload("res://src/presentation/app_header.gd")
+const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const VAULT_WARNING_TEXT: String = "Entering the Vault will forfeit the current level."
@@ -144,21 +146,18 @@ func set_next_available(available: bool) -> void:
 
 
 func _metrics() -> Dictionary:
-	var w: float = max(1.0, size.x)
-	var h: float = max(1.0, size.y)
-	var margin: float = clampf(w * 0.032, 10.0, 26.0)
-	var gap: float = clampf(h * 0.011, 8.0, 16.0)
-	var top_bar: float = clampf(h * 0.065, 40.0, 78.0)
-	var radius: float = clampf(w * 0.048, 18.0, 30.0)
+	var hm: Dictionary = BoardLayout.header_metrics(size)
 	return {
-		"w": w, "h": h, "margin": margin, "gap": gap,
-		"top_bar": top_bar, "hud_radius": radius,
+		"w": float(hm["w"]), "h": float(hm["h"]), "margin": float(hm["margin"]), "gap": float(hm["gap"]),
+		"top_bar": float(hm["top_bar"]), "hud_radius": float(hm["hud_radius"]),
+		"title_h": float(hm["title_h"]), "menu_h": float(hm["menu_h"]),
+		"menu_center_y": float(hm["menu_center_y"]),
 	}
 
 
 func _hud_center_y() -> float:
 	var m: Dictionary = _metrics()
-	return float(m["top_bar"]) * 0.5
+	return float(m["menu_center_y"])
 
 
 func _hud_vault_center() -> Vector2:
@@ -639,6 +638,7 @@ func _draw() -> void:
 
 func _draw_menu() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.BACKGROUND, true)
+	AppHeader.draw_title(self, size)
 	var c: Vector2 = _menu_play_center()
 	var r: float = _menu_play_radius()
 	_draw_box(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Palette.PANEL, Palette.BORDER, int(r * 0.45), 3)
@@ -652,6 +652,7 @@ func _draw_hud(active: bool) -> void:
 	var m: Dictionary = _metrics()
 	var r: float = float(m["hud_radius"])
 	var alpha: float = 1.0 if active else 0.28
+	AppHeader.draw_title(self, size)
 	_draw_vault_button(_hud_vault_center(), _hud_vault_radius(), alpha, true)
 	_draw_icon_button(_hud_levels_center(), r, "levels", alpha)
 	_draw_icon_button(_hud_restart_center(), r, "restart", alpha)

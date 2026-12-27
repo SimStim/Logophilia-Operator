@@ -960,7 +960,7 @@ func _refresh_level_record() -> void:
 	if save_store == null or level == null:
 		_refresh_vault_count()
 		return
-	level_record = save_store.get_level(level.id)
+	level_record = save_store.get_level(level.content_hash())
 	var best_raw: Variant = level_record.get("bestScore", null)
 	if best_raw != null:
 		best_score = int(best_raw)
@@ -1961,7 +1961,7 @@ func _request_vault() -> void:
 func _finish_vault() -> void:
 	var lid: String = level.id if level != null else ""
 	if save_store != null and level != null:
-		level_record = save_store.set_vaulted(lid, true)
+		level_record = save_store.set_vaulted(level.content_hash(), true)
 		_refresh_vault_count()
 	var did_vault: bool = bool(level_record.get("vaulted", false))
 	run_timer.stop()
@@ -2004,7 +2004,7 @@ func _finish_run(outcome: int) -> void:
 		mode = UI.WON
 		if not demo_mode and save_store != null and level != null:
 			level_record = save_store.record_win(
-				level.id,
+				level.content_hash(),
 				placeholder_score,
 				level.rules_version,
 				int(score_breakdown.get("scoreVersion", Scoring.SCORE_VERSION)),

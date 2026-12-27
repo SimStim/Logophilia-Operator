@@ -26,13 +26,47 @@ const CRT_MONITOR_SIZE: Vector2 = Vector2(780.0, 670.0)
 const CRT_MONITOR_APERTURE: Rect2 = Rect2(39.0, 50.0, 699.0, 529.0)
 
 
+static func header_metrics(host_size: Vector2) -> Dictionary:
+	## Shared app header: a title line (Logophilia logo + "Operator") above
+	## the persistent top menu row. The header reserves the top strip so the
+	## menu sits below phone notches/cutouts; the board starts below it without
+	## changing its internal proportions.
+	var w: float = max(1.0, host_size.x)
+	var h: float = max(1.0, host_size.y)
+	var margin: float = clampf(w * 0.032, 10.0, 26.0)
+	var gap: float = clampf(h * 0.011, 8.0, 16.0)
+	var row_h: float = clampf(h * 0.065, 40.0, 78.0)
+	var title_h: float = row_h
+	var menu_h: float = row_h
+	var top_bar: float = title_h + menu_h
+	var hud_radius: float = clampf(w * 0.048, 18.0, 30.0)
+	var title_center_y: float = title_h * 0.5
+	var menu_center_y: float = title_h + menu_h * 0.5
+	var logo_h: float = clampf(title_h * 0.78, 26.0, 60.0)
+	var title_font_size: int = int(clampf(title_h * 0.46, 18.0, 34.0))
+	var logo_rect := Rect2(margin, title_center_y - logo_h * 0.5, logo_h, logo_h)
+	var title_x: float = logo_rect.end.x + clampf(w * 0.020, 8.0, 18.0)
+	return {
+		"w": w, "h": h, "margin": margin, "gap": gap,
+		"row_h": row_h, "title_h": title_h, "menu_h": menu_h,
+		"top_bar": top_bar, "hud_radius": hud_radius,
+		"title_center_y": title_center_y, "menu_center_y": menu_center_y,
+		"logo_rect": logo_rect, "title_x": title_x, "title_font_size": title_font_size,
+	}
+
+
 static func layout_metrics(board_size: Vector2) -> Dictionary:
 	var w: float = max(1.0, board_size.x)
 	var h: float = max(1.0, board_size.y)
-	var margin: float = clampf(w * 0.032, 10.0, 26.0)
-	var gap: float = clampf(h * 0.011, 8.0, 16.0)
-	var top_bar: float = clampf(h * 0.065, 40.0, 78.0)
-	var queue_h: float = h * 0.215
+	var header: Dictionary = header_metrics(board_size)
+	var margin: float = float(header["margin"])
+	var gap: float = float(header["gap"])
+	var top_bar: float = float(header["top_bar"])
+	var row_h: float = float(header["row_h"])
+	# Cut off the top of the queue panel to make room for the title line + menu
+	# row: the lower board (waiting/parking/garage) keeps its original position
+	# and scale instead of being shifted/skewed or rescaled.
+	var queue_h: float = max(1.0, h * 0.215 - row_h)
 	var waiting_h: float = h * 0.055
 	# Keep the platform zone height identical to the old terminal layout while
 	# trading waiting-row height for a full bus-width approach lane.

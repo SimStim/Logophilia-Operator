@@ -10,6 +10,7 @@ const BUS_PLATFORMS: Texture2D = preload("res://assets/bus-platforms.webp")
 const TERMINAL_INDOORS: Texture2D = preload("res://assets/terminal-indoors.webp")
 const SPLASH: Texture2D = preload("res://assets/splash.png")
 const GODOT_ICON: Texture2D = preload("res://assets/godot-icon.png")
+const LOGOPHILIA_LOGO: Texture2D = preload("res://assets/logophilia-logo.svg")
 
 
 static func draw_fit(canvas: CanvasItem, tex: Texture2D, target: Rect2, tint: Color = Color.WHITE) -> void:

@@ -4,6 +4,8 @@
 
 Brand fonts shared with sibling Embers are integrated too: Comfortaa (headings/navigation/labels), EB Garamond regular + italic (body/quips/score/license); OFL license texts are bundled beside the font files under `assets/fonts/`.
 
+**Post-M5 header (2026-12-26):** the Logophilia wordmark from sibling `../embers/app/src/main/res/drawable/app_logo_ink.xml` is converted to `assets/logophilia-logo.svg` (white paths, runtime-tinted) and drawn by `src/presentation/app_header.gd` as the notch-safe top title line `[Logophilia logo] Operator`; the persistent top menu sits in a second row beneath it (`BoardLayout.header_metrics`), and the board layout cuts off the top of the queue panel so the lower waiting/parking/garage geometry keeps its original position and scale.
+
 ## Godot `.import` sidecar files
 
 Godot creates `<asset>.import` next to every imported asset (e.g. `assets/better-call-frank.webp.import`, `assets/fonts/*.ttf.import`). They are generated import metadata, not source art: `source_file`/`dest_files` remap the asset to compiled files under `.godot/imported/`, `uid` identifies it as a resource, and `[params]` stores import settings. `.godot/` is gitignored cache; the `.import` sidecars belong next to their assets so Godot reimports consistently. `art-src/` has its own untouched sources and sidecars.
@@ -21,6 +23,7 @@ Godot creates `<asset>.import` next to every imported asset (e.g. `assets/better
 | CRT monitor | `assets/crt-monitor.webp` | 780×670 WebP (derived crop of `art-src/crt-monitor.webp`) | Overlay over garage section: opaque bezel/controls/LED + translucent screen glass through which vehicles and CRT scanlines show. BoardLayout maps screen aperture to the clipped vehicle viewport; old code-drawn frame removed |
 | Bus platforms | `assets/bus-platforms.webp` | 1262×768 WebP (copied from `art-src/`) | Cover-filled center-section background (concrete upper parking area + lower bus lane). No painted parking boxes or rounded border; buses park on abstract bays over the concrete upper part |
 | Terminal indoors | `assets/terminal-indoors.webp` | 1239×832 WebP (copied from `art-src/`) | Continuous cover-filled background behind both feed queues and waiting row (upper section), separated by a small gap from the center bus-platform piece. No rounded panel borders; waiting slots are borderless with no drawn background/border boxes |
+| Logophilia wordmark | `assets/logophilia-logo.svg` | 480×480 SVG (source paths from sibling Embers `app_logo_ink.xml`) | Top title line beside “Operator” (`AppHeader.draw_title`, white paths tinted by active theme ink) |
 
 ## Brand fonts (`assets/fonts/`)
 

@@ -7,6 +7,8 @@ extends Control
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const OverlayView = preload("res://src/presentation/overlay_view.gd")
+const AppHeader = preload("res://src/presentation/app_header.gd")
+const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -281,12 +283,14 @@ func change_page(delta: int) -> void:
 
 
 func _metrics() -> Dictionary:
-	var w: float = max(1.0, size.x)
-	var h: float = max(1.0, size.y)
-	var margin: float = clampf(w * 0.032, 10.0, 26.0)
-	var gap: float = clampf(h * 0.011, 8.0, 16.0)
-	var top_bar: float = clampf(h * 0.065, 40.0, 78.0)
-	var hud_radius: float = clampf(w * 0.048, 18.0, 30.0)
+	var hm: Dictionary = BoardLayout.header_metrics(size)
+	var w: float = float(hm["w"])
+	var h: float = float(hm["h"])
+	var margin: float = float(hm["margin"])
+	var gap: float = float(hm["gap"])
+	var top_bar: float = float(hm["top_bar"])
+	var hud_radius: float = float(hm["hud_radius"])
+	var menu_center_y: float = float(hm["menu_center_y"])
 	var tab_h: float = clampf(h * 0.052, 42.0, 58.0)
 	var tab_y: float = top_bar + margin * 0.35
 	var pager_h: float = clampf(h * 0.048, 40.0, 54.0)
@@ -298,6 +302,8 @@ func _metrics() -> Dictionary:
 	return {
 		"w": w, "h": h, "margin": margin, "gap": gap,
 		"top_bar": top_bar, "hud_radius": hud_radius,
+		"title_h": float(hm["title_h"]), "menu_h": float(hm["menu_h"]),
+		"menu_center_y": menu_center_y,
 		"card_w": card_w, "card_h": card_h,
 		"grid_x": margin, "grid_y": grid_y, "grid_h": grid_h,
 		"tab_x": margin, "tab_y": tab_y, "tab_w": (w - margin * 2.0 - gap * float(TIERS.size() - 1)) / float(TIERS.size()), "tab_h": tab_h,
@@ -307,7 +313,7 @@ func _metrics() -> Dictionary:
 
 func _header_center_y() -> float:
 	var m: Dictionary = _metrics()
-	return float(m["top_bar"]) * 0.5
+	return float(m["menu_center_y"])
 
 
 func _header_vault_center() -> Vector2:
@@ -726,6 +732,7 @@ func _draw() -> void:
 		_draw_card(i)
 	var header_rect := Rect2(0.0, 0.0, size.x, float(m["tab_y"]))
 	draw_rect(header_rect, Palette.BACKGROUND, true)
+	AppHeader.draw_title(self, size)
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))

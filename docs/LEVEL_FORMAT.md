@@ -9,7 +9,7 @@
 - **Self-contained gameplay data.** A level file plus the vehicle-type table contains everything the rules engine needs. Art/theme metadata is separate from logical blocking.
 - **Oriented geometry drives blocking.** Each vehicle has an oriented rectangular footprint and facing angle in a rectangular garage design space. Its single forward exit corridor is the sweep of that footprint along its facing angle to the garage boundary. `exitPaths` records the exact blocker set derived from that geometry; the validator recomputes and verifies it.
 - **Solver fields are build artefacts.** `solver`, `contentHash` and difficulty metrics are written by tooling and verified again in CI. The runtime rules never trust them to decide legality.
-- **Immutable IDs.** A shipped level is never edited in place. Any gameplay data change produces a new `contentHash` and requires re-verification. If players could have solved the old version, give it a new `id`.
+- **Immutable IDs / content identity.** A shipped level is never edited in place. Any gameplay data change produces a new `contentHash` and requires re-verification. Local saves and future leaderboard entries are keyed by `contentHash`, not by `id`/filename, so renumbering/retitling/re-tiering preserves records and old records for changed/removed content remain frozen under their old hash.
 - **No hidden counts in presentation.** Numeric totals in the file are internal data and must never leak into the in-play HUD.
 - **Theme-independent colours.** Levels refer only to logical colour IDs. Themes map those IDs to display colours and symbols; the level does not know which theme is active.
 
@@ -22,7 +22,7 @@
 - Level packs are ordered manifests under `data/packs/<pack>.json`: currently `free.json` (base pack) and `paid.json` (marked `paidOnly`, superset of free levels). Free and paid editions use different pack manifests, not different level formats. Shared `src/app/level_pack.gd` discovers manifests dynamically; free exports physically omit the paid manifest and future `data/levels/paid/**` files.
 - Vehicle type definitions live in `data/vehicle_types.json` (art + capacity class: frozen M3 trial types car, minibus, coaster, long bus and double-decker).
 - Offline placement helper: `tools/layout_generator.gd` procedurally places vehicle footprints at arbitrary integer angles, checks non-overlap/bounds, derives `exitPaths` and filters for the peeling invariant. Generated or manually edited poses still pass the normal validator and solver.
-- Content tooling: `tools/generate_levels.gd`/`tools/level_pipeline.gd` + `tools/campaign_specs.json` generate and solve campaign candidates; PHP `tools/create_levels.php` wraps the Godot generator/solver to create unique solver-verified `level-XXXX.json` files (rejecting duplicate `contentHash`), and `tools/index_levels.php` re-indexes all levels by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renames IDs/files and updates pack manifests/campaign specs (pre-release save reset expected).
+- Content tooling: `tools/generate_levels.gd`/`tools/level_pipeline.gd` + `tools/campaign_specs.json` generate and solve campaign candidates; PHP `tools/create_levels.php` wraps the Godot generator/solver to create unique solver-verified `level-XXXX.json` files (rejecting duplicate `contentHash`), and `tools/index_levels.php` re-indexes all levels by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renames IDs/files and updates pack manifests/campaign specs (saves/leaderboards follow `contentHash`, so surviving levels keep records; removed levels' records stay frozen/inert).
 - Active theme tokens live in `src/themes/default_palette.gd` (Light Pearled Ivory / Dark Bright Cobalt / System; default System) and map logical colour IDs to display colours/shapes without changing level data. `data/themes/<theme-id>/` remains reserved for future full alternate themes (post-v1).
 
 ---
@@ -156,7 +156,9 @@ Free artifacts bundle only `data/packs/free.json`; paid artifacts also bundle `d
 - `waitingSlots`, `parkingBays`
 - `vehicles` in file order, each with `id`, `type`, `color`, `capacity`, `exitPaths`, and `pose` (`x`, `y`, `angle`, `length`, `width`)
 
-`id`, `title`, `tier`, `contentHash` and `solver` are excluded, so a title/ID-only edit leaves the hash unchanged while any gameplay data edit changes it. The implementation is `LevelDef.canonical_gameplay_json()` / `LevelDef.content_hash()`.
+`id`, `title`, `tier`, `contentHash` and `solver` are excluded, so a title/ID/tier-only edit leaves the hash unchanged while any gameplay data edit changes it. The implementation is `LevelDef.canonical_gameplay_json()` / `LevelDef.content_hash()`.
+
+`contentHash` is also the runtime identity for local saves (`user://save.json`, `saveVersion = 2`) and future leaderboard records: renumbering, retitling or re-tiering a level keeps its hash and therefore its saved progress/scores; changing gameplay content creates a new identity with a fresh record; removing a level leaves its old hash-keyed record present in saves/leaderboards but unrouted/unshown and unchallengeable (frozen in time).
 
 ---
 
@@ -365,7 +367,7 @@ For every level in the repository, CI must:
 | Change | Required action |
 | --- | --- |
 | Typo in `title` only | Update title; proof/hash unaffected. |
-| Any gameplay data change (capacity, queues, poses/angles/footprints, exitPaths, garage bounds, bays, waiting slots, colours) | New `contentHash`, re-run solver + witness + CI. If players could have solved the old version, treat as a new level ID or bump pack version so leaderboards stay per-level-version. |
+| Any gameplay data change (capacity, queues, poses/angles/footprints, exitPaths, garage bounds, bays, waiting slots, colours) | New `contentHash`, re-run solver + witness + CI. Old hash-keyed saves/leaderboard records stay frozen under the old hash; the new content starts with a fresh record. If players could have solved the old version, give it a new level ID too for clarity. |
 | Vehicle-type capacity change | Re-validate every level using that type; update `contentHash`; bump `rulesVersion` only if the rules engine semantics changed. |
 | Gameplay rule or format geometry change | Bump `rulesVersion`/`schemaVersion`; re-solve and re-verify every level and solver artefact. |
 | Scoring formula change | Bump `scoreVersion`; keep old leaderboards separate. |

@@ -116,7 +116,7 @@ Without `--dry-run`, it:
 
 `--dry-run` prints the mapping and tier distribution without changing files. `--help` / `-h` prints the script usage.
 
-**Caution:** renumbering changes level IDs. Existing local saves keyed by old level IDs will no longer match. This is a pre-release utility; run `--dry-run` first and commit/back up level files before indexing.
+**Caution:** renumbering changes level IDs/filenames. Local saves and future leaderboard records are keyed by each level's canonical gameplay `contentHash` (which excludes `id`, `title` and `tier`), so surviving levels keep their progress and scores across a re-index. Removed levels' records remain in saves/leaderboards as inert frozen entries (not displayed, not challengeable) because no active level matches their hash. This is still a pre-release utility; run `--dry-run` first and prune stale `campaign_specs.json` entries for deleted levels before indexing.
 
 ### Related Godot level tools
 

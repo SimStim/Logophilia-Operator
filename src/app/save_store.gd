@@ -1,11 +1,15 @@
 extends RefCounted
-## Local versioned save store (Milestone 3).
-## Stores settings + per-level solved/vaulted flags and clean/hinted best
-## scores. No mid-level state, no network/sync fields (paid online sync lives
-## only in the isolated paid module). Writes atomically via .tmp and keeps a
-## .bak backup; corrupt files fall back to the backup or a clean save.
+## Local versioned save store (Milestone 3; saveVersion 2 keys level records
+## by canonical contentHash rather than level id/file name).
+## Stores settings + per-level-content solved/vaulted flags and clean/hinted
+## best scores. Records for removed levels remain in the save as inert orphan
+## entries (not displayed, not challengeable); renumbering/retitling/re-tiering
+## a level preserves its progress because contentHash excludes id/title/tier.
+## No mid-level state, no network/sync fields (paid online sync lives only in
+## the isolated paid module). Writes atomically via .tmp and keeps a .bak
+## backup; corrupt files fall back to the backup or a clean save.
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const DEFAULT_PATH: String = "user://save.json"
 const SETTING_KEYS: Array[String] = ["sound", "music", "autoPlay"]
 const THEME_SETTING_KEY: String = "theme"
@@ -95,18 +99,22 @@ func _migrate(raw: Dictionary) -> Dictionary:
 		else:
 			out["settings"][THEME_SETTING_KEY] = DEFAULT_THEME
 
+	# Keys are canonical gameplay content hashes. Legacy saveVersion 1 keys
+	# (level ids) are preserved untouched as inert orphan records: the game
+	# only looks up hashes for levels in the active catalog, so they are not
+	# displayed or challengeable but remain present in the save.
 	var raw_levels: Variant = raw.get("levels", {})
 	if typeof(raw_levels) == TYPE_DICTIONARY:
 		var levels_in: Dictionary = raw_levels
-		for raw_id in levels_in.keys():
-			if typeof(raw_id) != TYPE_STRING or str(raw_id) == "":
-				warnings.append("ignored invalid level id in save")
+		for raw_key in levels_in.keys():
+			if typeof(raw_key) != TYPE_STRING or str(raw_key) == "":
+				warnings.append("ignored invalid level key in save")
 				continue
-			var raw_rec: Variant = levels_in[raw_id]
+			var raw_rec: Variant = levels_in[raw_key]
 			if typeof(raw_rec) != TYPE_DICTIONARY:
-				warnings.append("ignored invalid record for level '%s'" % str(raw_id))
+				warnings.append("ignored invalid record for level key '%s'" % str(raw_key))
 				continue
-			out["levels"][str(raw_id)] = _normalise_record(raw_rec)
+			out["levels"][str(raw_key)] = _normalise_record(raw_rec)
 	return out
 
 
@@ -224,25 +232,25 @@ func set_setting(key: String, value: Variant) -> bool:
 	return save()
 
 
-func get_level(level_id: String) -> Dictionary:
+func get_level(level_hash: String) -> Dictionary:
 	ensure_loaded()
 	var levels: Dictionary = data["levels"]
-	if not levels.has(level_id):
+	if not levels.has(level_hash):
 		return _default_level_record()
-	return (levels[level_id] as Dictionary).duplicate(true)
+	return (levels[level_hash] as Dictionary).duplicate(true)
 
 
-func has_level_record(level_id: String) -> bool:
+func has_level_record(level_hash: String) -> bool:
 	ensure_loaded()
-	return (data["levels"] as Dictionary).has(level_id)
+	return (data["levels"] as Dictionary).has(level_hash)
 
 
-func record_win(level_id: String, score: int, rules_version: int, score_version: int, assisted: bool = false) -> Dictionary:
+func record_win(level_hash: String, score: int, rules_version: int, score_version: int, assisted: bool = false) -> Dictionary:
 	ensure_loaded()
 	var levels: Dictionary = data["levels"]
 	var rec: Dictionary = _default_level_record()
-	if levels.has(level_id):
-		rec = _normalise_record(levels[level_id])
+	if levels.has(level_hash):
+		rec = _normalise_record(levels[level_hash])
 
 	# Score bests are only comparable within the same rules/score version.
 	var old_rules: Variant = rec.get("rulesVersion", null)
@@ -274,23 +282,23 @@ func record_win(level_id: String, score: int, rules_version: int, score_version:
 	rec["rulesVersion"] = rules_version
 	rec["scoreVersion"] = score_version
 	rec["updatedAt"] = _now_iso()
-	levels[level_id] = rec
+	levels[level_hash] = rec
 	save()
 	return rec.duplicate(true)
 
 
-func set_vaulted(level_id: String, vaulted: bool) -> Dictionary:
+func set_vaulted(level_hash: String, vaulted: bool) -> Dictionary:
 	ensure_loaded()
 	var levels: Dictionary = data["levels"]
 	var rec: Dictionary = _default_level_record()
-	if levels.has(level_id):
-		rec = _normalise_record(levels[level_id])
+	if levels.has(level_hash):
+		rec = _normalise_record(levels[level_hash])
 	if vaulted and bool(rec.get("solved", false)):
 		# Vaulting is only for unsolved levels; solved levels remain solved.
 		return rec.duplicate(true)
 	rec["vaulted"] = vaulted
 	rec["updatedAt"] = _now_iso()
-	levels[level_id] = rec
+	levels[level_hash] = rec
 	save()
 	return rec.duplicate(true)
 

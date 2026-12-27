@@ -1,6 +1,8 @@
 extends RefCounted
 ## Progression/unlocking/vault rules over the active catalog + SaveStore.
 ## Unlocked state is derived (solved OR vaulted clears the path past a level).
+## Save records are looked up by the catalog level's canonical content hash,
+## so level id/title/tier/file renumbering preserves progress and scores.
 ## Pure app-layer logic; no core gameplay rules or solver changes.
 
 var catalog: RefCounted = null
@@ -13,9 +15,12 @@ func _init(p_catalog: RefCounted, p_save_store: RefCounted) -> void:
 
 
 func record_for(level_id: String) -> Dictionary:
-	if save_store == null:
+	if save_store == null or catalog == null:
 		return {}
-	return save_store.get_level(level_id)
+	var hash: String = catalog.level_hash(level_id)
+	if hash == "":
+		return {}
+	return save_store.get_level(hash)
 
 
 func is_solved(level_id: String) -> bool:
@@ -128,4 +133,4 @@ func vault_level(level_id: String) -> Dictionary:
 		return {}
 	if is_solved(level_id):
 		return record_for(level_id)
-	return save_store.set_vaulted(level_id, true)
+	return save_store.set_vaulted(catalog.level_hash(level_id), true)
