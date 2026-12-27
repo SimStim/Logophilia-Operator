@@ -2,9 +2,46 @@
 
 This folder contains the offline level-generation pipeline, validation and reporting tools, and release scripts. All commands below are run from the repository root.
 
-## Level creation and indexing (PHP)
+## Random range generator (new, PHP + persistent Godot bridge)
 
-Two PHP scripts manage campaign content:
+`tools/generate_levels.php` is the new template-free generator. It samples all
+level parameters from `tools/generator_ranges.json` (vehicle count/type mix,
+colors, parking bays, garage size, feed strategy/queue configuration), asks a
+single persistent headless Godot process (`tools/rules_bridge.gd`) to build and
+validate the oriented layout using the canonical GDScript rules/geometry/solver,
+checks W=1 as a cheap prefilter, then tests a shuffled copy of
+`waitingCandidates` (default 10..30) so the first valid W is selected uniformly
+among passing W values rather than always preferring W=10.
+It writes a level only when a W candidate has a complete winning sequence set
+within `maxSolutions`, or when the level is proven `losingStates == 0`
+(`allWinnable`; hints may then pick any legal move and no full sequence list is
+needed).
+
+```sh
+GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
+  php tools/generate_levels.php --count=10 --out-dir=data/levels --attempts=100
+```
+
+Key options: `--ranges=PATH`, `--max-solutions=N`,
+`--max-reachable-states=N` (default 100000), `--attempts=N`, `--seed=N`,
+`--request-timeout=N` (default 60 s per candidate; on timeout the bridge is
+killed and restarted), `--quiet`, `--godot=PATH`. The bridge uses
+length-framed base64 JSON-lines over stdin/stdout, so one Godot process handles
+all requests in a batch (no per-attempt process startup). Each attempt prints a
+`TRY` line unless `--quiet` is set; the bridge checks the reachable-state cap
+before winnability/search so oversized W candidates are rejected quickly.
+
+Each generated level keeps the v2 gameplay format and adds inside `solver`:
+`witness` (vehicle IDs), `solutions` (complete list of winning vehicle-index
+sequences), `solutionFormat: "vehicle_indices_v1"`, `allWinnable`, plus the
+usual `metrics` (`winningStates`/`losingStates`, etc.) needed by
+`index_levels.php` and `src/app/scoring.gd`. Candidates above the solution cap
+are rejected during enumeration; there is no separate flagging step.
+
+`tools/index_levels.php` still redistributes generated levels into tiers by
+`losingStates / winningStates` baseScore and updates pack manifests.
+
+### Legacy template generator and indexing (PHP)
 
 - **`tools/create_levels.php`** creates new, unique, solver-verified levels from spec templates and writes them as `data/levels/level-XXXX.json`.
 - **`tools/index_levels.php`** redistributes all existing levels across the five tiers by difficulty and updates level IDs, pack manifests, and campaign specs.
