@@ -5,6 +5,7 @@ extends Control
 
 const SaveStore = preload("res://src/app/save_store.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
+const AudioSettings = preload("res://src/app/audio_settings.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
@@ -40,8 +41,8 @@ func _ready() -> void:
 	add_child(audio_service)
 	var initial_settings: Dictionary = save_store.get_settings()
 	audio_service.configure(
-		int(initial_settings.get("soundVolume", 100)),
-		int(initial_settings.get("musicVolume", 100)),
+		int(initial_settings.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
+		int(initial_settings.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		save_store
 	)
 	catalog = LevelCatalog.new(pack_id_override)
@@ -163,6 +164,7 @@ func _open_level(level_id: String) -> void:
 	scene.run_finished.connect(_on_run_finished.bind(level_id))
 	scene.next_level_requested.connect(_open_level)
 	scene.level_select_requested.connect(_show_level_select)
+	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
 	scene.idle_timeout.connect(_show_demo.bind("levels"))
@@ -196,6 +198,7 @@ func _show_demo(origin: String = "levels") -> void:
 	scene.run_finished.connect(_on_run_finished.bind(demo_id))
 	scene.next_level_requested.connect(_open_level)
 	scene.level_select_requested.connect(_on_demo_exit.bind(origin))
+	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
 	scene.idle_timeout.connect(_show_demo.bind(origin))

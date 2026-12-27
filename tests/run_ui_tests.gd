@@ -19,6 +19,7 @@ const AssetArt = preload("res://src/presentation/asset_art.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
+const AppHeader = preload("res://src/presentation/app_header.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
@@ -206,6 +207,7 @@ func _initialize() -> void:
 	await _test_graphics_assets()
 	await _test_fonts_and_assets()
 	await _test_home_screen_and_back()
+	await _test_home_title_navigation()
 	await _test_rejected_feedback()
 	await _test_legal_dispatch_timer_and_visuals()
 	await _test_input_locks()
@@ -757,8 +759,8 @@ func _test_save_and_settings() -> void:
 	var screen2 = await _spawn_screen(clock, true, save_path)
 	t.eq(screen2.best_score, win_score, "reload restores saved best score")
 	t.eq(bool(screen2.level_record.get("solved", false)), true, "reload restores solved status")
-	t.eq(screen2.overlay_view.settings_sound_volume, 100, "default sound volume shown")
-	t.eq(screen2.overlay_view.settings_music_volume, 100, "default music volume shown")
+	t.eq(screen2.overlay_view.settings_sound_volume, 20, "default sound volume shown")
+	t.eq(screen2.overlay_view.settings_music_volume, 10, "default music volume shown")
 	t.eq(screen2.overlay_view.settings_font_scale_index, 2, "default font scale Normal shown")
 	t.eq(screen2.overlay_view.settings_auto_play, true, "default auto play on idle setting shown")
 	t.eq(screen2.overlay_view.settings_theme, "system", "default theme setting shown")
@@ -795,19 +797,19 @@ func _test_save_and_settings() -> void:
 	t.eq(Palette.BACKGROUND, Color("#FFFFFF"), "ZX Spectrum active")
 	screen2._handle_pointer(screen2.overlay_view._settings_theme_button_center(2))
 	t.eq(str(screen2.save_store.get_settings()["theme"]), "dark", "dark theme restored for persistence test")
-	# Volume sliders: discrete 0/25/50/75/100% steps, tap + drag.
+	# Volume sliders: discrete 0..100% in 10% steps, tap + drag.
 	var sound_mid: Vector2 = _settings_slider_point(screen2.overlay_view, "sound", 0.5)
 	t.eq(screen2.overlay_view.button_at(sound_mid), "settings_sound", "sound slider hit area")
 	screen2._handle_pointer(sound_mid)
 	t.eq(screen2.overlay_view.settings_sound_volume, 50, "sound slider sets 50%")
 	t.eq(int(screen2.save_store.get_settings()["soundVolume"]), 50, "sound volume saved")
 	t.eq(screen2.audio_service.sound_volume, 50, "audio service sound volume updated")
-	var music_quarter: Vector2 = _settings_slider_point(screen2.overlay_view, "music", 0.25)
-	t.eq(screen2.overlay_view.button_at(music_quarter), "settings_music", "music slider hit area")
-	screen2._handle_pointer(music_quarter)
-	t.eq(screen2.overlay_view.settings_music_volume, 25, "music slider sets 25%")
-	t.eq(int(screen2.save_store.get_settings()["musicVolume"]), 25, "music volume saved")
-	t.eq(screen2.audio_service.music_volume, 25, "audio service music volume updated")
+	var music_three_tenths: Vector2 = _settings_slider_point(screen2.overlay_view, "music", 0.3)
+	t.eq(screen2.overlay_view.button_at(music_three_tenths), "settings_music", "music slider hit area")
+	screen2._handle_pointer(music_three_tenths)
+	t.eq(screen2.overlay_view.settings_music_volume, 30, "music slider sets 30%")
+	t.eq(int(screen2.save_store.get_settings()["musicVolume"]), 30, "music volume saved")
+	t.eq(screen2.audio_service.music_volume, 30, "audio service music volume updated")
 	# Accessibility font size slider: 5 discrete TeX-like levels.
 	var font_large: Vector2 = _settings_slider_point(screen2.overlay_view, "font", 0.75)
 	t.eq(screen2.overlay_view.button_at(font_large), "settings_font_size", "font size slider hit area")
@@ -856,7 +858,7 @@ func _test_save_and_settings() -> void:
 	screen2._handle_pointer(menu_settings)
 	t.eq(screen2.mode, UI.SETTINGS, "menu opens settings")
 	t.eq(screen2.overlay_view.settings_sound_volume, 50, "reloaded settings sound volume 50%")
-	t.eq(screen2.overlay_view.settings_music_volume, 25, "reloaded settings music volume 25%")
+	t.eq(screen2.overlay_view.settings_music_volume, 30, "reloaded settings music volume 30%")
 	t.eq(screen2.overlay_view.settings_font_scale_index, 3, "reloaded settings font scale Large")
 	t.eq(screen2.overlay_view.settings_auto_play, false, "reloaded settings auto play off")
 	screen2._handle_pointer(screen2.overlay_view._settings_close_center())
@@ -866,7 +868,7 @@ func _test_save_and_settings() -> void:
 	# Toggled settings persist across fresh reload.
 	var screen3 = await _spawn_screen(clock, true, save_path)
 	t.eq(screen3.overlay_view.settings_sound_volume, 50, "persisted sound volume reloaded")
-	t.eq(screen3.overlay_view.settings_music_volume, 25, "persisted music volume reloaded")
+	t.eq(screen3.overlay_view.settings_music_volume, 30, "persisted music volume reloaded")
 	t.eq(screen3.overlay_view.settings_font_scale_index, 3, "persisted font scale reloaded")
 	t.check(is_equal_approx(Fonts.FONT_SCALE, 1.2), "persisted font scale applied on reload")
 	t.eq(screen3.overlay_view.settings_auto_play, false, "persisted auto play setting reloaded")
@@ -933,7 +935,8 @@ func _test_home_screen_and_back() -> void:
 	t.eq(home.button_at(home._header_about_center()), "about", "home About hit")
 	t.eq(home.button_at(home._header_vault_center()), "vault", "home Vault top-left hit")
 	t.eq(home.button_at(home._header_levels_center()), "levels", "home Levels hit")
-	t.check(home.button_at(home._header_home_center()) != "home", "home screen has no centered home icon")
+	t.check(not home.has_method("_header_home_center"), "home screen has no centered home icon")
+	t.check(home.button_at(AppHeader.title_rect(home.size).get_center()) != "home", "home screen app name is not a Home target")
 	# Back opens exit confirm; another Back closes it.
 	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
 	t.check(home.exit_confirm_open, "Android Back on home opens exit confirmation")
@@ -966,10 +969,12 @@ func _test_home_screen_and_back() -> void:
 	home_view._handle_pointer(home_view._home_play_rect().get_center())
 	await process_frame
 	t.eq(app.current_view.card_count(), 25, "home Play opens level select")
-	t.eq(app.current_view.button_at(app.current_view._header_home_center()), "home", "level select center Home icon hit")
-	app.current_view._handle_pointer(app.current_view._header_home_center())
+	t.check(not app.current_view.has_method("_header_home_center"), "level select has no centered Home icon")
+	var select_title_center: Vector2 = AppHeader.title_rect(app.current_view.size).get_center()
+	t.eq(app.current_view.button_at(select_title_center), "home", "level select app name acts as Home hit")
+	app.current_view._handle_pointer(select_title_center)
 	await process_frame
-	t.check(app.current_view.has_method("_home_play_rect"), "center Home icon opens home screen")
+	t.check(app.current_view.has_method("_home_play_rect"), "app name opens home screen")
 	home_view = app.current_view
 	home_view._handle_pointer(home_view._home_play_rect().get_center())
 	await process_frame
@@ -980,6 +985,15 @@ func _test_home_screen_and_back() -> void:
 	home_view._handle_pointer(home_view._header_vault_center())
 	await process_frame
 	t.check(app.current_view.vault_mode, "home Vault opens Vault screen")
+	var vault_title_center: Vector2 = AppHeader.title_rect(app.current_view.size).get_center()
+	t.eq(app.current_view.button_at(vault_title_center), "home", "Vault app name acts as Home hit")
+	app.current_view._handle_pointer(vault_title_center)
+	await process_frame
+	t.check(app.current_view.has_method("_home_play_rect"), "app name from Vault opens home")
+	home_view = app.current_view
+	home_view._handle_pointer(home_view._header_vault_center())
+	await process_frame
+	t.check(app.current_view.vault_mode, "Vault reopens from home")
 	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
 	t.check(app.current_view.has_method("_home_play_rect"), "Android Back from Vault opened at home returns home")
@@ -992,6 +1006,54 @@ func _test_home_screen_and_back() -> void:
 	t.check(app.current_view.has_method("_home_play_rect"), "Android Back again returns home")
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)
+
+
+func _test_home_title_navigation() -> void:
+	var now: Array = [0]
+	var clock := func() -> int: return int(now[0])
+	# Fresh/READY level: app name is a direct Home action (no timer running).
+	var screen = await _spawn_screen(clock)
+	var home_events: Array = [0]
+	var select_events: Array = [0]
+	screen.home_requested.connect(func() -> void: home_events[0] += 1)
+	screen.level_select_requested.connect(func() -> void: select_events[0] += 1)
+	var title_center: Vector2 = AppHeader.title_rect(screen.size).get_center()
+	t.eq(screen.overlay_view.button_at(title_center), "home", "level screen app name Home hit")
+	screen._handle_pointer(title_center)
+	t.eq(home_events[0], 1, "app name leaves READY level directly to Home")
+	t.eq(select_events[0], 0, "direct Home from level does not route to level select")
+	t.eq(screen.mode, UI.MENU, "direct Home from level enters menu state")
+	await _free_screen(screen)
+
+	# Active run: app name opens leave confirm and pauses timer; Cancel resumes,
+	# Forfeit clears the run and routes Home (not level select).
+	screen = await _spawn_screen(clock)
+	home_events = [0]
+	select_events = [0]
+	screen.home_requested.connect(func() -> void: home_events[0] += 1)
+	screen.level_select_requested.connect(func() -> void: select_events[0] += 1)
+	await screen.request_dispatch("v0")
+	now[0] += 250
+	t.check(screen.run_timer.is_running(), "timer running before app-name Home")
+	title_center = AppHeader.title_rect(screen.size).get_center()
+	screen._handle_pointer(title_center)
+	t.eq(screen.mode, UI.CONFIRM_FORFEIT, "app name while timer running opens leave confirm")
+	t.eq(screen.overlay_view.mode, UI.CONFIRM_FORFEIT, "app name confirm overlay mode")
+	t.check(screen.run_timer.is_paused(), "app name leave confirm pauses timer")
+	t.eq(home_events[0], 0, "no Home signal before confirm")
+	screen._cancel_confirm()
+	t.eq(screen.mode, UI.READY, "cancel app-name leave confirm returns READY")
+	t.check(screen.run_timer.is_running(), "cancel app-name leave confirm resumes timer")
+	now[0] += 100
+	t.eq(screen.run_timer.elapsed_ms(), 350, "timer continues after app-name confirm cancel")
+	screen._handle_pointer(title_center)
+	t.eq(screen.mode, UI.CONFIRM_FORFEIT, "app name reopens leave confirm with active timer")
+	screen._confirm_forfeit()
+	t.eq(home_events[0], 1, "confirming leave from app name routes Home")
+	t.eq(select_events[0], 0, "confirming app-name leave does not route to level select")
+	t.check(not screen.run_timer.is_running(), "confirming app-name leave stops timer")
+	t.eq(screen.mode, UI.MENU, "confirming app-name leave enters menu state")
+	await _free_screen(screen)
 
 
 func _test_level_select_and_progression() -> void:
@@ -1019,10 +1081,10 @@ func _test_level_select_and_progression() -> void:
 	select_view._handle_pointer(select_view._header_settings_center())
 	t.check(select_view.settings_open, "level select opens settings")
 	t.check(select_view.settings_overlay != null and select_view.settings_overlay.visible, "level select settings overlay visible")
-	var select_sound_mid: Vector2 = _settings_slider_point(select_view.settings_overlay, "sound", 0.25)
-	t.eq(select_view.button_at(select_sound_mid), "settings_sound", "level select settings sound slider hit")
-	select_view._handle_pointer(select_sound_mid)
-	t.eq(int(app.save_store.get_settings().get("soundVolume", -1)), 25, "level select sound volume saved")
+	var select_sound_three_tenths: Vector2 = _settings_slider_point(select_view.settings_overlay, "sound", 0.3)
+	t.eq(select_view.button_at(select_sound_three_tenths), "settings_sound", "level select settings sound slider hit")
+	select_view._handle_pointer(select_sound_three_tenths)
+	t.eq(int(app.save_store.get_settings().get("soundVolume", -1)), 30, "level select sound volume saved")
 	select_view._handle_pointer(_settings_slider_point(select_view.settings_overlay, "sound", 1.0))
 	t.eq(int(app.save_store.get_settings().get("soundVolume", -1)), 100, "level select sound volume restored")
 	var select_font_tiny: Vector2 = _settings_slider_point(select_view.settings_overlay, "font", 0.0)
@@ -1343,8 +1405,8 @@ func _test_call_frank_and_scoring() -> void:
 	t.check(screen._frank_billboard_at(billboard.get_center()), "billboard is the Call Frank hit target")
 	t.check(not screen.overlay_view.has_method("_hud_frank_center"), "no Call Frank button in top HUD")
 	t.check(screen.audio_service != null, "audio service attached to level screen")
-	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, 0.0), "music at 100% plays at 0 dB")
-	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, 0.0), "SFX at 100% play at 0 dB")
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.10)), "default music 10% plays at linear 0.10 dB")
+	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, linear_to_db(0.20)), "default SFX 20% play at linear 0.20 dB")
 	# Call Frank on the initial READY state via the billboard: proven winning
 	# move, no state/timer change.
 	var key_before: String = Core.canonical_key(level, screen.state)
@@ -1516,7 +1578,7 @@ func _test_audio_and_coverage() -> void:
 	t.check(first_track_id != "", "current music track has an id")
 	t.check(screen.audio_service._music_player.stream is AudioStreamOggVorbis, "music uses Ogg Vorbis stream")
 	t.check(not screen.audio_service._music_player.stream.loop, "music track plays one-shot")
-	t.check(screen.audio_service._music_player.playing, "music plays by default at 100%")
+	t.check(screen.audio_service._music_player.playing, "music plays by default at 10%")
 	t.eq(int(screen.save_store.get_music_play_counts().get(first_track_id, 0)), 1, "first track play count recorded")
 	screen.audio_service.music_gap_seconds = 3.0
 	screen.audio_service._on_music_finished()
@@ -1573,8 +1635,8 @@ func _test_audio_and_coverage() -> void:
 	t.eq(screen.audio_service.music_volume, 50, "music slider 50% raises volume and resumes music")
 	t.check(screen.audio_service._music_player.playing, "music player playing at 50%")
 	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.5)), "music 50% modulates 0 dB down by 50%")
-	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.25))
-	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.25)), "music 25% modulates 0 dB down to 25%")
+	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.3))
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.3)), "music 30% modulates 0 dB down to 30%")
 	screen._handle_pointer(screen.overlay_view._settings_close_center())
 	t.eq(screen.mode, UI.READY, "settings closes after audio test")
 	await _free_screen(screen)

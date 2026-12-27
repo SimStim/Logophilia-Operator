@@ -67,8 +67,8 @@ func _clean_data() -> Dictionary:
 	return {
 		"saveVersion": SAVE_VERSION,
 		"settings": {
-			"soundVolume": AudioSettings.DEFAULT_VOLUME,
-			"musicVolume": AudioSettings.DEFAULT_VOLUME,
+			"soundVolume": AudioSettings.DEFAULT_SOUND_VOLUME,
+			"musicVolume": AudioSettings.DEFAULT_MUSIC_VOLUME,
 			"autoPlay": true,
 			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
@@ -106,13 +106,14 @@ func _migrate(raw: Dictionary) -> Dictionary:
 		for key in SETTING_KEYS:
 			if s.has(key):
 				out["settings"][key] = bool(s[key])
-		# Volumes are 0/25/50/75/100 percent; migrate legacy bool sound/music
-		# settings (true -> 100, false -> 0) when volumes are absent.
+		# Volumes are 0..100 in 10% steps; fresh defaults are sound 20%, music 10%.
+		# Migrate legacy bool sound/music settings (true -> 100, false -> 0) when
+		# volumes are absent; older 25% steps snap to the nearest 10% step.
 		for volume_key in VOLUME_SETTING_KEYS:
 			var legacy_key: String = str(LEGACY_VOLUME_BOOL_KEYS.get(volume_key, ""))
-			var fallback_volume: int = AudioSettings.DEFAULT_VOLUME
+			var fallback_volume: int = AudioSettings.default_volume_for_key(volume_key)
 			if legacy_key != "" and s.has(legacy_key):
-				fallback_volume = AudioSettings.DEFAULT_VOLUME if bool(s[legacy_key]) else 0
+				fallback_volume = 100 if bool(s[legacy_key]) else 0
 			if s.has(volume_key):
 				out["settings"][volume_key] = AudioSettings.normalize_volume(s[volume_key], fallback_volume)
 			else:
@@ -267,7 +268,7 @@ func set_setting(key: String, value: Variant) -> bool:
 		if not AudioSettings.is_valid_volume(value):
 			return false
 		var volume_value: int = int(value)
-		if int(s.get(key, AudioSettings.DEFAULT_VOLUME)) == volume_value:
+		if int(s.get(key, AudioSettings.default_volume_for_key(key))) == volume_value:
 			return true
 		s[key] = volume_value
 		return save()

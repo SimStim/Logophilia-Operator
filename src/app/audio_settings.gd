@@ -1,9 +1,16 @@
 extends RefCounted
 ## Discrete audio volume settings shared by SaveStore, AudioService and the
-## settings UI. Values are integer percentages at 25% steps.
+## settings UI. Values are integer percentages at 10% steps.
 
-const VOLUME_LEVELS: Array[int] = [0, 25, 50, 75, 100]
-const DEFAULT_VOLUME: int = 100
+const VOLUME_LEVELS: Array[int] = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+const DEFAULT_SOUND_VOLUME: int = 20
+const DEFAULT_MUSIC_VOLUME: int = 10
+
+
+static func default_volume_for_key(key: String) -> int:
+	if key == "musicVolume":
+		return DEFAULT_MUSIC_VOLUME
+	return DEFAULT_SOUND_VOLUME
 
 
 static func is_valid_volume(value: Variant) -> bool:
@@ -29,7 +36,7 @@ static func nearest_level(percent: float) -> int:
 	return best
 
 
-static func normalize_volume(value: Variant, fallback: int = DEFAULT_VOLUME) -> int:
+static func normalize_volume(value: Variant, fallback: int = DEFAULT_SOUND_VOLUME) -> int:
 	if is_valid_volume(value):
 		return int(value)
 	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:

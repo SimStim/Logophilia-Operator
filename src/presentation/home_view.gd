@@ -195,7 +195,7 @@ func _activate_levels_button() -> void:
 	levels_requested.emit()
 
 
-func _show_center_home_button() -> bool:
+func _app_name_is_home_button() -> bool:
 	return false
 
 

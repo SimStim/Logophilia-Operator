@@ -35,6 +35,7 @@ signal sequence_finished
 signal run_finished(outcome: int)
 signal next_level_requested(level_id: String)
 signal level_select_requested
+signal home_requested
 signal vault_screen_requested
 signal level_vaulted(level_id: String)
 signal idle_timeout
@@ -134,6 +135,7 @@ var _followup_visual_worker_running: bool = false
 var _feedback_busy: bool = false
 var _preconfirm_mode: String = ""
 var _confirm_timer_was_running: bool = false
+var _confirm_leave_to_home: bool = false
 var _prevault_mode: String = ""
 var _vault_timer_was_running: bool = false
 var _vault_confirm_action: String = "vault_open"
@@ -251,8 +253,8 @@ func _load_level() -> void:
 		_apply_settings_to_overlay(saved_settings)
 		if audio_service != null:
 			audio_service.configure(
-				int(saved_settings.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
-				int(saved_settings.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
+				int(saved_settings.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
+				int(saved_settings.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 				save_store
 			)
 	_refresh_level_record()
@@ -560,6 +562,8 @@ func _on_overlay_button(button: String) -> void:
 		match button:
 			"back", "levels":
 				_exit_demo()
+			"home":
+				_exit_demo(true)
 			"restart":
 				_restart_level()
 			"settings":
@@ -592,6 +596,8 @@ func _on_overlay_button(button: String) -> void:
 	match button:
 		"back":
 			_on_back_pressed()
+		"home":
+			_handle_home_button()
 		"levels":
 			_handle_levels_button()
 		"restart", "play":
@@ -641,6 +647,41 @@ func _on_overlay_button(button: String) -> void:
 			_request_vault_door()
 		"next":
 			_request_next_level()
+
+
+func _handle_home_button() -> void:
+	## App-name / logo tap: leave the level and return Home. While a run is
+	## active, confirm first via the leave-level modal (same pause/resume
+	## semantics as leaving to the level selector).
+	if demo_mode:
+		_exit_demo(true)
+		return
+	if mode == UI.VAULTING:
+		return
+	if mode == UI.MENU:
+		_leave_level(true)
+		return
+	if mode == UI.CONFIRM_FORFEIT:
+		_cancel_confirm(false)
+	elif mode == UI.SETTINGS:
+		_close_settings(false)
+		if mode == UI.CONFIRM_FORFEIT:
+			_cancel_confirm(false)
+		elif mode == UI.CONFIRM_VAULT:
+			_cancel_vault_confirm(false)
+	elif mode == UI.CONFIRM_VAULT:
+		_cancel_vault_confirm(false)
+	if _run_needs_leave_confirm():
+		_preconfirm_mode = mode
+		_confirm_timer_was_running = run_timer.is_running()
+		if _confirm_timer_was_running:
+			run_timer.pause()
+		_pause_animations()
+		_confirm_leave_to_home = true
+		mode = UI.CONFIRM_FORFEIT
+		overlay_view.set_mode(mode)
+		return
+	_leave_level(true)
 
 
 func _handle_levels_button() -> void:
@@ -709,6 +750,7 @@ func _on_back_pressed() -> void:
 		_leave_level_to_select()
 		return
 	_preconfirm_mode = mode
+	_confirm_leave_to_home = false
 	_confirm_timer_was_running = run_timer.is_running()
 	if _confirm_timer_was_running:
 		run_timer.pause()
@@ -725,6 +767,7 @@ func _cancel_confirm(allow_auto: bool = true) -> void:
 		run_timer.resume()
 	_confirm_timer_was_running = false
 	_preconfirm_mode = ""
+	_confirm_leave_to_home = false
 	_resume_animations()
 	overlay_view.set_mode(mode)
 	_refresh_overlay_result()
@@ -735,15 +778,22 @@ func _cancel_confirm(allow_auto: bool = true) -> void:
 func _confirm_forfeit() -> void:
 	if mode != UI.CONFIRM_FORFEIT:
 		return
-	_leave_level_to_select()
+	var to_home: bool = _confirm_leave_to_home
+	_confirm_leave_to_home = false
+	_leave_level(to_home)
 
 
 func _leave_level_to_select() -> void:
+	_leave_level(false)
+
+
+func _leave_level(to_home: bool = false) -> void:
 	_abort_runtime_animations()
 	mode = UI.MENU
 	run_timer.stop()
 	_confirm_timer_was_running = false
 	_preconfirm_mode = ""
+	_confirm_leave_to_home = false
 	_prevault_mode = ""
 	_vault_timer_was_running = false
 	_vault_confirm_action = "vault_open"
@@ -762,7 +812,10 @@ func _leave_level_to_select() -> void:
 	_clear_hint_visuals(true)
 	_clear_result()
 	overlay_view.set_mode(mode)
-	level_select_requested.emit()
+	if to_home:
+		home_requested.emit()
+	else:
+		level_select_requested.emit()
 
 
 func _request_open_vault_screen() -> void:
@@ -956,8 +1009,8 @@ func _apply_settings_to_overlay(settings: Dictionary) -> void:
 	if overlay_view == null:
 		return
 	overlay_view.set_settings(
-		int(settings.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
-		int(settings.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
+		int(settings.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
+		int(settings.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		bool(settings.get("autoPlay", true)),
 		str(settings.get("theme", "system")),
 		clampi(FontScale.index_for_value(settings.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
@@ -996,7 +1049,7 @@ func _set_volume_setting(key: String, percent: int) -> void:
 	var updated: Dictionary = save_store.get_settings()
 	_apply_settings_to_overlay(updated)
 	if audio_service != null:
-		var volume: int = int(updated.get(volume_key, AudioSettings.DEFAULT_VOLUME))
+		var volume: int = int(updated.get(volume_key, AudioSettings.default_volume_for_key(volume_key)))
 		if volume_key == "soundVolume":
 			audio_service.set_sound_volume(volume)
 		else:
@@ -1710,13 +1763,16 @@ func _garage_exit_duration(vv: Control, vec: Vector2, time_scale: float) -> floa
 	return max(0.06, dist / 840.0) / max(0.05, time_scale)
 
 
-func _exit_demo() -> void:
+func _exit_demo(to_home: bool = false) -> void:
 	if not demo_mode:
 		return
 	_stop_auto_play()
 	_abort_runtime_animations()
 	demo_mode = false
-	level_select_requested.emit()
+	if to_home:
+		home_requested.emit()
+	else:
+		level_select_requested.emit()
 
 
 func _is_auto_play_enabled() -> bool:

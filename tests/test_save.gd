@@ -27,8 +27,8 @@ static func run(t) -> void:
 	var store = SaveStore.new(path, _fixed_clock())
 	var loaded: Dictionary = store.load_save()
 	t.eq(int(loaded["saveVersion"]), SaveStore.SAVE_VERSION, "fresh load saveVersion")
-	t.eq(int(loaded["settings"]["soundVolume"]), 100, "default sound volume 100%")
-	t.eq(int(loaded["settings"]["musicVolume"]), 100, "default music volume 100%")
+	t.eq(int(loaded["settings"]["soundVolume"]), 20, "default sound volume 20%")
+	t.eq(int(loaded["settings"]["musicVolume"]), 10, "default music volume 10%")
 	t.eq(bool(loaded["settings"]["autoPlay"]), true, "default auto play on idle setting true")
 	t.check(is_equal_approx(float(loaded["settings"]["fontScale"]), 1.0), "default font scale normal 1.0")
 	t.eq(str(loaded["settings"]["theme"]), "system", "default theme setting system")
@@ -64,9 +64,10 @@ static func run(t) -> void:
 	t.eq(hinted_only["bestCleanScore"], null, "hinted-only win leaves clean best empty")
 
 	# Settings are saved atomically and survive reload.
-	t.check(store.set_setting("musicVolume", 75), "music volume setting saves")
-	t.check(store.set_setting("soundVolume", 25), "sound volume setting saves")
+	t.check(store.set_setting("musicVolume", 70), "music volume setting saves")
+	t.check(store.set_setting("soundVolume", 30), "sound volume setting saves")
 	t.eq(store.set_setting("soundVolume", 33), false, "non-step volume rejected")
+	t.eq(store.set_setting("soundVolume", 25), false, "legacy 25% step rejected")
 	t.eq(store.set_setting("musicVolume", 101), false, "out-of-range volume rejected")
 	t.eq(store.set_setting("voice", true), false, "unknown setting rejected")
 	t.eq(store.set_setting("sound", false), false, "legacy bool sound key rejected")
@@ -83,8 +84,8 @@ static func run(t) -> void:
 	var reloaded = SaveStore.new(path, _fixed_clock())
 	var data2: Dictionary = reloaded.load_save()
 	t.eq(int(data2["musicPlayCounts"]["track-01"]), 2, "music play counts persist across reload")
-	t.eq(int(data2["settings"]["musicVolume"]), 75, "music volume setting persisted")
-	t.eq(int(data2["settings"]["soundVolume"]), 25, "sound volume setting persisted")
+	t.eq(int(data2["settings"]["musicVolume"]), 70, "music volume setting persisted")
+	t.eq(int(data2["settings"]["soundVolume"]), 30, "sound volume setting persisted")
 	t.eq(bool(data2["settings"]["autoPlay"]), false, "auto play setting persisted")
 	t.check(is_equal_approx(float(data2["settings"]["fontScale"]), 1.2), "font scale setting persisted")
 	t.eq(str(data2["settings"]["theme"]), "dark", "theme setting persisted")
@@ -157,7 +158,7 @@ static func run(t) -> void:
 	var mdata: Dictionary = mstore.load_save()
 	t.eq(int(mdata["saveVersion"]), SaveStore.SAVE_VERSION, "migration updates saveVersion")
 	t.eq(int(mdata["settings"]["soundVolume"]), 0, "migration maps legacy sound=false to 0%")
-	t.eq(int(mdata["settings"]["musicVolume"]), 100, "migration defaults missing music volume to 100%")
+	t.eq(int(mdata["settings"]["musicVolume"]), 10, "migration defaults missing music volume to 10%")
 	t.eq(bool(mdata["settings"]["autoPlay"]), true, "migration defaults auto play on idle to on")
 	t.check(is_equal_approx(float(mdata["settings"]["fontScale"]), 1.0), "migration defaults font scale to normal")
 	t.eq(str(mdata["settings"]["theme"]), "system", "migration defaults theme to system")
@@ -176,6 +177,23 @@ static func run(t) -> void:
 	t.eq(int(mstore2.get_level(hash_key).get("bestScore", -1)), 2100, "content-hash record persists across reload")
 	t.eq(int(mstore2.get_level("test-level-b").get("bestScore", -1)), 1500, "legacy orphan record persists across reload")
 	_remove(mig_path)
+
+	# Older 25% step values snap to the nearest 10% step.
+	var old_step_path: String = base + "_old_steps.json"
+	_remove(old_step_path)
+	var old_steps: Dictionary = {
+		"saveVersion": 3,
+		"settings": {"soundVolume": 25, "musicVolume": 75},
+		"levels": {},
+	}
+	var osf: FileAccess = FileAccess.open(old_step_path, FileAccess.WRITE)
+	osf.store_string(JSON.stringify(old_steps))
+	osf.close()
+	var osstore = SaveStore.new(old_step_path, _fixed_clock())
+	var osdata: Dictionary = osstore.load_save()
+	t.eq(int(osdata["settings"]["soundVolume"]), 20, "old 25% step snaps to 20%")
+	t.eq(int(osdata["settings"]["musicVolume"]), 70, "old 75% step snaps to 70%")
+	_remove(old_step_path)
 
 	# Legacy bool sound/music=true maps to 100%, false to 0%.
 	var legacy_vol_path: String = base + "_legacy_vol.json"

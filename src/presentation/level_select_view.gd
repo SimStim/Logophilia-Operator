@@ -101,8 +101,8 @@ func _sync_settings_overlay() -> void:
 		return
 	var s: Dictionary = save_store.get_settings() if save_store != null else {}
 	settings_overlay.set_settings(
-		int(s.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
-		int(s.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
+		int(s.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
+		int(s.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		bool(s.get("autoPlay", true)),
 		str(s.get("theme", "system")),
 		clampi(FontScale.index_for_value(s.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
@@ -383,16 +383,6 @@ func _header_levels_center() -> Vector2:
 	return (_header_vault_center() + center_slot) * 0.5
 
 
-func _header_home_center() -> Vector2:
-	## Centered Home button (level board keeps its centered Restart icon).
-	var m: Dictionary = _metrics()
-	return Vector2(float(m["w"]) * 0.5, _header_center_y())
-
-
-func _show_center_home_button() -> bool:
-	return true
-
-
 func _header_settings_center() -> Vector2:
 	## Persistent top-right Settings button (same position in every view).
 	var m: Dictionary = _metrics()
@@ -488,9 +478,13 @@ func _header_button_at(pos: Vector2) -> String:
 		return "vault"
 	if _hud_square_rect(_header_levels_center(), r * 1.15).has_point(pos):
 		return "levels"
-	if _show_center_home_button() and _hud_square_rect(_header_home_center(), r * 1.15).has_point(pos):
+	if _app_name_is_home_button() and AppHeader.title_hit_rect(size).has_point(pos):
 		return "home"
 	return ""
+
+
+func _app_name_is_home_button() -> bool:
+	return true
 
 
 func _extra_button_at(_pos: Vector2) -> String:
@@ -874,8 +868,6 @@ func _draw() -> void:
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
-	if _show_center_home_button():
-		_draw_home_button(_header_home_center(), float(m["hud_radius"]))
 	_draw_about_button(_header_about_center(), float(m["hud_radius"]))
 	_draw_settings_button(_header_settings_center(), float(m["hud_radius"]))
 	_draw_tier_tabs(m)
@@ -947,27 +939,6 @@ func _draw_levels_button(center: Vector2, radius: float) -> void:
 		for iy in range(-1, 2, 2):
 			var cc: Vector2 = center + Vector2(float(ix) * off, float(iy) * off)
 			draw_rect(Rect2(cc - Vector2(s, s) * 0.5, Vector2(s, s)), Palette.WHITE, true)
-
-
-func _draw_home_button(center: Vector2, radius: float) -> void:
-	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	var color: Color = Palette.WHITE
-	var r: float = radius * 0.48
-	var w: float = max(2.2, r * 0.18)
-	# Simple house: pitched roof + walls + doorway.
-	draw_polyline(PackedVector2Array([
-		center + Vector2(-r * 0.82, r * 0.02),
-		center + Vector2(0.0, -r * 0.76),
-		center + Vector2(r * 0.82, r * 0.02),
-	]), color, w, true)
-	draw_polyline(PackedVector2Array([
-		center + Vector2(-r * 0.52, r * 0.02),
-		center + Vector2(-r * 0.52, r * 0.72),
-		center + Vector2(r * 0.52, r * 0.72),
-		center + Vector2(r * 0.52, r * 0.02),
-	]), color, w, true)
-	draw_rect(Rect2(center + Vector2(-r * 0.15, r * 0.27), Vector2(r * 0.30, r * 0.45)), color, true)
 
 
 func _draw_about_button(center: Vector2, radius: float) -> void:

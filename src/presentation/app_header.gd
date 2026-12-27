@@ -36,3 +36,8 @@ static func title_rect(host_size: Vector2) -> Rect2:
 		text_w = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.scaled(int(m["title_font_size"]))).x
 	var w: float = (float(m["title_x"]) - logo_rect.position.x) + text_w
 	return Rect2(logo_rect.position.x, 0.0, w, float(m["title_h"]))
+
+
+static func title_hit_rect(host_size: Vector2) -> Rect2:
+	## The logo + app-name title line is the Home target; add horizontal touch padding.
+	return title_rect(host_size).grow_individual(8.0, 0.0, 8.0, 0.0)

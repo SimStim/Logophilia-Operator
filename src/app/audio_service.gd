@@ -25,8 +25,8 @@ const MUSIC_TRACKS: Array[String] = [
 	"res://assets/music/track-12.ogg",
 ]
 
-var sound_volume: int = AudioSettings.DEFAULT_VOLUME
-var music_volume: int = AudioSettings.DEFAULT_VOLUME
+var sound_volume: int = AudioSettings.DEFAULT_SOUND_VOLUME
+var music_volume: int = AudioSettings.DEFAULT_MUSIC_VOLUME
 var music_gap_seconds: float = MUSIC_GAP_SECONDS
 var last_cue: String = ""
 var cues_played: int = 0
@@ -100,8 +100,8 @@ func _begin_music_gap() -> void:
 
 
 func configure(sound_percent: int, music_percent: int, p_save_store: RefCounted = null) -> void:
-	sound_volume = AudioSettings.normalize_volume(sound_percent)
-	music_volume = AudioSettings.normalize_volume(music_percent)
+	sound_volume = AudioSettings.normalize_volume(sound_percent, AudioSettings.DEFAULT_SOUND_VOLUME)
+	music_volume = AudioSettings.normalize_volume(music_percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	if p_save_store != null:
 		_save_store = p_save_store
 	_music_configured = true
@@ -110,12 +110,12 @@ func configure(sound_percent: int, music_percent: int, p_save_store: RefCounted 
 
 
 func set_sound_volume(percent: int) -> void:
-	sound_volume = AudioSettings.normalize_volume(percent)
+	sound_volume = AudioSettings.normalize_volume(percent, AudioSettings.DEFAULT_SOUND_VOLUME)
 	_apply_sfx_volume()
 
 
 func set_music_volume(percent: int) -> void:
-	music_volume = AudioSettings.normalize_volume(percent)
+	music_volume = AudioSettings.normalize_volume(percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	_apply_music_state()
 
 

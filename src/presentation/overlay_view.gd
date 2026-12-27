@@ -49,8 +49,8 @@ var mode: String = UI.READY
 var elapsed_ms: int = 0
 var placeholder_score: int = 0
 var result_breakdown: Dictionary = {}
-var settings_sound_volume: int = AudioSettings.DEFAULT_VOLUME
-var settings_music_volume: int = AudioSettings.DEFAULT_VOLUME
+var settings_sound_volume: int = AudioSettings.DEFAULT_SOUND_VOLUME
+var settings_music_volume: int = AudioSettings.DEFAULT_MUSIC_VOLUME
 var settings_font_scale_index: int = FontScale.DEFAULT_INDEX
 var settings_auto_play: bool = true
 var settings_theme: String = "system"
@@ -132,8 +132,8 @@ func hide_frank_quip() -> void:
 
 
 func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX) -> void:
-	settings_sound_volume = AudioSettings.normalize_volume(sound_percent)
-	settings_music_volume = AudioSettings.normalize_volume(music_percent)
+	settings_sound_volume = AudioSettings.normalize_volume(sound_percent, AudioSettings.DEFAULT_SOUND_VOLUME)
+	settings_music_volume = AudioSettings.normalize_volume(music_percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	settings_auto_play = auto_play_on
 	settings_theme = theme_mode if THEME_CHOICES.has(theme_mode) else "system"
 	settings_font_scale_index = clampi(font_scale_index, 0, FontScale.VALUES.size() - 1)
@@ -581,6 +581,8 @@ func _hud_action_at(pos: Vector2) -> String:
 		return "about"
 	if _hud_button_rect(_hud_settings_center(), r * 1.2).has_point(pos):
 		return "settings"
+	if AppHeader.title_hit_rect(size).has_point(pos):
+		return "home"
 	return ""
 
 
@@ -635,6 +637,8 @@ func button_at(pos: Vector2) -> String:
 		UI.MENU:
 			var m2: Dictionary = _metrics()
 			var hr: float = float(m2["hud_radius"])
+			if AppHeader.title_hit_rect(size).has_point(pos):
+				return "home"
 			if _hud_button_rect(_hud_about_center(), hr * 1.2).has_point(pos):
 				return "about"
 			if _hud_button_rect(_menu_settings_center(), hr * 1.2).has_point(pos):

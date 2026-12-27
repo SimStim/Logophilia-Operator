@@ -5,7 +5,133 @@ Runtime still draws the current procedural placeholders (`VehicleView`,
 `TokenArt`, UI icon helpers, `GarageFxView`); the exported SVGs are editable
 bases for manual art production and are not wired into runtime yet.
 
-## Goal and core rule
+Two authoring/output approaches are documented:
+
+1. **Palette-mode raster (preferred lightweight approach)** — one raster asset
+   per object with a small reserved palette header that maps selected colours
+   to semantic functions (`background`, `ink_primary`, etc.); all other
+   colours stay baked as authored. See the section below.
+2. **Layered SVG masks (alternative)** — named vector layers compiled to
+   white-on-transparent masks plus manifests. This gives the finest per-region
+   control, but is heavier to author/maintain and uses more draw calls per
+   object. The exported `art-src/vector/` bases correspond to this approach
+   and remain useful as tracing/reference material.
+
+## Preferred lightweight approach: palette-mode raster
+
+A palette-mode raster asset is a single PNG/WebP painted in a controlled
+palette. A few palette entries are reserved for semantic functions; everything
+else remains fixed artwork exactly as painted.
+
+For example:
+
+- entry 0 = `background` → `Palette.BACKGROUND`
+- entry 1 = `ink_primary` → `Palette.ink(color_id)` (inkable logo/roof/shirt)
+- entry 2+ = fixed authored colours, left untouched at runtime
+
+This avoids layer stacks, per-layer manifests, and multiple draw calls while
+keeping logical recolouring and themes simple. One asset is one texture (or
+two with the anti-aliased option below) and one draw call.
+
+### Global reserved palette header
+
+Use a shared reserved palette header so every artist/asset uses the same
+function slots (unused slots are simply skipped):
+
+| Entry | Function | Runtime value |
+|---:|---|---|
+| 0 | `background` | `Palette.BACKGROUND` |
+| 1 | `ink_primary` | `Palette.ink(color_id)` |
+| 2 | `ink_on` | `Palette.ON_INK` |
+| 3 | `neutral_body` | `Palette.NEUTRAL_BODY` |
+| 4 | `neutral_dark` | `Palette.NEUTRAL_DARK` |
+| 5 | `neutral_mid` | `Palette.NEUTRAL_MID` |
+| 6 | `skin` | `Palette.SKIN` |
+| 7 | `hair` | `Palette.HAIR` |
+| 8 | `white` / foreground | `Palette.WHITE` |
+| 9 | `accent` | `Palette.ACCENT` |
+| 10 | `gold` | `Palette.GOLD` |
+| 11+ | fixed art colours | Exactly as authored |
+
+Ship a shared `art-src/palette/operator.gpl` (GIMP/Aseprite palette) so the
+reserved entries are visible and named while painting. A small
+`palettes.json` maps entries to roles.
+
+A function may also claim a **set of entries** (for example entries 0–3 all
+map to `background`). That allows a small authored preview ramp or anti-alias
+variants while retro themes flatten the whole set to one exact palette colour.
+
+Keep the reserved count small. Only assign a slot to something that must vary
+by theme or logical colour; bake glass, headlights, trim, texture, etc. as
+fixed colours unless a theme needs to override them.
+
+### Godot implementation
+
+Godot does not preserve PNG palette indices after import, so palette mode is
+implemented with a tiny build step and/or shader:
+
+**Option A — direct key-colour shader (simplest).**
+
+- Author with exact reserved RGB key colours (or palette entries converted to
+  exact keys).
+- One texture per asset.
+- A shared `ShaderMaterial` compares sampled RGB to reserved keys and replaces
+  them with palette uniforms from `Palette`.
+- Works best for crisp/pixel-style art or straight-alpha edges where keys are
+  only anti-aliased against transparency. Avoid semi-transparent blending
+  between a reserved colour and a fixed colour (linear filtering/mipmaps can
+  create fringes).
+
+**Option B — build-generated base + function mask (recommended for smooth raster).**
+
+The artist still edits **one** palette-mode raster. A build tool (e.g.
+`tools/build_palette_art.py`) reads the indexed/palette image and outputs:
+
+- `base.png` — fixed colours and silhouette alpha.
+- `functions.png` — packed coverage channels for up to 4 reserved functions.
+- `asset.json` — channel → function/role mapping if it differs from the global
+  header.
+
+Runtime uses one shared `ShaderMaterial` sampling both textures:
+
+```glsl
+// concept
+vec4 base = texture(base_tex, UV);
+vec4 mask = texture(function_tex, UV);
+vec3 rgb = base.rgb;
+rgb = mix(rgb, palette_color_for_channel_0, mask.r);
+rgb = mix(rgb, palette_color_for_channel_1, mask.g);
+// ...
+// output rgb with base.a / silhouette alpha
+```
+
+This keeps anti-aliasing clean and still uses one draw call per asset. Assets
+with more than four reserved functions can use a second mask texture or keep
+neutral details fixed. Simple single-role UI icons need no shader: export a
+white mask/single-channel alpha texture and tint with `Palette.WHITE`.
+
+### Logical shapes, themes, and constraints
+
+- **Logical shapes stay separate.** A palette slot makes a region inkable with
+  the logical colour, but does not encode shape. Keep the small shared shape
+  overlay (existing vector shapes, or six tiny palette masks) drawn at the
+  asset anchor, so colour is never the only cue.
+- **Retro themes stay exact.** Reserved slots pull directly from `Palette`;
+  C64/ZX use exact hex values and never shade/lighten/alpha-blend them. Fixed
+  colours deliberately stay as painted in every theme — if a fixed detail
+  should be hidden or remapped in a retro theme, give it a function slot or
+  mark it optional in the asset mapping.
+- **One raster = one draw call** (or two texture samples with Option B), which
+  is better for battery than drawing 5–15 layer masks per vehicle/tourist.
+- The exported `art-src/vector/` SVGs remain useful as tracing/reference bases
+  for painting the first raster pass; they do not have to become the runtime
+  pipeline.
+- **No per-layer manifest** is needed — only the global reserved palette table
+  plus optional per-asset mapping for special cases.
+- Source masters stay under `art-src/palette/` (excluded from exports);
+  generated runtime textures/manifests live under `assets/art/` (shipped).
+
+## Goal and core rule (layered SVG alternative)
 
 The goal is to replace the current code-drawn placeholder designs with
 editable **vector SVG masters** that offer better artistic control while
