@@ -9,12 +9,19 @@ const AssetArt = preload("res://src/presentation/asset_art.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const FontScale = preload("res://src/app/font_scale.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const VAULT_WARNING_TEXT: String = "Entering the Vault will forfeit the current level."
 const OUT_OF_MOVES_TEXT: String = "Out of valid moves"
-const THEME_CHOICES: Array[String] = ["system", "light", "dark"]
-const THEME_LABELS: Dictionary = {"system": "System", "light": "Light", "dark": "Dark"}
+const THEME_CHOICES: Array[String] = ["system", "light", "dark", "c64", "zx"]
+const THEME_LABELS: Dictionary = {
+	"system": "System",
+	"light": "Light",
+	"dark": "Dark",
+	"c64": "C=64",
+	"zx": "ZX Spectrum",
+}
 const LICENSES_TITLE: String = "Licenses"
 const LICENSES_TEXT: String = """Idoru Toei's music used by permission.
 YouTube playlists: https://lphi.top/ytpl.
@@ -44,6 +51,7 @@ var placeholder_score: int = 0
 var result_breakdown: Dictionary = {}
 var settings_sound_volume: int = AudioSettings.DEFAULT_VOLUME
 var settings_music_volume: int = AudioSettings.DEFAULT_VOLUME
+var settings_font_scale_index: int = FontScale.DEFAULT_INDEX
 var settings_auto_play: bool = true
 var settings_theme: String = "system"
 var vault_available: bool = true
@@ -123,11 +131,12 @@ func hide_frank_quip() -> void:
 	queue_redraw()
 
 
-func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system") -> void:
+func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX) -> void:
 	settings_sound_volume = AudioSettings.normalize_volume(sound_percent)
 	settings_music_volume = AudioSettings.normalize_volume(music_percent)
 	settings_auto_play = auto_play_on
 	settings_theme = theme_mode if THEME_CHOICES.has(theme_mode) else "system"
+	settings_font_scale_index = clampi(font_scale_index, 0, FontScale.VALUES.size() - 1)
 	queue_redraw()
 
 
@@ -241,20 +250,28 @@ func _settings_panel_rect() -> Rect2:
 	var w: float = float(m["w"])
 	var h: float = float(m["h"])
 	var panel_w: float = w * 0.78
-	var panel_h: float = h * 0.50
+	var panel_h: float = h * 0.70
 	return Rect2((w - panel_w) * 0.5, (h - panel_h) * 0.5, panel_w, panel_h)
 
 
 func _settings_theme_button_rect(index: int) -> Rect2:
+	## System on its own row, then Light/Dark, then C=64/ZX Spectrum.
 	var panel: Rect2 = _settings_panel_rect()
 	var side_pad: float = panel.size.x * 0.07
 	var gap: float = panel.size.x * 0.035
 	var total_w: float = panel.size.x - side_pad * 2.0
-	var button_w: float = (total_w - gap * 2.0) / 3.0
-	var button_h: float = clampf(panel.size.y * 0.08, 40.0, 56.0)
-	var y: float = panel.position.y + panel.size.y * 0.125
-	var x: float = panel.position.x + side_pad + float(index) * (button_w + gap)
-	return Rect2(x, y, button_w, button_h)
+	var col_w: float = (total_w - gap) * 0.5
+	var button_h: float = clampf(panel.size.y * 0.050, 34.0, 46.0)
+	var row_gap: float = clampf(panel.size.y * 0.014, 8.0, 14.0)
+	var top: float = panel.position.y + panel.size.y * 0.065
+	var safe_index: int = clampi(index, 0, THEME_CHOICES.size() - 1)
+	if safe_index == 0:
+		return Rect2(panel.get_center().x - col_w * 0.5, top, col_w, button_h)
+	var row: int = 1 if safe_index <= 2 else 2
+	var col: int = 0 if safe_index % 2 == 1 else 1
+	var x: float = panel.position.x + side_pad + float(col) * (col_w + gap)
+	var y: float = top + float(row) * (button_h + row_gap)
+	return Rect2(x, y, col_w, button_h)
 
 
 func _settings_theme_button_center(index: int) -> Vector2:
@@ -268,13 +285,17 @@ func _settings_theme_label_area() -> Rect2:
 
 func _settings_theme_label_y() -> float:
 	var panel: Rect2 = _settings_panel_rect()
-	return panel.position.y + panel.size.y * 0.07
+	return panel.position.y + panel.size.y * 0.045
 
 
 func _settings_slider_track_rect(key: String) -> Rect2:
 	var panel: Rect2 = _settings_panel_rect()
 	var track_h: float = clampf(panel.size.y * 0.018, 8.0, 14.0)
-	var frac: float = 0.305 if key == "sound" else 0.465
+	var frac: float = 0.350
+	if key == "music":
+		frac = 0.475
+	elif key == "font":
+		frac = 0.600
 	var x: float = panel.position.x + panel.size.x * 0.12
 	var track_w: float = panel.size.x * 0.76
 	return Rect2(x, panel.position.y + panel.size.y * frac, track_w, track_h)
@@ -282,7 +303,11 @@ func _settings_slider_track_rect(key: String) -> Rect2:
 
 func _settings_slider_label_center_y(key: String) -> float:
 	var panel: Rect2 = _settings_panel_rect()
-	var frac: float = 0.225 if key == "sound" else 0.385
+	var frac: float = 0.295
+	if key == "music":
+		frac = 0.420
+	elif key == "font":
+		frac = 0.545
 	return panel.position.y + panel.size.y * frac
 
 
@@ -295,7 +320,11 @@ func _settings_slider_hit_rect(key: String) -> Rect2:
 	var track: Rect2 = _settings_slider_track_rect(key)
 	var r: float = _settings_slider_thumb_radius()
 	var pad_y: float = maxf(r * 1.6, 26.0)
-	return Rect2(track.position.x - r, track.get_center().y - pad_y, track.size.x + r * 2.0, pad_y * 2.0)
+	var bottom_pad: float = pad_y
+	if key == "font":
+		bottom_pad = pad_y + Fonts.scaled(30)
+	return Rect2(track.position.x - r, track.get_center().y - pad_y,
+		track.size.x + r * 2.0, track.size.y + pad_y + bottom_pad)
 
 
 func settings_slider_key_at(pos: Vector2) -> String:
@@ -303,12 +332,16 @@ func settings_slider_key_at(pos: Vector2) -> String:
 		return "sound"
 	if _settings_slider_hit_rect("music").has_point(pos):
 		return "music"
+	if _settings_slider_hit_rect("font").has_point(pos):
+		return "font"
 	return ""
 
 
 func settings_slider_value_at(key: String, pos_x: float) -> int:
 	var track: Rect2 = _settings_slider_track_rect(key)
 	var ratio: float = (pos_x - track.position.x) / maxf(track.size.x, 1.0)
+	if key == "font":
+		return FontScale.index_from_ratio(ratio)
 	return AudioSettings.level_from_ratio(ratio)
 
 
@@ -319,12 +352,12 @@ func _settings_toggle_radius() -> float:
 
 func _settings_auto_play_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.625)
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.725)
 
 
 func _settings_close_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.89)
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.90)
 
 
 func _settings_close_rect() -> Rect2:
@@ -448,8 +481,8 @@ func _license_wrapped_lines(width: float, font_size: int) -> Array[String]:
 
 func _about_license_max_scroll() -> float:
 	var scroll_rect: Rect2 = _about_license_scroll_rect()
-	var lines: Array[String] = _license_wrapped_lines(scroll_rect.size.x - 16.0, Palette.BODY_FONT_SIZE)
-	var line_step: float = float(Palette.BODY_FONT_SIZE) * 1.35
+	var lines: Array[String] = _license_wrapped_lines(scroll_rect.size.x - 16.0, Fonts.body_size())
+	var line_step: float = float(Fonts.body_size()) * 1.35
 	var content_h: float = float(lines.size()) * line_step
 	return maxf(0.0, content_h - scroll_rect.size.y)
 
@@ -624,6 +657,8 @@ func button_at(pos: Vector2) -> String:
 				return "settings_sound"
 			if slider_key == "music":
 				return "settings_music"
+			if slider_key == "font":
+				return "settings_font_size"
 			var toggle_r: float = _settings_toggle_radius() * 1.25
 			if _hud_button_rect(_settings_auto_play_center(), toggle_r).has_point(pos):
 				return "settings_auto_play"
@@ -712,10 +747,10 @@ func _draw_hud(active: bool) -> void:
 
 func _draw_fail() -> void:
 	var panel: Rect2 = _fail_panel_rect()
-	_draw_box(panel, Color(Palette.PANEL, 0.97), Palette.WHITE, 16, 3)
+	_draw_box(panel, Palette.alpha(Palette.PANEL, 0.97), Palette.WHITE, 16, 3)
 	var font: Font = Fonts.heading()
 	if font != null:
-		var text_size: int = int(clampf(panel.size.y * 0.115, float(Palette.BODY_FONT_SIZE), 34.0))
+		var text_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.115, 22.0, 34.0)))
 		var text_w: float = font.get_string_size(OUT_OF_MOVES_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
 		draw_string(font,
 			Vector2(panel.get_center().x - text_w * 0.5, panel.position.y + panel.size.y * 0.34 + float(text_size) * 0.34),
@@ -729,7 +764,7 @@ func _draw_confirm() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var icon_center := Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.27)
 	_draw_warning_icon(icon_center, min(panel.size.y * 0.12, panel.size.x * 0.07), Palette.WHITE)
-	_draw_centered_panel_text("Leave level?", Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Palette.BODY_FONT_SIZE)
+	_draw_centered_panel_text("Leave level?", Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Fonts.heading_size())
 	var layout: Dictionary = _panel_button_layout(panel)
 	_draw_text_button(layout["left_rect"], "Cancel")
 	_draw_text_button(layout["right_rect"], "Forfeit")
@@ -744,7 +779,7 @@ func _draw_confirm_vault() -> void:
 	AssetArt.draw_fit(self, AssetArt.VAULT_DOOR, Rect2(icon_center - Vector2(icon_side, icon_side) * 0.5, Vector2(icon_side, icon_side)))
 	var font: Font = Fonts.body()
 	if font != null:
-		var font_size: int = Palette.BODY_FONT_SIZE
+		var font_size: int = Fonts.body_size()
 		var text: String = VAULT_WARNING_TEXT
 		draw_multiline_string(font,
 			Vector2(panel.position.x + panel.size.x * 0.12, panel.position.y + panel.size.y * 0.46),
@@ -763,11 +798,11 @@ func _draw_centered_panel_text(text: String, area: Rect2, y: float, font_size: i
 
 
 func _draw_text_button(rect: Rect2, label: String) -> void:
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var font_size: int = Palette.BODY_FONT_SIZE
+	var font_size: int = Fonts.heading_size()
 	var text_size: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2(rect.get_center().x - text_size.x * 0.5, rect.get_center().y + text_size.y * 0.32),
 		label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
@@ -804,11 +839,11 @@ func _draw_win() -> void:
 		AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, badge_rect)
 		if heading_font != null:
 			var badge_text: String = "×" + str(max(1, hint_calls))
-			var badge_font: int = Palette.BODY_FONT_SIZE
+			var badge_font: int = Fonts.heading_size()
 			draw_string(heading_font, Vector2(badge_rect.end.x + panel.size.x * 0.025, badge_rect.get_center().y + badge_font * 0.34),
 				badge_text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge_font, text_color)
 	# Top row: final total (star icon + big number).
-	var total_font: int = int(clampf(panel.size.y * 0.115, 26.0, 62.0))
+	var total_font: int = Fonts.scaled(int(clampf(panel.size.y * 0.115, 26.0, 62.0)))
 	var star_r: float = min(panel.size.y * 0.070, panel.size.x * 0.080)
 	var total_text: String = str(total_score)
 	var total_w: float = 0.0
@@ -828,7 +863,7 @@ func _draw_win() -> void:
 	]
 	if assisted:
 		rows.append({"label": "Frank", "value": str(int(bd.get("hintTotalPenalty", 0))), "negative": true})
-	var row_font: int = Palette.BODY_FONT_SIZE
+	var row_font: int = Fonts.body_size()
 	var row_start: float = panel.position.y + panel.size.y * 0.305
 	var row_step: float = panel.size.y * (0.078 if assisted else 0.092)
 	for i in range(rows.size()):
@@ -849,12 +884,12 @@ func _draw_win() -> void:
 
 func _draw_win_next_button(panel: Rect2) -> void:
 	var rect: Rect2 = _win_next_rect(panel)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
 	var label: String = "Next level"
-	var font_size: int = Palette.BODY_FONT_SIZE
+	var font_size: int = Fonts.heading_size()
 	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var glyph_r: float = clampf(rect.size.y * 0.22, 7.0, 14.0)
 	var gap: float = font_size * 0.35
@@ -907,7 +942,7 @@ func _draw_frank_quip() -> void:
 	var scale_pop: float = 0.82 + 0.18 * pop
 	var center: Vector2 = bubble.get_center()
 	var scaled := Rect2(center - bubble.size * 0.5 * scale_pop, bubble.size * scale_pop)
-	_draw_box(scaled, Color(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(clampf(bubble_h * 0.28, 10.0, 26.0)), 2)
+	_draw_box(scaled, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(clampf(bubble_h * 0.28, 10.0, 26.0)), 2)
 	var portrait_pad: float = scaled.size.y * 0.055
 	var portrait_h: float = scaled.size.y - portrait_pad * 2.0
 	var portrait_w: float = portrait_h * 0.75
@@ -922,7 +957,7 @@ func _draw_frank_quip() -> void:
 	if font != null and frank_quip != "":
 		var text_x: float = portrait_rect.end.x + portrait_pad * 1.6
 		var text_w: float = scaled.end.x - text_x - portrait_pad * 1.6
-		var font_size: int = int(clampf(h * 0.020, 26.0, 32.0))
+		var font_size: int = Fonts.scaled(int(clampf(h * 0.020, 26.0, 32.0)))
 		draw_multiline_string(font, Vector2(text_x, scaled.get_center().y + float(font_size) * 0.34), frank_quip,
 			HORIZONTAL_ALIGNMENT_CENTER, text_w, font_size, 2, Palette.WHITE)
 
@@ -940,21 +975,21 @@ func _draw_vaulting() -> void:
 		var phase: float = fposmod(vault_progress * 1.6 + float(ring) / 3.0, 1.0)
 		var rr: float = r * (1.12 + phase * 0.72)
 		var alpha: float = (1.0 - phase) * 0.50
-		draw_arc(c, rr, 0.0, TAU, 36, Color(Palette.WHITE, alpha), 2.5, true)
+		draw_arc(c, rr, 0.0, TAU, 36, Palette.alpha(Palette.WHITE, alpha), 2.5, true)
 
 
 func _draw_vault_button(center: Vector2, radius: float, alpha: float, _available: bool) -> void:
 	var effective_alpha: float = alpha
 	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95 * effective_alpha), Color(Palette.BORDER, effective_alpha), int(radius * 0.40), 2)
-	_draw_vault_icon(center, radius * 0.56, Color(Palette.WHITE, effective_alpha), 0.0)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * effective_alpha), Palette.alpha(Palette.BORDER, effective_alpha), int(radius * 0.40), 2)
+	_draw_vault_icon(center, radius * 0.56, Palette.alpha(Palette.WHITE, effective_alpha), 0.0)
 	if vault_count > 0:
 		var badge_c: Vector2 = center + Vector2(radius * 0.70, -radius * 0.70)
 		var badge_r: float = max(9.0, radius * 0.42)
 		draw_circle(badge_c, badge_r, Palette.WHITE)
 		var font: Font = Fonts.heading()
 		if font != null:
-			var font_size: int = int(max(12.0, badge_r * 1.25))
+			var font_size: int = Fonts.scaled(int(max(12.0, badge_r * 1.25)))
 			var text: String = str(vault_count)
 			var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			draw_string(font, badge_c + Vector2(-text_size.x * 0.5, text_size.y * 0.32), text,
@@ -968,8 +1003,8 @@ func _draw_vault_icon(c: Vector2, r: float, color: Color, open_amount: float) ->
 	draw_arc(c, door_r, 0.0, TAU, 36, color, max(2.0, r * 0.11), true)
 	if open_amount > 0.02:
 		var open_t: float = clampf(open_amount, 0.0, 1.0)
-		draw_circle(c, door_r * (0.85 + 0.15 * open_t), Color(Palette.WHITE, 0.10 + 0.45 * open_t))
-		draw_circle(c, door_r * 0.35, Color(Palette.WHITE, 0.35 + 0.5 * open_t))
+		draw_circle(c, door_r * (0.85 + 0.15 * open_t), Palette.alpha(Palette.WHITE, 0.10 + 0.45 * open_t))
+		draw_circle(c, door_r * 0.35, Palette.alpha(Palette.WHITE, 0.35 + 0.5 * open_t))
 	else:
 		for i in range(6):
 			var ang: float = TAU * float(i) / 6.0
@@ -985,13 +1020,14 @@ func _draw_settings() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55), true)
 	var panel: Rect2 = _settings_panel_rect()
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
-	var body: int = Palette.BODY_FONT_SIZE
+	var body: int = Fonts.heading_size()
 	_draw_centered_panel_text("Theme", _settings_theme_label_area(), _settings_theme_label_y(), body)
 	for i in range(THEME_CHOICES.size()):
 		var theme_id: String = THEME_CHOICES[i]
 		_draw_theme_button(_settings_theme_button_rect(i), str(THEME_LABELS.get(theme_id, theme_id)), theme_id == settings_theme)
 	_draw_volume_slider("sound", "Sound", settings_sound_volume)
 	_draw_volume_slider("music", "Music", settings_music_volume)
+	_draw_font_scale_slider()
 	var tr: float = _settings_toggle_radius()
 	var auto_c: Vector2 = _settings_auto_play_center()
 	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
@@ -1007,10 +1043,10 @@ func _draw_volume_slider(key: String, label: String, value: int) -> void:
 	var track: Rect2 = _settings_slider_track_rect(key)
 	var label_cy: float = _settings_slider_label_center_y(key)
 	var font: Font = Fonts.heading()
-	var body: int = Palette.BODY_FONT_SIZE
+	var body: int = Fonts.heading_size()
 	var icon_r: float = clampf(panel.size.y * 0.017, 8.0, 12.0)
 	var icon_c := Vector2(track.position.x + icon_r, label_cy)
-	var icon_color: Color = Palette.WHITE if value > 0 else Color(Palette.WHITE, 0.55)
+	var icon_color: Color = Palette.WHITE if value > 0 else Palette.alpha(Palette.WHITE, 0.55)
 	if key == "sound":
 		_draw_speaker_icon(icon_c, icon_r * 1.2, icon_color)
 	else:
@@ -1023,31 +1059,66 @@ func _draw_volume_slider(key: String, label: String, value: int) -> void:
 		var pct_size: Vector2 = font.get_string_size(pct_text, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
 		draw_string(font, Vector2(track.end.x - pct_size.x, label_cy + pct_size.y * 0.32),
 			pct_text, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
+	_draw_slider_track(track, float(value) / 100.0, AudioSettings.VOLUME_LEVELS.size())
+
+
+func _draw_font_scale_slider() -> void:
+	var track: Rect2 = _settings_slider_track_rect("font")
+	var label_cy: float = _settings_slider_label_center_y("font")
+	var font: Font = Fonts.heading()
+	var body: int = Fonts.heading_size()
+	var index: int = clampi(settings_font_scale_index, 0, FontScale.VALUES.size() - 1)
+	if font != null:
+		var label: String = "Font size"
+		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
+		draw_string(font, Vector2(track.position.x, label_cy + ts.y * 0.32),
+			label, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
+		var current: String = FontScale.label_for_index(index)
+		var cw: Vector2 = font.get_string_size(current, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
+		draw_string(font, Vector2(track.end.x - cw.x, label_cy + cw.y * 0.32),
+			current, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
+	var ratio: float = FontScale.ratio_for_index(index)
+	_draw_slider_track(track, ratio, FontScale.VALUES.size())
+	if font != null:
+		var tick_size: int = Fonts.scaled(13)
+		for i in range(FontScale.LABELS.size()):
+			var tx: float = track.position.x + track.size.x * FontScale.ratio_for_index(i)
+			var text: String = FontScale.LABELS[i]
+			var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tick_size).x
+			draw_string(font,
+				Vector2(tx - tw * 0.5, track.end.y + Fonts.scaled(22)),
+				text, HORIZONTAL_ALIGNMENT_LEFT, -1, tick_size,
+				Palette.alpha(Palette.WHITE, 0.88 if i == index else 0.62))
+
+
+func _draw_slider_track(track: Rect2, ratio: float, tick_count: int) -> void:
 	_draw_box(track, Palette.BACKGROUND, Palette.BORDER, int(track.size.y * 0.5), 1)
-	var ratio: float = float(value) / 100.0
 	if ratio > 0.0:
 		var fill_w: float = maxf(track.size.y, track.size.x * ratio)
 		_draw_box(Rect2(track.position.x, track.position.y, fill_w, track.size.y),
 			Palette.ACCENT, Palette.ACCENT, int(track.size.y * 0.5), 0)
-	for level in AudioSettings.VOLUME_LEVELS:
-		var tx: float = track.position.x + track.size.x * float(level) / 100.0
+	var last_tick: int = max(1, tick_count - 1)
+	for i in range(tick_count):
+		var tx: float = track.position.x + track.size.x * (float(i) / float(last_tick))
 		draw_line(Vector2(tx, track.end.y + 4.0), Vector2(tx, track.end.y + 8.0),
-			Color(Palette.BORDER, 0.8), 2.0)
+			Palette.alpha(Palette.BORDER, 0.8), 2.0)
 	var thumb_r: float = _settings_slider_thumb_radius()
-	var thumb_c := Vector2(track.position.x + track.size.x * ratio, track.get_center().y)
+	var thumb_c := Vector2(track.position.x + track.size.x * clampf(ratio, 0.0, 1.0), track.get_center().y)
 	draw_circle(thumb_c, thumb_r, Palette.PANEL_LIGHT)
 	draw_arc(thumb_c, thumb_r, 0.0, TAU, 28, Palette.WHITE, 2.5, true)
 	draw_circle(thumb_c, thumb_r * 0.34, Palette.ACCENT)
 
 
 func _draw_theme_button(rect: Rect2, label: String, selected: bool) -> void:
-	var fill: Color = Color(Palette.ACCENT, 0.22) if selected else Color(Palette.PANEL, 0.72)
+	var fill: Color = Palette.PANEL_LIGHT if selected else Palette.PANEL
 	var border: Color = Palette.ACCENT if selected else Palette.BORDER
+	if not Palette.is_retro():
+		fill = Palette.alpha(Palette.ACCENT, 0.22) if selected else Palette.alpha(Palette.PANEL, 0.72)
 	_draw_box(rect, fill, border, int(clampf(rect.size.y * 0.30, 10.0, 20.0)), 3 if selected else 2)
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var font_size: int = Fonts.fit_size(font, label, Palette.BODY_FONT_SIZE, rect.size.x - 14.0, 14)
+	var font_size: int = Fonts.fit_size(font, label, Fonts.BASE_BODY_SIZE, rect.size.x - 14.0, 14)
 	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2(rect.get_center().x - ts.x * 0.5, rect.get_center().y + ts.y * 0.32),
 		label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
@@ -1064,9 +1135,9 @@ func _draw_about() -> void:
 	var content_w: float = panel.size.x * 0.60
 	var portrait_h: float = content_w * (4.0 / 3.0)
 	var godot_h: float = content_w * 0.50
-	var title_font: int = 34
+	var title_font: int = Fonts.scaled(34)
 	var title_h: float = float(title_font) * 1.15
-	var body_h: float = float(Palette.BODY_FONT_SIZE) * 1.15
+	var body_h: float = float(Fonts.body_size()) * 1.15
 	var total_h: float = portrait_h + 10.0 + title_h + body_h + body_h + 8.0 + godot_h
 	var button_half_h: float = _about_button_half_h()
 	var area_top: float = panel.position.y + panel.size.y * 0.035
@@ -1077,7 +1148,7 @@ func _draw_about() -> void:
 	cursor_y += portrait_h + 10.0
 	_draw_centered_panel_text("Operator", title_area, cursor_y + title_h * 0.78, title_font)
 	cursor_y += title_h + body_h
-	_draw_centered_panel_text("Made with Godot", title_area, cursor_y + body_h * 0.78, Palette.BODY_FONT_SIZE, false)
+	_draw_centered_panel_text("Made with Godot", title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
 	cursor_y += body_h + 8.0
 	var godot_rect := Rect2(panel.get_center().x - godot_h * 0.5, cursor_y, godot_h, godot_h)
 	AssetArt.draw_fit(self, AssetArt.GODOT_ICON, godot_rect)
@@ -1092,14 +1163,14 @@ func _draw_about_license() -> void:
 	var heading_font: Font = Fonts.heading()
 	var body_font: Font = Fonts.body()
 	if heading_font != null:
-		var title_size: int = Palette.BODY_FONT_SIZE
+		var title_size: int = Fonts.heading_size()
 		var title_w: float = heading_font.get_string_size(LICENSES_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(heading_font, Vector2(panel.get_center().x - title_w * 0.5, panel.position.y + clampf(panel.size.y * 0.065, 32.0, 52.0)),
 			LICENSES_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
 	var scroll_rect: Rect2 = _about_license_scroll_rect()
-	var line_step: float = float(Palette.BODY_FONT_SIZE) * 1.35
+	var line_step: float = float(Fonts.body_size()) * 1.35
 	if body_font != null:
-		var lines: Array[String] = _license_wrapped_lines(scroll_rect.size.x - 16.0, Palette.BODY_FONT_SIZE)
+		var lines: Array[String] = _license_wrapped_lines(scroll_rect.size.x - 16.0, Fonts.body_size())
 		var content_h: float = float(lines.size()) * line_step
 		var max_scroll: float = maxf(0.0, content_h - scroll_rect.size.y)
 		_about_license_scroll = clampf(_about_license_scroll, 0.0, max_scroll)
@@ -1107,30 +1178,30 @@ func _draw_about_license() -> void:
 			var y: float = scroll_rect.position.y - _about_license_scroll + float(i) * line_step
 			if y < scroll_rect.position.y - 0.01 or y + line_step > scroll_rect.end.y + 0.01:
 				continue
-			draw_string(body_font, Vector2(scroll_rect.position.x, y + float(Palette.BODY_FONT_SIZE) * 0.82),
-				lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Palette.BODY_FONT_SIZE, Palette.WHITE)
+			draw_string(body_font, Vector2(scroll_rect.position.x, y + float(Fonts.body_size()) * 0.82),
+				lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.body_size(), Palette.WHITE)
 		if max_scroll > 0.5:
 			var track := Rect2(scroll_rect.end.x - 3.0, scroll_rect.position.y, 3.0, scroll_rect.size.y)
-			draw_rect(track, Color(Palette.BORDER, 0.55), true)
+			draw_rect(track, Palette.alpha(Palette.BORDER, 0.55), true)
 			var thumb_h: float = maxf(28.0, scroll_rect.size.y * scroll_rect.size.y / maxf(scroll_rect.size.y, content_h))
 			var thumb_y: float = scroll_rect.position.y + (scroll_rect.size.y - thumb_h) * (_about_license_scroll / max_scroll)
-			draw_rect(Rect2(scroll_rect.end.x - 5.0, thumb_y, 7.0, thumb_h), Color(Palette.NEUTRAL_MID, 0.85), true)
+			draw_rect(Rect2(scroll_rect.end.x - 5.0, thumb_y, 7.0, thumb_h), Palette.alpha(Palette.NEUTRAL_MID, 0.85), true)
 	_draw_text_button(_about_license_close_rect(), "Close")
 
 
 func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, active: bool) -> void:
 	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	var fill: Color = Color(Palette.PANEL_LIGHT, 0.95) if active else Color(Palette.PANEL, 0.85)
+	var fill: Color = Palette.alpha(Palette.PANEL_LIGHT, 0.95) if active else Palette.alpha(Palette.PANEL, 0.85)
 	var border: Color = Palette.WHITE if active else Palette.BORDER
 	_draw_box(rect, fill, border, int(radius * 0.42), 2)
-	var color: Color = Palette.WHITE if active else Color(Palette.WHITE, 0.55)
+	var color: Color = Palette.WHITE if active else Palette.alpha(Palette.WHITE, 0.55)
 	if icon_name == "sound":
 		_draw_speaker_icon(center, radius * 0.50, color)
 	elif icon_name == "auto":
 		var font: Font = Fonts.heading()
 		if font != null:
 			var text: String = "ON" if active else "OFF"
-			var font_size: int = Palette.BODY_FONT_SIZE
+			var font_size: int = Fonts.heading_size()
 			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			draw_string(font, center + Vector2(-ts.x * 0.5, font_size * 0.34), text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
@@ -1144,8 +1215,8 @@ func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, acti
 
 func _draw_icon_button(center: Vector2, radius: float, icon_name: String, alpha: float) -> void:
 	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95 * alpha), Color(Palette.BORDER, alpha), int(radius * 0.45), 2)
-	var color: Color = Color(Palette.WHITE, alpha)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * alpha), Palette.alpha(Palette.BORDER, alpha), int(radius * 0.45), 2)
+	var color: Color = Palette.alpha(Palette.WHITE, alpha)
 	match icon_name:
 		"back":
 			_draw_back_icon(center, radius * 0.48, color)

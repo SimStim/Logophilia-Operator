@@ -236,7 +236,8 @@ func _draw_vault_door(queue_rect: Rect2) -> void:
 	var draw_rect_box: Rect2 = rect.grow(rect.size.x * 0.045 * eased)
 	# Subtle warm glow while vaulting pulls tourists into the door.
 	if eased > 0.001:
-		draw_rect(rect.grow(6.0), Color(0.96, 0.78, 0.31, 0.22 * eased), false, 3.0)
+		var glow: Color = Palette.WARNING if Palette.is_retro() else Color(0.96, 0.78, 0.31, 0.22 * eased)
+		draw_rect(rect.grow(6.0), glow, false, 3.0)
 	AssetArt.draw_fit(self, AssetArt.VAULT_DOOR, draw_rect_box)
 
 
@@ -310,7 +311,7 @@ func _draw_parking(parking_rect: Rect2) -> void:
 	if parking_warning > 0.0:
 		draw_rect(
 			parking_rect.grow(-1.5),
-			Color(Palette.WARNING, 0.4 + 0.5 * clampf(parking_warning, 0.0, 1.0)),
+			Palette.alpha(Palette.WARNING, 0.4 + 0.5 * clampf(parking_warning, 0.0, 1.0)),
 			false, 3.0
 		)
 
@@ -319,7 +320,8 @@ func _draw_garage(garage_rect: Rect2) -> void:
 	# Plain dark CRT screen behind the vehicle viewport; the final monitor
 	# bezel/glass art is drawn by CrtMonitorView above the vehicles.
 	var screen: Rect2 = BoardLayout.garage_screen_rect(garage_rect)
-	draw_rect(screen.grow(4.0), Color("#0f171d"), true)
+	var screen_fill: Color = Palette.TERMINAL_BG if Palette.is_retro() else Color("#0f171d")
+	draw_rect(screen.grow(4.0), screen_fill, true)
 
 
 func _apply_vault_suction(base_center: Vector2, token_index: int, base_size: float) -> Dictionary:

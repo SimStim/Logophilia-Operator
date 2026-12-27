@@ -1,12 +1,16 @@
 extends RefCounted
-## Logophilia theme tokens. Two fixed palettes share one semantic API:
+## Logophilia theme tokens. Fixed palettes share one semantic API:
 ##   Light — Pearled Ivory base with a warm surface ladder and Ink text.
 ##   Dark  — Bright Cobalt surface ladder with Pearled Ivory text and Rich Gold accent.
+##   C64   — exact Pepto Commodore 64 palette: Light blue border / Blue background.
+##   ZX    — exact ZX Spectrum palette: Black ink on Bright white background.
 ## Logical colour IDs map to ink colours plus distinct non-hue shapes; art stays
-## neutral and only ink masks take the logical colour.
+## neutral and only ink masks take the logical colour. Retro themes use only
+## exact palette hex codes (no shading/lightening/lerping).
 
-const THEME_MODES: Array[String] = ["system", "light", "dark"]
+const THEME_MODES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const DEFAULT_THEME: String = "system"
+const RETRO_THEME_KEYS: Array[String] = ["c64", "zx"]
 
 const SHAPES: Dictionary = {
 	"red": "circle",
@@ -16,7 +20,6 @@ const SHAPES: Dictionary = {
 	"purple": "hexagon",
 	"orange": "cross",
 }
-const BODY_FONT_SIZE: int = 22
 
 const LIGHT_THEME: Dictionary = {
 	"ink": {
@@ -78,6 +81,82 @@ const DARK_THEME: Dictionary = {
 	"warning_bg": Color("#60522e"),
 }
 
+const C64_THEME: Dictionary = {
+	"ink": {
+		"red": Color("#9A6759"),     # Light red
+		"blue": Color("#6C5EB5"),    # Light blue
+		"green": Color("#9AD284"),   # Light green
+		"yellow": Color("#B8C76F"),  # Yellow
+		"purple": Color("#6F3D86"),  # Purple
+		"orange": Color("#6F4F25"),  # Orange
+	},
+	"neutral_body": Color("#959595"), # Light gray
+	"neutral_dark": Color("#444444"), # Dark gray
+	"neutral_mid": Color("#6C6C6C"),  # Gray
+	"skin": Color("#9A6759"),         # Light red
+	"hair": Color("#433900"),         # Brown
+	"background": Color("#352879"),   # Blue (BASIC 2.0 background)
+	"panel": Color("#352879"),        # Blue
+	"panel_light": Color("#352879"),  # Blue (flat)
+	"border": Color("#6C5EB5"),       # Light blue (BASIC 2.0 border)
+	"white": Color("#FFFFFF"),        # White
+	"accent": Color("#B8C76F"),       # Yellow
+	"gold": Color("#B8C76F"),         # Yellow
+	"on_ink": Color("#000000"),       # Black
+	"highlight_bg": Color("#6C5EB5"), # Light blue
+	"terminal_bg": Color("#352879"),  # Blue
+	"terminal_lane_bg": Color("#352879"), # Blue
+	"terminal_slot_bg": Color("#352879"), # Blue
+	"warning": Color("#B8C76F"),      # Yellow
+	"warning_bg": Color("#6F4F25"),   # Orange
+}
+
+const ZX_THEME: Dictionary = {
+	"ink": {
+		"red": Color("#FF0000"),      # Bright red
+		"blue": Color("#0000D7"),     # Blue
+		"green": Color("#00D700"),    # Green
+		"yellow": Color("#D7D700"),   # Yellow
+		"purple": Color("#D700D7"),   # Magenta
+		"orange": Color("#D70000"),   # Red (no orange in palette)
+	},
+	"neutral_body": Color("#D7D7D7"), # White
+	"neutral_dark": Color("#000000"), # Black
+	"neutral_mid": Color("#000000"),  # Black
+	"skin": Color("#D7D7D7"),         # White
+	"hair": Color("#000000"),         # Black
+	"background": Color("#FFFFFF"),   # Bright white
+	"panel": Color("#FFFFFF"),        # Bright white
+	"panel_light": Color("#FFFFFF"),  # Bright white (flat)
+	"border": Color("#000000"),       # Black
+	"white": Color("#000000"),        # Black ink
+	"accent": Color("#0000FF"),       # Bright blue
+	"gold": Color("#D7D700"),         # Yellow
+	"on_ink": Color("#000000"),       # Black
+	"highlight_bg": Color("#D7D7D7"), # White
+	"terminal_bg": Color("#FFFFFF"),  # Bright white
+	"terminal_lane_bg": Color("#D7D7D7"), # White
+	"terminal_slot_bg": Color("#FFFFFF"), # Bright white
+	"warning": Color("#D70000"),      # Red
+	"warning_bg": Color("#FFFF00"),   # Bright yellow
+}
+
+const C64_TIER_COLORS: Dictionary = {
+	"common": Color("#959595"),     # Light gray
+	"uncommon": Color("#9AD284"),   # Light green
+	"rare": Color("#6C5EB5"),       # Light blue
+	"epic": Color("#6F3D86"),       # Purple
+	"legendary": Color("#B8C76F"),  # Yellow
+}
+
+const ZX_TIER_COLORS: Dictionary = {
+	"common": Color("#000000"),     # Black
+	"uncommon": Color("#00D700"),   # Green
+	"rare": Color("#0000D7"),       # Blue
+	"epic": Color("#D700D7"),       # Magenta
+	"legendary": Color("#D70000"),  # Red
+}
+
 static var INK: Dictionary = DARK_THEME["ink"]
 static var NEUTRAL_BODY: Color = Color("#dfe2e6")
 static var NEUTRAL_DARK: Color = Color("#1e2e46")
@@ -99,7 +178,9 @@ static var TERMINAL_SLOT_BG: Color = Color("#2a4061")
 static var WARNING: Color = Color("#e6d08f")
 static var WARNING_BG: Color = Color("#60522e")
 
+static var EXACT_PALETTE: bool = false
 static var _theme_setting: String = DEFAULT_THEME
+static var _resolved_theme: String = "dark"
 static var _resolved_dark: bool = true
 static var _palette_applied: bool = false
 
@@ -113,6 +194,10 @@ static func shape(color_id: String) -> String:
 
 
 static func tier_color(tier_name: String) -> Color:
+	if _resolved_theme == "c64":
+		return C64_TIER_COLORS.get(tier_name, WHITE)
+	if _resolved_theme == "zx":
+		return ZX_TIER_COLORS.get(tier_name, WHITE)
 	var light: bool = not _resolved_dark
 	match tier_name:
 		"common":
@@ -128,14 +213,34 @@ static func tier_color(tier_name: String) -> Color:
 	return WHITE
 
 
-static func resolve_is_dark(theme_setting: String, system_dark: bool) -> bool:
+static func is_retro() -> bool:
+	return EXACT_PALETTE
+
+
+static func alpha(color: Color, a: float) -> Color:
+	## Retro themes keep exact palette values with no alpha blending/shading.
+	if EXACT_PALETTE:
+		return Color(color.r, color.g, color.b, 1.0)
+	return Color(color, a)
+
+
+static func resolve_theme_key(theme_setting: String, system_dark: bool) -> String:
 	match theme_setting:
 		"light":
-			return false
+			return "light"
 		"dark":
-			return true
+			return "dark"
+		"c64":
+			return "c64"
+		"zx":
+			return "zx"
 		_:
-			return system_dark
+			return "dark" if system_dark else "light"
+
+
+static func resolve_is_dark(theme_setting: String, system_dark: bool) -> bool:
+	var key: String = resolve_theme_key(theme_setting, system_dark)
+	return key == "dark" or key == "c64"
 
 
 static func system_is_dark() -> bool:
@@ -151,12 +256,14 @@ static func apply_settings(settings: Dictionary) -> bool:
 static func apply_theme(theme_setting: String) -> bool:
 	var setting: String = theme_setting if THEME_MODES.has(theme_setting) else DEFAULT_THEME
 	_theme_setting = setting
-	var dark: bool = resolve_is_dark(setting, system_is_dark())
-	if _palette_applied and dark == _resolved_dark:
+	var theme_key: String = resolve_theme_key(setting, system_is_dark())
+	if _palette_applied and theme_key == _resolved_theme:
 		return false
-	_resolved_dark = dark
+	_resolved_theme = theme_key
+	_resolved_dark = theme_key == "dark" or theme_key == "c64"
+	EXACT_PALETTE = RETRO_THEME_KEYS.has(theme_key)
 	_palette_applied = true
-	_apply_palette(dark)
+	_apply_palette(theme_key)
 	return true
 
 
@@ -168,8 +275,18 @@ static func theme_setting() -> String:
 	return _theme_setting
 
 
-static func _apply_palette(dark: bool) -> void:
-	var theme: Dictionary = DARK_THEME if dark else LIGHT_THEME
+static func resolved_theme() -> String:
+	return _resolved_theme
+
+
+static func _apply_palette(theme_key: String) -> void:
+	var theme: Dictionary = DARK_THEME
+	if theme_key == "light":
+		theme = LIGHT_THEME
+	elif theme_key == "c64":
+		theme = C64_THEME
+	elif theme_key == "zx":
+		theme = ZX_THEME
 	INK = theme["ink"]
 	NEUTRAL_BODY = theme["neutral_body"]
 	NEUTRAL_DARK = theme["neutral_dark"]

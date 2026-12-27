@@ -20,7 +20,7 @@ static func draw_title(canvas: CanvasItem, host_size: Vector2) -> void:
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var font_size: int = int(m["title_font_size"])
+	var font_size: int = Fonts.scaled(int(m["title_font_size"]))
 	var ts: Vector2 = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var x: float = float(m["title_x"])
 	var y: float = float(m["title_center_y"]) + ts.y * 0.32
@@ -33,6 +33,6 @@ static func title_rect(host_size: Vector2) -> Rect2:
 	var font: Font = Fonts.heading()
 	var text_w: float = 0.0
 	if font != null:
-		text_w = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, int(m["title_font_size"])).x
+		text_w = font.get_string_size(TITLE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.scaled(int(m["title_font_size"]))).x
 	var w: float = (float(m["title_x"]) - logo_rect.position.x) + text_w
 	return Rect2(logo_rect.position.x, 0.0, w, float(m["title_h"]))

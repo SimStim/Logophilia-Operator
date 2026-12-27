@@ -57,7 +57,7 @@ func _draw() -> void:
 	var short_side: float = min(body.size.x, body.size.y)
 	var radius: int = int(clampf(short_side * (0.32 if vehicle_type == "car" else 0.24), 4.0, 14.0))
 	var ink: Color = Palette.ink(logical_color)
-	var ink_dark: Color = ink.darkened(0.32)
+	var ink_dark: Color = Palette.NEUTRAL_DARK if Palette.is_retro() else ink.darkened(0.32)
 	_draw_rounded(body, Palette.NEUTRAL_BODY, Palette.NEUTRAL_DARK, radius, max(1, int(round(short_side * 0.045))))
 	_draw_type_body(body, ink, ink_dark, radius)
 	_draw_direction_features(body, ink, ink_dark)
@@ -82,7 +82,8 @@ func _draw_type_body(body: Rect2, ink: Color, ink_dark: Color, radius: int) -> v
 		_draw_rounded(roof, ink, ink_dark, max(3, radius - 1), 1)
 		_draw_ink_symbol(roof)
 		# Hood stripe / rear deck stripe.
-		_draw_rounded(Rect2(x0 + L * 0.74, y0 + W * 0.28, L * 0.14, W * 0.44), Color(ink, 0.88), ink_dark, 3, 1)
+		var stripe_color: Color = ink if Palette.is_retro() else Color(ink, 0.88)
+		_draw_rounded(Rect2(x0 + L * 0.74, y0 + W * 0.28, L * 0.14, W * 0.44), stripe_color, ink_dark, 3, 1)
 	else:
 		# Bus roof mask runs from behind the cab to the rear engine deck.
 		var roof_x: float = x0 + L * (0.25 if not is_decker else 0.22)
@@ -91,11 +92,13 @@ func _draw_type_body(body: Rect2, ink: Color, ink_dark: Color, radius: int) -> v
 		_draw_rounded(roof2, ink, ink_dark, max(4, radius - 2), 1)
 		if is_decker:
 			# Second deck rim + inset upper roof panel make the double-decker unmistakable.
-			_draw_rounded(roof2.grow(-max(1.5, W * 0.06)), ink.lightened(0.08), ink_dark, max(3, radius - 3), 1)
+			var decker_color: Color = ink if Palette.is_retro() else ink.lightened(0.08)
+			_draw_rounded(roof2.grow(-max(1.5, W * 0.06)), decker_color, ink_dark, max(3, radius - 3), 1)
 		# Side colour bands (ink mask along the long edges, stops before cab/engine).
 		var band_w: float = max(2.0, W * 0.13)
-		_draw_rounded(Rect2(roof_x, y0 + W * 0.035, roof_w, band_w), Color(ink, 0.9), ink_dark, 2, 0)
-		_draw_rounded(Rect2(roof_x, y0 + W - W * 0.035 - band_w, roof_w, band_w), Color(ink, 0.9), ink_dark, 2, 0)
+		var band_color: Color = ink if Palette.is_retro() else Color(ink, 0.9)
+		_draw_rounded(Rect2(roof_x, y0 + W * 0.035, roof_w, band_w), band_color, ink_dark, 2, 0)
+		_draw_rounded(Rect2(roof_x, y0 + W - W * 0.035 - band_w, roof_w, band_w), band_color, ink_dark, 2, 0)
 		_draw_ink_symbol(roof2)
 		# Type-specific roof equipment: hatches / AC pods / vents.
 		var pod_count: int = 1
@@ -115,13 +118,14 @@ func _draw_type_body(body: Rect2, ink: Color, ink_dark: Color, radius: int) -> v
 				max(4.0, L * (0.085 if not is_long else 0.06)),
 				W * 0.28
 			)
-			_draw_rounded(pod, Palette.NEUTRAL_BODY.darkened(0.12), Palette.NEUTRAL_DARK, 2, 1)
+			var pod_fill: Color = Palette.NEUTRAL_BODY if Palette.is_retro() else Palette.NEUTRAL_BODY.darkened(0.12)
+			_draw_rounded(pod, pod_fill, Palette.NEUTRAL_DARK, 2, 1)
 			if is_decker:
 				draw_line(pod.position + Vector2(pod.size.x * 0.5, 2.0), pod.position + Vector2(pod.size.x * 0.5, pod.size.y - 2.0), Palette.NEUTRAL_DARK, 1.0, true)
 		if is_long:
 			# Two roof hatches + longer articulation look via dark seams.
 			for frac2 in [0.30, 0.78]:
-				draw_line(Vector2(x0 + L * frac2, y0 + W * 0.12), Vector2(x0 + L * frac2, y0 + W * 0.88), Color(Palette.NEUTRAL_DARK, 0.45), max(1.0, W * 0.035), true)
+				draw_line(Vector2(x0 + L * frac2, y0 + W * 0.12), Vector2(x0 + L * frac2, y0 + W * 0.88), Palette.alpha(Palette.NEUTRAL_DARK, 0.45), max(1.0, W * 0.035), true)
 		if is_minibus:
 			_draw_rounded(Rect2(x0 + L * 0.39, y0 + W * 0.40, L * 0.09, W * 0.20), Palette.NEUTRAL_DARK, Palette.NEUTRAL_DARK, 2, 0)
 
@@ -167,17 +171,18 @@ func _draw_direction_features(body: Rect2, ink: Color, ink_dark: Color) -> void:
 		# Small rear window / boot deck.
 		_draw_rounded(Rect2(x0 + L * 0.10, y0 + W * 0.22, L * 0.13, W * 0.56), glass, glass_border, 3, 1)
 		# Front hood contour line.
-		draw_line(Vector2(x0 + L * 0.80, y0 + W * 0.22), Vector2(x0 + L * 0.62, y0 + W * 0.22), Color(Palette.NEUTRAL_DARK, 0.35), 1.0, true)
-		draw_line(Vector2(x0 + L * 0.80, y0 + W * 0.78), Vector2(x0 + L * 0.62, y0 + W * 0.78), Color(Palette.NEUTRAL_DARK, 0.35), 1.0, true)
+		draw_line(Vector2(x0 + L * 0.80, y0 + W * 0.22), Vector2(x0 + L * 0.62, y0 + W * 0.22), Palette.alpha(Palette.NEUTRAL_DARK, 0.35), 1.0, true)
+		draw_line(Vector2(x0 + L * 0.80, y0 + W * 0.78), Vector2(x0 + L * 0.62, y0 + W * 0.78), Palette.alpha(Palette.NEUTRAL_DARK, 0.35), 1.0, true)
 	else:
 		# Rear engine deck / louvres at local -x.
 		var deck := Rect2(x0 + L * 0.045, y0 + W * 0.15, L * (0.16 if not is_long else 0.19), W * 0.70)
-		_draw_rounded(deck, Palette.NEUTRAL_MID.darkened(0.28), Palette.NEUTRAL_DARK, max(2, int(W * 0.10)), max(1, int(round(W * 0.035))))
+		var deck_fill: Color = Palette.NEUTRAL_MID if Palette.is_retro() else Palette.NEUTRAL_MID.darkened(0.28)
+		_draw_rounded(deck, deck_fill, Palette.NEUTRAL_DARK, max(2, int(W * 0.10)), max(1, int(round(W * 0.035))))
 		var slats: int = 4 if not is_decker else 5
 		for s in range(slats):
 			var t: float = (float(s) + 0.5) / float(slats)
 			var sx: float = deck.position.x + deck.size.x * t
-			draw_line(Vector2(sx, deck.position.y + deck.size.y * 0.14), Vector2(sx, deck.position.y + deck.size.y * 0.86), Color(Palette.NEUTRAL_DARK, 0.85), max(1.0, deck.size.x * 0.05), true)
+			draw_line(Vector2(sx, deck.position.y + deck.size.y * 0.14), Vector2(sx, deck.position.y + deck.size.y * 0.86), Palette.alpha(Palette.NEUTRAL_DARK, 0.85), max(1.0, deck.size.x * 0.05), true)
 		if is_decker:
 			# Rear staircase/vent hatch on the upper deck makes the double-decker asymmetric from behind.
 			_draw_rounded(Rect2(x0 + L * 0.22, y0 + W * 0.28, L * 0.10, W * 0.44), Palette.NEUTRAL_DARK, Palette.NEUTRAL_DARK, 2, 0)
@@ -214,7 +219,8 @@ func _draw_direction_features(body: Rect2, ink: Color, ink_dark: Color) -> void:
 		var sign_y: float = y0 + W * 0.40
 		var sign_h: float = W * 0.20
 		var sign_x: float = x0 + L * 0.875
-		_draw_rounded(Rect2(sign_x, sign_y, max(2.0, L * 0.055), max(2.0, sign_h)), Palette.NEUTRAL_BODY.lightened(0.08), Palette.NEUTRAL_DARK, 1, 1)
+		var sign_fill: Color = Palette.NEUTRAL_BODY if Palette.is_retro() else Palette.NEUTRAL_BODY.lightened(0.08)
+		_draw_rounded(Rect2(sign_x, sign_y, max(2.0, L * 0.055), max(2.0, sign_h)), sign_fill, Palette.NEUTRAL_DARK, 1, 1)
 		draw_line(Vector2(sign_x + L * 0.012, sign_y + sign_h * 0.5), Vector2(sign_x + L * 0.043, sign_y + sign_h * 0.5), ink_dark, max(1.0, sign_h * 0.25), true)
 
 

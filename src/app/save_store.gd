@@ -10,14 +10,16 @@ extends RefCounted
 ## backup; corrupt files fall back to the backup or a clean save.
 
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const FontScale = preload("res://src/app/font_scale.gd")
 
 const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
 const SETTING_KEYS: Array[String] = ["autoPlay"]
 const VOLUME_SETTING_KEYS: Array[String] = ["soundVolume", "musicVolume"]
 const LEGACY_VOLUME_BOOL_KEYS: Dictionary = {"soundVolume": "sound", "musicVolume": "music"}
+const FONT_SCALE_SETTING_KEY: String = "fontScale"
 const THEME_SETTING_KEY: String = "theme"
-const THEME_VALUES: Array[String] = ["system", "light", "dark"]
+const THEME_VALUES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const DEFAULT_THEME: String = "system"
 
 var path: String = DEFAULT_PATH
@@ -68,6 +70,7 @@ func _clean_data() -> Dictionary:
 			"soundVolume": AudioSettings.DEFAULT_VOLUME,
 			"musicVolume": AudioSettings.DEFAULT_VOLUME,
 			"autoPlay": true,
+			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
 		},
 		"levels": {},
@@ -114,6 +117,12 @@ func _migrate(raw: Dictionary) -> Dictionary:
 				out["settings"][volume_key] = AudioSettings.normalize_volume(s[volume_key], fallback_volume)
 			else:
 				out["settings"][volume_key] = fallback_volume
+		if s.has(FONT_SCALE_SETTING_KEY):
+			out["settings"][FONT_SCALE_SETTING_KEY] = FontScale.nearest_value(
+				s[FONT_SCALE_SETTING_KEY], FontScale.DEFAULT_VALUE
+			)
+		else:
+			out["settings"][FONT_SCALE_SETTING_KEY] = FontScale.DEFAULT_VALUE
 		var raw_theme: Variant = s.get(THEME_SETTING_KEY, DEFAULT_THEME)
 		if typeof(raw_theme) == TYPE_STRING and THEME_VALUES.has(str(raw_theme)):
 			out["settings"][THEME_SETTING_KEY] = str(raw_theme)
@@ -261,6 +270,14 @@ func set_setting(key: String, value: Variant) -> bool:
 		if int(s.get(key, AudioSettings.DEFAULT_VOLUME)) == volume_value:
 			return true
 		s[key] = volume_value
+		return save()
+	if key == FONT_SCALE_SETTING_KEY:
+		if not FontScale.is_valid_value(value):
+			return false
+		var scale_value: float = float(value)
+		if is_equal_approx(float(s.get(key, FontScale.DEFAULT_VALUE)), scale_value):
+			return true
+		s[key] = scale_value
 		return save()
 	if not SETTING_KEYS.has(key):
 		return false

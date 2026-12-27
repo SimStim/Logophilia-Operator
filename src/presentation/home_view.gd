@@ -38,7 +38,7 @@ func _draw() -> void:
 	var title_baseline: float = portrait_top + portrait_h + h * 0.065
 	var title_font: Font = Fonts.heading()
 	if title_font != null:
-		var title_size: int = int(clampf(w * 0.090, 40.0, 64.0))
+		var title_size: int = Fonts.scaled(int(clampf(w * 0.090, 40.0, 64.0)))
 		var title_w: float = title_font.get_string_size(HOME_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(title_font,
 			Vector2((w - title_w) * 0.5, title_baseline),
@@ -46,16 +46,16 @@ func _draw() -> void:
 	var tagline_baseline: float = title_baseline + h * 0.038
 	var tagline_font: Font = Fonts.body_italic()
 	if tagline_font != null:
-		var tagline_size: int = int(clampf(w * 0.038, 20.0, 28.0))
+		var tagline_size: int = Fonts.scaled(int(clampf(w * 0.038, 20.0, 28.0)))
 		var tagline_w: float = tagline_font.get_string_size(HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size).x
 		draw_string(tagline_font,
 			Vector2((w - tagline_w) * 0.5, tagline_baseline),
-			HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size, Color(Palette.WHITE, 0.92))
+			HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size, Palette.alpha(Palette.WHITE, 0.92))
 
 	var play_rect: Rect2 = _home_play_rect()
-	_draw_box(play_rect, Color(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(play_rect.size.y * 0.28), 2)
+	_draw_box(play_rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(play_rect.size.y * 0.28), 2)
 	if title_font != null:
-		var play_size: int = int(clampf(play_rect.size.y * 0.42, 22.0, 30.0))
+		var play_size: int = Fonts.scaled(int(clampf(play_rect.size.y * 0.42, 22.0, 30.0)))
 		var label: String = "Play"
 		var label_size: Vector2 = title_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
 		var glyph_r: float = clampf(play_rect.size.y * 0.21, 8.0, 14.0)
@@ -127,7 +127,7 @@ func _draw_exit_confirm() -> void:
 	var font: Font = Fonts.heading()
 	if font != null:
 		var label: String = "Exit game?"
-		var font_size: int = int(clampf(panel.size.y * 0.11, 24.0, 34.0))
+		var font_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.11, 24.0, 34.0)))
 		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, Vector2(panel.get_center().x - ts.x * 0.5, panel.position.y + panel.size.y * 0.34),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
@@ -137,11 +137,11 @@ func _draw_exit_confirm() -> void:
 
 
 func _draw_text_button(rect: Rect2, label: String) -> void:
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.BORDER, int(clampf(rect.size.y * 0.28, 10.0, 24.0)), 2)
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var font_size: int = Palette.BODY_FONT_SIZE
+	var font_size: int = Fonts.heading_size()
 	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	draw_string(font, Vector2(rect.get_center().x - ts.x * 0.5, rect.get_center().y + ts.y * 0.32),
 		label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)

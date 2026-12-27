@@ -6,6 +6,7 @@ extends Control
 const SaveStore = preload("res://src/app/save_store.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
+const Fonts = preload("res://src/themes/fonts.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
@@ -32,6 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	save_store = SaveStore.new(save_path)
 	save_store.load_save()
+	Fonts.apply_from_settings(save_store.get_settings())
 	Palette.apply_settings(save_store.get_settings())
 	set_process(true)
 	audio_service = AudioService.new()

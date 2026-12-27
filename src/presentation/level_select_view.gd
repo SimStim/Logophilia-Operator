@@ -10,6 +10,7 @@ const OverlayView = preload("res://src/presentation/overlay_view.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const FontScale = preload("res://src/app/font_scale.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -62,6 +63,7 @@ func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool =
 	save_store = p_save_store
 	audio_service = p_audio_service
 	if save_store != null:
+		Fonts.apply_from_settings(save_store.get_settings())
 		Palette.apply_settings(save_store.get_settings())
 	vault_mode = p_vault_mode
 	settings_open = false
@@ -102,7 +104,8 @@ func _sync_settings_overlay() -> void:
 		int(s.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
 		int(s.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
 		bool(s.get("autoPlay", true)),
-		str(s.get("theme", "system"))
+		str(s.get("theme", "system")),
+		clampi(FontScale.index_for_value(s.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
 	)
 	settings_overlay.set_mode(UI.SETTINGS)
 	settings_overlay.queue_redraw()
@@ -173,6 +176,28 @@ func _toggle_setting(key: String) -> void:
 	save_store.set_setting(key, not bool(current.get(key, true)))
 	_reset_idle()
 	_sync_settings_overlay()
+	queue_redraw()
+
+
+func _apply_settings_slider(key: String, value: int) -> void:
+	if key == "font":
+		_set_font_scale_index(value)
+		return
+	_set_volume_setting(key, value)
+
+
+func _set_font_scale_index(index: int) -> void:
+	if not settings_open or save_store == null:
+		return
+	var safe_index: int = clampi(index, 0, FontScale.VALUES.size() - 1)
+	var scale_value: float = FontScale.value_for_index(safe_index)
+	if not save_store.set_setting("fontScale", scale_value):
+		return
+	Fonts.FONT_SCALE = scale_value
+	_reset_idle()
+	_sync_settings_overlay()
+	if is_inside_tree():
+		Palette.redraw_tree(get_tree().root)
 	queue_redraw()
 
 
@@ -568,7 +593,7 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 	if not settings_open or settings_overlay == null \
 			or settings_overlay.mode != UI.ABOUT or not settings_overlay.about_license_open:
 		return false
-	var scroll_step: float = float(Palette.BODY_FONT_SIZE) * 2.0
+	var scroll_step: float = float(Fonts.body_size()) * 2.0
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -637,7 +662,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 			var key: String = settings_overlay.settings_slider_key_at(mb.position)
 			if key != "":
 				_settings_slider_drag_key = key
-				_set_volume_setting(key, settings_overlay.settings_slider_value_at(key, mb.position.x))
+				_apply_settings_slider(key, settings_overlay.settings_slider_value_at(key, mb.position.x))
 				return true
 		elif _settings_slider_drag_key != "":
 			_settings_slider_drag_key = ""
@@ -645,7 +670,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
 		if _settings_slider_drag_key != "" and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			_set_volume_setting(_settings_slider_drag_key,
+			_apply_settings_slider(_settings_slider_drag_key,
 				settings_overlay.settings_slider_value_at(_settings_slider_drag_key, mm.position.x))
 			return true
 	elif event is InputEventScreenTouch:
@@ -654,7 +679,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 			var key2: String = settings_overlay.settings_slider_key_at(st.position)
 			if key2 != "":
 				_settings_slider_drag_key = key2
-				_set_volume_setting(key2, settings_overlay.settings_slider_value_at(key2, st.position.x))
+				_apply_settings_slider(key2, settings_overlay.settings_slider_value_at(key2, st.position.x))
 				return true
 		elif _settings_slider_drag_key != "":
 			_settings_slider_drag_key = ""
@@ -662,7 +687,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		if _settings_slider_drag_key != "":
-			_set_volume_setting(_settings_slider_drag_key,
+			_apply_settings_slider(_settings_slider_drag_key,
 				settings_overlay.settings_slider_value_at(_settings_slider_drag_key, sd.position.x))
 			return true
 	return false
@@ -767,28 +792,25 @@ func _handle_pointer(pos: Vector2) -> void:
 		if settings_overlay.mode == UI.SETTINGS:
 			var slider_key: String = settings_overlay.settings_slider_key_at(pos)
 			if slider_key != "":
-				_set_volume_setting(slider_key, settings_overlay.settings_slider_value_at(slider_key, pos.x))
+				_apply_settings_slider(slider_key, settings_overlay.settings_slider_value_at(slider_key, pos.x))
 				return
 		var sbtn: String = settings_overlay.button_at(pos)
-		match sbtn:
-			"settings_auto_play":
-				_toggle_setting("autoPlay")
-			"settings_theme_system":
-				_set_theme_setting("system")
-			"settings_theme_light":
-				_set_theme_setting("light")
-			"settings_theme_dark":
-				_set_theme_setting("dark")
-			"settings_about":
-				_show_about_overlay()
-			"about_close":
-				_close_about_overlay()
-			"about_license":
-				settings_overlay.open_about_license()
-			"about_license_close":
-				settings_overlay.close_about_license()
-			"settings_close":
-				_close_settings()
+		if sbtn.begins_with("settings_theme_"):
+			_set_theme_setting(sbtn.trim_prefix("settings_theme_"))
+		else:
+			match sbtn:
+				"settings_auto_play":
+					_toggle_setting("autoPlay")
+				"settings_about":
+					_show_about_overlay()
+				"about_close":
+					_close_about_overlay()
+				"about_license":
+					settings_overlay.open_about_license()
+				"about_license_close":
+					settings_overlay.close_about_license()
+				"settings_close":
+					_close_settings()
 		return
 	var button: String = button_at(pos)
 	if button == "settings":
@@ -871,15 +893,16 @@ func _draw_tier_tabs(_m: Dictionary) -> void:
 		var alpha: float = 1.0 if selected else (0.80 if has_entries else 0.34)
 		var tier_color: Color = Palette.tier_color(tier_name)
 		var fill: Color = Palette.PANEL_LIGHT if selected else Palette.PANEL
-		var border: Color = Palette.WHITE if selected else Color(Palette.BORDER, alpha)
-		_draw_box(rect, Color(fill, 0.96), border, int(clampf(rect.size.y * 0.30, 10.0, 18.0)), 2 if selected else 1)
+		var border: Color = Palette.WHITE if selected else (Palette.BORDER if Palette.is_retro() else Palette.alpha(Palette.BORDER, alpha))
+		_draw_box(rect, fill if Palette.is_retro() else Color(fill, 0.96), border, int(clampf(rect.size.y * 0.30, 10.0, 18.0)), 2 if selected else 1)
 		var star_count: int = i + 1
 		var star_r: float = clampf(rect.size.y * 0.115, 4.5, 7.0)
 		var star_spacing: float = star_r * 2.5
 		var star_start_x: float = rect.get_center().x - float(star_count - 1) * star_spacing * 0.5
 		var star_y: float = rect.get_center().y
+		var star_color: Color = tier_color if Palette.is_retro() else Color(tier_color, alpha)
 		for s in range(star_count):
-			_draw_star_icon(Vector2(star_start_x + float(s) * star_spacing, star_y), star_r, Color(tier_color, alpha))
+			_draw_star_icon(Vector2(star_start_x + float(s) * star_spacing, star_y), star_r, star_color)
 
 
 func _draw_pager(m: Dictionary) -> void:
@@ -894,7 +917,7 @@ func _draw_pager(m: Dictionary) -> void:
 	var font: Font = Fonts.heading()
 	if font != null:
 		var text: String = str(page_index + 1) + "/" + str(pages)
-		var font_size: int = Palette.BODY_FONT_SIZE
+		var font_size: int = Fonts.heading_size()
 		var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, Vector2(float(m["w"]) * 0.5 - ts.x * 0.5, _pager_center_y() + ts.y * 0.32),
 			text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
@@ -903,7 +926,7 @@ func _draw_pager(m: Dictionary) -> void:
 func _draw_pager_button(center: Vector2, radius: float, point_left: bool, enabled: bool) -> void:
 	var alpha: float = 1.0 if enabled else 0.28
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95 * alpha), Color(Palette.BORDER, alpha), int(radius * 0.40), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * alpha), Palette.alpha(Palette.BORDER, alpha), int(radius * 0.40), 2)
 	var s: float = radius * 0.36
 	var dir: float = -1.0 if point_left else 1.0
 	var pts := PackedVector2Array([
@@ -911,12 +934,12 @@ func _draw_pager_button(center: Vector2, radius: float, point_left: bool, enable
 		center + Vector2(-dir * s * 0.72, -s),
 		center + Vector2(-dir * s * 0.72, s),
 	])
-	draw_colored_polygon(pts, Color(Palette.WHITE, alpha))
+	draw_colored_polygon(pts, Palette.alpha(Palette.WHITE, alpha))
 
 
 func _draw_levels_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
 	var r: float = radius * 0.48
 	var s: float = r * 0.52
 	var off: float = r * 0.56
@@ -928,7 +951,7 @@ func _draw_levels_button(center: Vector2, radius: float) -> void:
 
 func _draw_home_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
 	var color: Color = Palette.WHITE
 	var r: float = radius * 0.48
 	var w: float = max(2.2, r * 0.18)
@@ -949,7 +972,7 @@ func _draw_home_button(center: Vector2, radius: float) -> void:
 
 func _draw_about_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
 	var color: Color = Palette.WHITE
 	var r: float = radius * 0.48
 	var w: float = max(2.2, r * 0.18)
@@ -960,7 +983,7 @@ func _draw_about_button(center: Vector2, radius: float) -> void:
 
 func _draw_settings_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
 	var color: Color = Palette.WHITE
 	var r: float = radius * 0.48
 	var w: float = max(2.2, r * 0.18)
@@ -978,7 +1001,7 @@ func _draw_settings_button(center: Vector2, radius: float) -> void:
 
 func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.4), 2)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.4), 2)
 	_draw_vault_emblem(center, radius * 0.56, 1.0)
 	if count > 0:
 		var badge_c: Vector2 = center + Vector2(radius * 0.70, -radius * 0.70)
@@ -986,7 +1009,7 @@ func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
 		draw_circle(badge_c, badge_r, Palette.WHITE)
 		var font: Font = Fonts.heading()
 		if font != null:
-			var font_size: int = int(max(12.0, badge_r * 1.25))
+			var font_size: int = Fonts.scaled(int(max(12.0, badge_r * 1.25)))
 			var text: String = str(count)
 			var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			draw_string(font, badge_c + Vector2(-text_size.x * 0.5, text_size.y * 0.32), text,
@@ -994,7 +1017,7 @@ func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
 
 
 func _draw_vault_emblem(c: Vector2, r: float, alpha: float) -> void:
-	var color: Color = Color(Palette.WHITE, alpha)
+	var color: Color = Palette.alpha(Palette.WHITE, alpha)
 	var frame_w: float = max(2.0, r * 0.14)
 	_draw_box(Rect2(c - Vector2(r * 0.92, r * 0.92), Vector2(r * 1.84, r * 1.84)),
 		Color.TRANSPARENT, color, int(max(4.0, r * 0.24)), int(ceil(frame_w)))
@@ -1023,15 +1046,18 @@ func _draw_card(display_index: int) -> void:
 	var solved: bool = bool(rec.get("solved", false))
 	var best: int = progression.best_score(lid) if progression != null else 0
 	var rect: Rect2 = card_rect_for_index(display_index)
-	var alpha: float = 1.0 if selectable else 0.42
+	var alpha: float = 1.0 if (selectable or Palette.is_retro()) else 0.42
 	var tier_color: Color = Palette.tier_color(str(entry.get("tier", "")))
-	var fill: Color = Palette.PANEL_LIGHT.lerp(tier_color, 0.10) if selectable else Palette.PANEL.lerp(tier_color, 0.04)
-	var border: Color = Color(tier_color, 1.0 if solved else (0.82 if selectable else 0.34))
-	_draw_box(rect, Color(fill, 0.96), border, 16, 3 if solved else 2)
+	var fill: Color = Palette.PANEL_LIGHT if selectable else Palette.PANEL
+	var border: Color = tier_color
+	if not Palette.is_retro():
+		fill = Palette.PANEL_LIGHT.lerp(tier_color, 0.10) if selectable else Palette.PANEL.lerp(tier_color, 0.04)
+		border = Color(tier_color, 1.0 if solved else (0.82 if selectable else 0.34))
+	_draw_box(rect, fill if Palette.is_retro() else Color(fill, 0.96), border, 16, 3 if solved else 2)
 	var font: Font = Fonts.heading()
 	var level_number: int = _category_level_number(entry)
-	var content_color: Color = Color(Palette.WHITE, alpha if not solved else 1.0)
-	var big_font: int = int(clampf(min(rect.size.x, rect.size.y) * 0.36, 22.0, 58.0))
+	var content_color: Color = Palette.WHITE if Palette.is_retro() else Palette.alpha(Palette.WHITE, alpha if not solved else 1.0)
+	var big_font: int = Fonts.scaled(int(clampf(min(rect.size.x, rect.size.y) * 0.36, 22.0, 58.0)))
 	if font != null:
 		var text: String = str(level_number)
 		var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_font)
@@ -1039,8 +1065,8 @@ func _draw_card(display_index: int) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, big_font, content_color)
 	var card_min: float = min(rect.size.x, rect.size.y)
 	var info_r: float = clampf(card_min * 0.062, 6.5, 12.0)
-	var info_font: int = Palette.BODY_FONT_SIZE
-	var info_color: Color = Color(Palette.WHITE, alpha * 0.92)
+	var info_font: int = Fonts.heading_size()
+	var info_color: Color = Palette.WHITE if Palette.is_retro() else Palette.alpha(Palette.WHITE, alpha * 0.92)
 	var top_y: float = rect.position.y + clampf(rect.size.y * 0.145, 18.0, 25.0)
 	var item_pad: float = clampf(rect.size.x * 0.065, 12.0, 18.0)
 	# Top-left: tourist count; top-right: bus count.
@@ -1057,7 +1083,7 @@ func _draw_card(display_index: int) -> void:
 	var bus_total_w: float = info_r * 2.0 + info_r * 0.65 + bus_text_w
 	var bus_start_x: float = rect.end.x - item_pad - bus_total_w
 	var bus_c := Vector2(bus_start_x + info_r, top_y)
-	_draw_bus_icon(bus_c, info_r, info_color, Color(fill, 0.96))
+	_draw_bus_icon(bus_c, info_r, info_color, Palette.alpha(fill, 0.96))
 	if font != null:
 		draw_string(font, Vector2(bus_c.x + info_r * 1.65, top_y + info_font * 0.34), bus_text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, info_font, info_color)
@@ -1068,12 +1094,12 @@ func _draw_card(display_index: int) -> void:
 		var check_c := Vector2(rect.position.x + item_pad + mark_r, bottom_y)
 		_draw_check_icon(check_c, mark_r, content_color)
 		if best > 0 and font != null:
-			var score_font: int = Palette.BODY_FONT_SIZE
+			var score_font: int = Fonts.heading_size()
 			draw_string(font, Vector2(check_c.x + mark_r * 1.65, bottom_y + score_font * 0.34), str(best),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, score_font, content_color)
 	# Bottom-right: lock for locked levels, vault emblem for vaulted levels.
 	if not unlocked and not vault_mode and not vaulted:
-		_draw_lock_icon(Vector2(rect.end.x - item_pad - mark_r, bottom_y), mark_r, Color(Palette.WHITE, alpha))
+		_draw_lock_icon(Vector2(rect.end.x - item_pad - mark_r, bottom_y), mark_r, Palette.alpha(Palette.WHITE, alpha))
 	elif vaulted and not solved:
 		_draw_vault_emblem(Vector2(rect.end.x - item_pad - mark_r, bottom_y), clampf(card_min * 0.070, 7.0, 13.0), 0.85 if vault_mode else 0.75)
 
@@ -1084,14 +1110,14 @@ func _draw_empty_state() -> void:
 	var r: float = clampf(min(size.x, size.y) * 0.16, 60.0, 130.0)
 	if vault_mode:
 		_draw_vault_emblem(c, r, 0.35)
-		_draw_check_icon(c + Vector2(r * 1.15, r * 0.85), r * 0.28, Color(Palette.WHITE, 0.35))
+		_draw_check_icon(c + Vector2(r * 1.15, r * 0.85), r * 0.28, Palette.alpha(Palette.WHITE, 0.35))
 	else:
 		var pips: int = _tier_rank(selected_tier)
 		var pip_r: float = clampf(r * 0.14, 7.0, 16.0)
 		var spacing: float = pip_r * 2.7
 		var start_x: float = c.x - float(max(0, pips - 1)) * spacing * 0.5
 		for p in range(pips):
-			draw_circle(Vector2(start_x + float(p) * spacing, c.y), pip_r, Color(Palette.WHITE, 0.26))
+			draw_circle(Vector2(start_x + float(p) * spacing, c.y), pip_r, Palette.alpha(Palette.WHITE, 0.26))
 
 
 func _tier_rank(tier: String) -> int:

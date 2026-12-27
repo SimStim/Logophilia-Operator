@@ -14,6 +14,7 @@ const Scoring = preload("res://src/app/scoring.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const FontScale = preload("res://src/app/font_scale.gd")
 const SaveStore = preload("res://src/app/save_store.gd")
 const BoardView = preload("res://src/presentation/board_view.gd")
 const VehicleView = preload("res://src/presentation/vehicle_view.gd")
@@ -22,6 +23,7 @@ const GarageFxView = preload("res://src/presentation/garage_fx.gd")
 const CrtMonitorView = preload("res://src/presentation/crt_monitor_view.gd")
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
+const Fonts = preload("res://src/themes/fonts.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 const Geometry = preload("res://src/core/geometry.gd")
 
@@ -163,6 +165,7 @@ func _ready() -> void:
 	else:
 		audio_service = AudioService.new()
 		add_child(audio_service)
+	Fonts.apply_from_settings(save_store.get_settings())
 	Palette.apply_settings(save_store.get_settings())
 	_load_level()
 	set_process(true)
@@ -315,7 +318,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 			var key: String = overlay_view.settings_slider_key_at(mb.position)
 			if key != "":
 				_settings_slider_drag_key = key
-				_set_volume_setting(key, overlay_view.settings_slider_value_at(key, mb.position.x))
+				_apply_settings_slider(key, overlay_view.settings_slider_value_at(key, mb.position.x))
 				return true
 		elif _settings_slider_drag_key != "":
 			_settings_slider_drag_key = ""
@@ -323,7 +326,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
 		if _settings_slider_drag_key != "" and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			_set_volume_setting(_settings_slider_drag_key,
+			_apply_settings_slider(_settings_slider_drag_key,
 				overlay_view.settings_slider_value_at(_settings_slider_drag_key, mm.position.x))
 			return true
 	elif event is InputEventScreenTouch:
@@ -332,7 +335,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 			var key2: String = overlay_view.settings_slider_key_at(st.position)
 			if key2 != "":
 				_settings_slider_drag_key = key2
-				_set_volume_setting(key2, overlay_view.settings_slider_value_at(key2, st.position.x))
+				_apply_settings_slider(key2, overlay_view.settings_slider_value_at(key2, st.position.x))
 				return true
 		elif _settings_slider_drag_key != "":
 			_settings_slider_drag_key = ""
@@ -340,7 +343,7 @@ func _handle_settings_slider_input(event: InputEvent) -> bool:
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		if _settings_slider_drag_key != "":
-			_set_volume_setting(_settings_slider_drag_key,
+			_apply_settings_slider(_settings_slider_drag_key,
 				overlay_view.settings_slider_value_at(_settings_slider_drag_key, sd.position.x))
 			return true
 	return false
@@ -383,7 +386,7 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 	if overlay_view == null or mode != UI.ABOUT or not overlay_view.about_license_open:
 		_license_drag_active = false
 		return false
-	var scroll_step: float = float(Palette.BODY_FONT_SIZE) * 2.0
+	var scroll_step: float = float(Fonts.body_size()) * 2.0
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -454,7 +457,7 @@ func _handle_pointer(pos: Vector2) -> void:
 		if slider_key != "":
 			if demo_mode and _auto_play_active:
 				_stop_auto_play()
-			_set_volume_setting(slider_key, overlay_view.settings_slider_value_at(slider_key, pos.x))
+			_apply_settings_slider(slider_key, overlay_view.settings_slider_value_at(slider_key, pos.x))
 			return
 	if demo_mode:
 		if _auto_play_active:
@@ -956,8 +959,32 @@ func _apply_settings_to_overlay(settings: Dictionary) -> void:
 		int(settings.get("soundVolume", AudioSettings.DEFAULT_VOLUME)),
 		int(settings.get("musicVolume", AudioSettings.DEFAULT_VOLUME)),
 		bool(settings.get("autoPlay", true)),
-		str(settings.get("theme", "system"))
+		str(settings.get("theme", "system")),
+		clampi(FontScale.index_for_value(settings.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
 	)
+
+
+func _apply_settings_slider(key: String, value: int) -> void:
+	if key == "font":
+		_set_font_scale_index(value)
+		return
+	_set_volume_setting(key, value)
+
+
+func _set_font_scale_index(index: int) -> void:
+	if mode != UI.SETTINGS or save_store == null:
+		return
+	var safe_index: int = clampi(index, 0, FontScale.VALUES.size() - 1)
+	var scale_value: float = FontScale.value_for_index(safe_index)
+	if not save_store.set_setting("fontScale", scale_value):
+		return
+	Fonts.FONT_SCALE = scale_value
+	var updated: Dictionary = save_store.get_settings()
+	_apply_settings_to_overlay(updated)
+	if is_inside_tree():
+		Palette.redraw_tree(get_tree().root)
+	if audio_service != null:
+		audio_service.play_cue("settings")
 
 
 func _set_volume_setting(key: String, percent: int) -> void:

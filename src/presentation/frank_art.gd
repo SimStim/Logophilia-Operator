@@ -134,7 +134,8 @@ static func draw_bunny_face(canvas: CanvasItem, c: Vector2, r: float, color: Col
 		var ear_base := c + Vector2(float(sx) * r * 0.36, -r * 0.52)
 		var ear_tip := c + Vector2(float(sx) * r * 0.55, -r * 1.42)
 		canvas.draw_line(ear_base, ear_tip, color, max(1.8, r * 0.26), true)
-		canvas.draw_line(ear_base.lerp(ear_tip, 0.22), ear_tip.lerp(ear_base, 0.22), Color(color.darkened(0.35), 0.55), max(1.0, r * 0.10), true)
+		var inner_color: Color = color if Palette.is_retro() else Color(color.darkened(0.35), 0.55)
+		canvas.draw_line(ear_base.lerp(ear_tip, 0.22), ear_tip.lerp(ear_base, 0.22), inner_color, max(1.0, r * 0.10), true)
 	# Head outline.
 	canvas.draw_arc(c + Vector2(0.0, r * 0.10), r * 0.78, 0.0, TAU, 28, color, w, true)
 	# Angry brows.
