@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "rulesVersion": 2,
   "id": "level-0004",
-  "title": "Tutorial 01 — Scattered Start",
+  "title": "Level 0004",
   "tier": "common",
   "colors": [
     "red",
@@ -53,7 +53,7 @@
       ]
     ]
   },
-  "waitingSlots": 3,
+  "waitingSlots": 11,
   "parkingBays": 4,
   "vehicles": [
     {
@@ -61,11 +61,14 @@
       "type": "car",
       "color": "red",
       "capacity": 4,
-      "exitPaths": [],
+      "exitPaths": [
+        "v2",
+        "v3"
+      ],
       "pose": {
-        "x": 832,
-        "y": 302,
-        "angle": 56,
+        "x": 492,
+        "y": 405,
+        "angle": 351,
         "length": 170,
         "width": 75
       }
@@ -77,9 +80,9 @@
       "capacity": 4,
       "exitPaths": [],
       "pose": {
-        "x": 432,
-        "y": 308,
-        "angle": 135,
+        "x": 531,
+        "y": 252,
+        "angle": 280,
         "length": 170,
         "width": 75
       }
@@ -89,13 +92,11 @@
       "type": "car",
       "color": "red",
       "capacity": 4,
-      "exitPaths": [
-        "v6"
-      ],
+      "exitPaths": [],
       "pose": {
-        "x": 607,
-        "y": 559,
-        "angle": 207,
+        "x": 716,
+        "y": 456,
+        "angle": 267,
         "length": 170,
         "width": 75
       }
@@ -105,13 +106,11 @@
       "type": "car",
       "color": "blue",
       "capacity": 4,
-      "exitPaths": [
-        "v0"
-      ],
+      "exitPaths": [],
       "pose": {
-        "x": 870,
-        "y": 139,
-        "angle": 84,
+        "x": 911,
+        "y": 407,
+        "angle": 42,
         "length": 170,
         "width": 75
       }
@@ -121,13 +120,11 @@
       "type": "car",
       "color": "red",
       "capacity": 4,
-      "exitPaths": [
-        "v3"
-      ],
+      "exitPaths": [],
       "pose": {
-        "x": 475,
-        "y": 146,
-        "angle": 357,
+        "x": 146,
+        "y": 141,
+        "angle": 212,
         "length": 170,
         "width": 75
       }
@@ -138,12 +135,13 @@
       "color": "blue",
       "capacity": 4,
       "exitPaths": [
-        "v0"
+        "v1",
+        "v7"
       ],
       "pose": {
-        "x": 656,
-        "y": 304,
-        "angle": 353,
+        "x": 196,
+        "y": 575,
+        "angle": 308,
         "length": 170,
         "width": 75
       }
@@ -153,11 +151,14 @@
       "type": "car",
       "color": "red",
       "capacity": 4,
-      "exitPaths": [],
+      "exitPaths": [
+        "v1",
+        "v4"
+      ],
       "pose": {
-        "x": 425,
-        "y": 537,
-        "angle": 79,
+        "x": 856,
+        "y": 171,
+        "angle": 181,
         "length": 170,
         "width": 75
       }
@@ -168,45 +169,44 @@
       "color": "blue",
       "capacity": 4,
       "exitPaths": [
-        "v1",
-        "v6"
+        "v1"
       ],
       "pose": {
-        "x": 352,
-        "y": 200,
-        "angle": 77,
+        "x": 343,
+        "y": 352,
+        "angle": 313,
         "length": 170,
         "width": 75
       }
     }
   ],
-  "contentHash": "935a645495c06544067f0042b6a457ccf93f9be5daec937cb978cf526bd7820e",
+  "contentHash": "e87b65a9689fe678049dfe5acf721ced9700290697e229515a9e4fcc9fe4e189",
   "solver": {
     "solvedWithRulesVersion": 2,
     "winnable": true,
     "witness": [
-      "v0",
       "v1",
-      "v3",
-      "v4",
-      "v5",
-      "v6",
       "v2",
-      "v7"
+      "v3",
+      "v0",
+      "v4",
+      "v6",
+      "v7",
+      "v5"
     ],
-    "solutionCount": "1050",
+    "solutionCount": "1008",
     "solutionCountCapped": false,
     "metrics": {
-      "legalFirstMoves": 3,
-      "winningFirstMoves": 3,
+      "legalFirstMoves": 4,
+      "winningFirstMoves": 4,
       "losingFirstMoves": 0,
-      "reachableStates": 127,
-      "winningStates": 127,
+      "reachableStates": 263,
+      "winningStates": 263,
       "losingStates": 0,
-      "decisionStates": 126,
-      "forcedStates": 21,
+      "decisionStates": 262,
+      "forcedStates": 79,
       "trapStates": 0,
-      "autoFinishStates": 40,
+      "autoFinishStates": 88,
       "maxSolutionDepth": 8
     }
   }

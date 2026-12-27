@@ -7,6 +7,7 @@ const AssetArt = preload("res://src/presentation/asset_art.gd")
 
 const HOME_TITLE: String = "Operator"
 const HOME_TAGLINE: String = "A publisher's nightmare"
+const HOME_PLAY_LABEL: String = "Press Play on Tape"
 
 signal play_requested
 signal levels_requested
@@ -55,12 +56,14 @@ func _draw() -> void:
 	var play_rect: Rect2 = _home_play_rect()
 	_draw_box(play_rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(play_rect.size.y * 0.28), 2)
 	if title_font != null:
-		var play_size: int = Fonts.scaled(int(clampf(play_rect.size.y * 0.42, 22.0, 30.0)))
-		var label: String = "Play"
-		var label_size: Vector2 = title_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
 		var glyph_r: float = clampf(play_rect.size.y * 0.21, 8.0, 14.0)
-		var gap: float = play_size * 0.35
 		var glyph_w: float = glyph_r * 1.3
+		var base_play_size: int = int(clampf(play_rect.size.y * 0.42, 22.0, 30.0))
+		var play_size: int = Fonts.fit_size(title_font, HOME_PLAY_LABEL, base_play_size,
+			play_rect.size.x - play_rect.size.x * 0.12 - glyph_w, 14)
+		var gap: float = float(play_size) * 0.35
+		var label: String = HOME_PLAY_LABEL
+		var label_size: Vector2 = title_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
 		var total_w: float = glyph_w + gap + label_size.x
 		var start_x: float = play_rect.get_center().x - total_w * 0.5
 		var glyph_c := Vector2(start_x + glyph_w * 0.5, play_rect.get_center().y)
@@ -82,7 +85,7 @@ func _home_play_rect() -> Rect2:
 	var h: float = float(m["h"])
 	var top: float = float(m["top_bar"])
 	var play_y: float = top + h * 0.05 + h * 0.29 + h * 0.065 + h * 0.038 + h * 0.045
-	var play_w: float = minf(w * 0.42, 300.0)
+	var play_w: float = minf(w * 0.72, 420.0)
 	var play_h: float = clampf(h * 0.052, 56.0, 76.0)
 	return Rect2((w - play_w) * 0.5, play_y, play_w, play_h)
 
@@ -199,17 +202,13 @@ func _app_name_is_home_button() -> bool:
 	return false
 
 
+func supports_level_loading_spinner() -> bool:
+	return false
+
+
 func _tier_at(_pos: Vector2) -> String:
-	return ""
-
-
-func _pager_action_at(_pos: Vector2) -> String:
 	return ""
 
 
 func _card_index_at(_pos: Vector2) -> int:
 	return -1
-
-
-func change_page(_delta: int) -> void:
-	pass

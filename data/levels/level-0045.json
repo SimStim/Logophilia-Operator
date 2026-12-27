@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 2,
+  "rulesVersion": 2,
+  "id": "level-0045",
+  "title": "Level 0045",
+  "tier": "common",
+  "colors": [
+    "red",
+    "blue"
+  ],
+  "garage": {
+    "width": 1000,
+    "height": 700
+  },
+  "feed": {
+    "pattern": [
+      0
+    ],
+    "queues": [
+      [
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue",
+        "red",
+        "blue"
+      ]
+    ]
+  },
+  "waitingSlots": 10,
+  "parkingBays": 4,
+  "vehicles": [
+    {
+      "id": "v0",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [
+        "v3"
+      ],
+      "pose": {
+        "x": 596,
+        "y": 490,
+        "angle": 308,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v1",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 634,
+        "y": 200,
+        "angle": 193,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v2",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [
+        "v5"
+      ],
+      "pose": {
+        "x": 327,
+        "y": 424,
+        "angle": 199,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v3",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 893,
+        "y": 186,
+        "angle": 305,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v4",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [
+        "v0",
+        "v2",
+        "v5"
+      ],
+      "pose": {
+        "x": 687,
+        "y": 601,
+        "angle": 205,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v5",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 143,
+        "y": 337,
+        "angle": 270,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v6",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [
+        "v2",
+        "v5"
+      ],
+      "pose": {
+        "x": 460,
+        "y": 346,
+        "angle": 164,
+        "length": 170,
+        "width": 75
+      }
+    },
+    {
+      "id": "v7",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [
+        "v4"
+      ],
+      "pose": {
+        "x": 796,
+        "y": 494,
+        "angle": 117,
+        "length": 170,
+        "width": 75
+      }
+    }
+  ],
+  "contentHash": "3da9a91646b16d3dd40cea6c12619fb1b66927cb7aec768ef1a120c373cebe17",
+  "solver": {
+    "solvedWithRulesVersion": 2,
+    "winnable": true,
+    "witness": [
+      "v1",
+      "v3",
+      "v0",
+      "v5",
+      "v2",
+      "v4",
+      "v6",
+      "v7"
+    ],
+    "solutionCount": "176",
+    "solutionCountCapped": false,
+    "metrics": {
+      "legalFirstMoves": 3,
+      "winningFirstMoves": 3,
+      "losingFirstMoves": 0,
+      "reachableStates": 92,
+      "winningStates": 92,
+      "losingStates": 0,
+      "decisionStates": 91,
+      "forcedStates": 43,
+      "trapStates": 0,
+      "autoFinishStates": 33,
+      "maxSolutionDepth": 8
+    }
+  }
+}

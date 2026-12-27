@@ -14,6 +14,7 @@ const FontScale = preload("res://src/app/font_scale.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
+const LOADING_SPINNER_SPEED: float = TAU * 1.4
 const TIERS: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
 const GRID_COLS: int = 3
 
@@ -33,16 +34,19 @@ var _about_returns_to_settings: bool = false
 var settings_overlay: Control = null
 var idle_timeout_seconds: float = AUTO_PLAY_IDLE_SECONDS
 var selected_tier: String = "common"
-var page_index: int = 0
+var scroll_offset: float = 0.0
 var _idle_elapsed: float = 0.0
 var _entries: Array = []
 var _pointer_down: bool = false
 var _pointer_dragged: bool = false
 var _pointer_start: Vector2 = Vector2.ZERO
+var _pointer_start_scroll: float = 0.0
 var _license_drag_last_y: float = 0.0
 var _settings_slider_drag_key: String = ""
 var _android_back_guard_until_ms: int = 0
 var _app_paused: bool = false
+var loading_level_id: String = ""
+var _loading_spinner_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -71,8 +75,10 @@ func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool =
 	if settings_overlay != null:
 		settings_overlay.visible = false
 	_idle_elapsed = 0.0
+	loading_level_id = ""
+	_loading_spinner_phase = 0.0
 	selected_tier = ""
-	page_index = 0
+	scroll_offset = 0.0
 	_sync_settings_overlay()
 	refresh_entries()
 
@@ -81,7 +87,30 @@ func _reset_idle() -> void:
 	_idle_elapsed = 0.0
 
 
+func begin_level_loading(level_id: String) -> void:
+	## Show an animated spinner over the selected card while AppRoot builds
+	## the LevelScreen. Input is blocked until this view is replaced.
+	loading_level_id = level_id
+	_loading_spinner_phase = 0.0
+	_reset_idle()
+	queue_redraw()
+
+
+func clear_level_loading() -> void:
+	loading_level_id = ""
+	_loading_spinner_phase = 0.0
+	queue_redraw()
+
+
+func supports_level_loading_spinner() -> bool:
+	return true
+
+
 func _process(delta: float) -> void:
+	if loading_level_id != "":
+		_loading_spinner_phase = fposmod(_loading_spinner_phase + maxf(delta, 0.0) * LOADING_SPINNER_SPEED, TAU)
+		queue_redraw()
+		return
 	if _app_paused:
 		_idle_elapsed = 0.0
 		return
@@ -239,19 +268,111 @@ func refresh_entries() -> void:
 			_entries = progression.vault_entries()
 		else:
 			_entries = progression.main_path_entries()
-	if not TIERS.has(selected_tier):
-		selected_tier = _first_non_empty_tier()
-	page_index = 0
-	_clamp_page()
+	if not TIERS.has(selected_tier) or _entries_for_tier(selected_tier).is_empty():
+		selected_tier = _tier_for_next_playable()
+	scroll_offset = 0.0
+	_focus_next_playable_in_tier(false)
+	_clamp_scroll()
 	queue_redraw()
 
 
+func tier_entries() -> Array:
+	return _entries_for_tier(selected_tier)
+
+
 func max_scroll() -> float:
-	return 0.0
+	var entries: Array = _entries_for_tier(selected_tier)
+	if entries.is_empty():
+		return 0.0
+	var m: Dictionary = _metrics()
+	var rows: int = int(ceil(float(entries.size()) / float(GRID_COLS)))
+	var gap: float = float(m["gap"])
+	var content_h: float = float(rows) * float(m["card_h"]) + float(max(0, rows - 1)) * gap
+	return maxf(0.0, content_h - float(m["grid_h"]))
 
 
-func set_scroll_offset(_value: float) -> void:
-	pass
+func set_scroll_offset(value: float) -> void:
+	var next_value: float = clampf(value, 0.0, max_scroll())
+	if is_equal_approx(next_value, scroll_offset):
+		return
+	scroll_offset = next_value
+	queue_redraw()
+
+
+func scroll_by(delta_px: float) -> void:
+	set_scroll_offset(scroll_offset + delta_px)
+
+
+func _clamp_scroll() -> void:
+	scroll_offset = clampf(scroll_offset, 0.0, max_scroll())
+
+
+func _tier_for_next_playable() -> String:
+	## Pick the tier containing the next playable level when opening the
+	## explorer; vault mode has no unlock progression so use its first entry.
+	if progression != null and not vault_mode:
+		for entry in _entries:
+			var lid: String = str(entry.get("id", ""))
+			if progression.is_unlocked(lid) and not progression.is_vaulted(lid) and not progression.is_solved(lid):
+				return str(entry.get("tier", ""))
+		for entry in _entries:
+			var lid2: String = str(entry.get("id", ""))
+			if progression.is_unlocked(lid2) and not progression.is_vaulted(lid2):
+				return str(entry.get("tier", ""))
+	return _first_non_empty_tier()
+
+
+func _next_playable_entry_in_tier(tier_name: String) -> Dictionary:
+	var entries: Array = _entries_for_tier(tier_name)
+	if entries.is_empty():
+		return {}
+	if vault_mode or progression == null:
+		return entries[0]
+	var fallback: Dictionary = {}
+	for entry in entries:
+		var lid: String = str(entry.get("id", ""))
+		if progression.is_unlocked(lid) and not progression.is_vaulted(lid):
+			if not progression.is_solved(lid):
+				return entry
+			if fallback.is_empty():
+				fallback = entry
+	return fallback
+
+
+func _focus_next_playable_in_tier(reset_to_top: bool = true) -> void:
+	if reset_to_top:
+		scroll_offset = 0.0
+	var target: Dictionary = _next_playable_entry_in_tier(selected_tier)
+	if target.is_empty():
+		if reset_to_top:
+			scroll_offset = 0.0
+		_clamp_scroll()
+		return
+	var target_id: String = str(target.get("id", ""))
+	var tier_list: Array = _entries_for_tier(selected_tier)
+	var target_index: int = -1
+	for i in range(tier_list.size()):
+		if str(tier_list[i].get("id", "")) == target_id:
+			target_index = i
+			break
+	if target_index >= 0:
+		_scroll_entry_into_view(target_index)
+	_clamp_scroll()
+
+
+func _scroll_entry_into_view(index: int) -> void:
+	var m: Dictionary = _metrics()
+	var card_h: float = float(m["card_h"])
+	var gap: float = float(m["gap"])
+	var grid_h: float = float(m["grid_h"])
+	var row: int = index / GRID_COLS
+	var top: float = float(row) * (card_h + gap)
+	var bottom: float = top + card_h
+	var view_top: float = scroll_offset
+	var view_bottom: float = scroll_offset + grid_h
+	if top < view_top or bottom > view_bottom:
+		scroll_offset = top - (grid_h - card_h) * 0.5
+	_clamp_scroll()
 
 
 func card_count() -> int:
@@ -283,50 +404,11 @@ func tier_entry_count() -> int:
 	return _entries_for_tier(selected_tier).size()
 
 
-func page_size() -> int:
-	var m: Dictionary = _metrics()
-	var card_h: float = float(m["card_h"])
-	var gap: float = float(m["gap"])
-	var grid_h: float = float(m["grid_h"])
-	var rows: int = max(1, int(floor((grid_h + gap) / (card_h + gap))))
-	return GRID_COLS * rows
-
-
-func page_count() -> int:
-	var count: int = tier_entry_count()
-	var size_per_page: int = max(1, page_size())
-	return max(1, int(ceil(float(count) / float(size_per_page))))
-
-
-func current_page_entries() -> Array:
-	var all_in_tier: Array = _entries_for_tier(selected_tier)
-	var size_per_page: int = max(1, page_size())
-	var start: int = max(0, page_index) * size_per_page
-	if start >= all_in_tier.size():
-		return []
-	return all_in_tier.slice(start, min(start + size_per_page, all_in_tier.size()))
-
-
 func select_tier(tier_name: String) -> void:
 	if not TIERS.has(tier_name):
 		return
-	if selected_tier == tier_name:
-		return
 	selected_tier = tier_name
-	page_index = 0
-	_clamp_page()
-	queue_redraw()
-
-
-func _clamp_page() -> void:
-	page_index = clampi(page_index, 0, max(0, page_count() - 1))
-
-
-func change_page(delta: int) -> void:
-	var pages: int = page_count()
-	if pages <= 1:
-		return
-	page_index = clampi(page_index + delta, 0, pages - 1)
+	_focus_next_playable_in_tier(true)
 	queue_redraw()
 
 
@@ -341,10 +423,9 @@ func _metrics() -> Dictionary:
 	var menu_center_y: float = float(hm["menu_center_y"])
 	var tab_h: float = clampf(h * 0.052, 42.0, 58.0)
 	var tab_y: float = top_bar + margin * 0.35
-	var pager_h: float = clampf(h * 0.048, 40.0, 54.0)
-	var pager_y: float = h - margin * 0.35 - pager_h
 	var grid_y: float = tab_y + tab_h + margin * 0.55
-	var grid_h: float = max(1.0, pager_y - gap * 0.35 - grid_y)
+	var grid_bottom: float = h - margin * 0.7
+	var grid_h: float = max(1.0, grid_bottom - grid_y)
 	var card_h: float = clampf((grid_h - gap * 6.0) / 7.0, 96.0, 175.0)
 	var card_w: float = (w - margin * 2.0 - gap * 2.0) / float(GRID_COLS)
 	return {
@@ -354,8 +435,8 @@ func _metrics() -> Dictionary:
 		"menu_center_y": menu_center_y,
 		"card_w": card_w, "card_h": card_h,
 		"grid_x": margin, "grid_y": grid_y, "grid_h": grid_h,
+		"grid_bottom": grid_bottom,
 		"tab_x": margin, "tab_y": tab_y, "tab_w": (w - margin * 2.0 - gap * float(TIERS.size() - 1)) / float(TIERS.size()), "tab_h": tab_h,
-		"pager_y": pager_y, "pager_h": pager_h,
 	}
 
 
@@ -404,45 +485,24 @@ func tier_tab_rect(tier_index: int) -> Rect2:
 	return Rect2(x, float(m["tab_y"]), float(m["tab_w"]), float(m["tab_h"]))
 
 
-func pager_button_radius() -> float:
-	var m: Dictionary = _metrics()
-	return clampf(float(m["w"]) * 0.035, 18.0, 28.0)
-
-
-func _pager_center_y() -> float:
-	var m: Dictionary = _metrics()
-	return float(m["pager_y"]) + float(m["pager_h"]) * 0.5
-
-
-func pager_prev_center() -> Vector2:
-	var m: Dictionary = _metrics()
-	var r: float = pager_button_radius()
-	return Vector2(float(m["w"]) * 0.5 - r * 4.2, _pager_center_y())
-
-
-func pager_next_center() -> Vector2:
-	var m: Dictionary = _metrics()
-	var r: float = pager_button_radius()
-	return Vector2(float(m["w"]) * 0.5 + r * 4.2, _pager_center_y())
-
-
 func card_rect_for_index(index: int) -> Rect2:
 	var m: Dictionary = _metrics()
 	var gap: float = float(m["gap"])
 	var col: int = index % GRID_COLS
 	var row: int = index / GRID_COLS
 	var x: float = float(m["grid_x"]) + float(col) * (float(m["card_w"]) + gap)
-	var y: float = float(m["grid_y"]) + float(row) * (float(m["card_h"]) + gap)
+	var y: float = float(m["grid_y"]) + float(row) * (float(m["card_h"]) + gap) - scroll_offset
 	return Rect2(x, y, float(m["card_w"]), float(m["card_h"]))
 
 
 func _card_index_at(pos: Vector2) -> int:
 	var m: Dictionary = _metrics()
-	var view_top: float = float(m["grid_y"]) - 2.0
-	if pos.y < view_top:
+	var view_top: float = float(m["grid_y"])
+	var view_bottom: float = view_top + float(m["grid_h"])
+	if pos.y < view_top or pos.y > view_bottom:
 		return -1
-	var visible: Array = current_page_entries()
-	for i in range(visible.size()):
+	var entries: Array = _entries_for_tier(selected_tier)
+	for i in range(entries.size()):
 		if card_rect_for_index(i).has_point(pos):
 			return i
 	return -1
@@ -452,17 +512,6 @@ func _tier_at(pos: Vector2) -> String:
 	for i in range(TIERS.size()):
 		if tier_tab_rect(i).has_point(pos):
 			return TIERS[i]
-	return ""
-
-
-func _pager_action_at(pos: Vector2) -> String:
-	if page_count() <= 1:
-		return ""
-	var r: float = pager_button_radius() * 1.2
-	if _hud_square_rect(pager_prev_center(), r).has_point(pos) and page_index > 0:
-		return "page_prev"
-	if _hud_square_rect(pager_next_center(), r).has_point(pos) and page_index < page_count() - 1:
-		return "page_next"
 	return ""
 
 
@@ -492,6 +541,8 @@ func _extra_button_at(_pos: Vector2) -> String:
 
 
 func button_at(pos: Vector2) -> String:
+	if loading_level_id != "":
+		return ""
 	if settings_open and settings_overlay != null:
 		return settings_overlay.button_at(pos)
 	var header_hit: String = _header_button_at(pos)
@@ -503,13 +554,11 @@ func button_at(pos: Vector2) -> String:
 	var tier_hit: String = _tier_at(pos)
 	if tier_hit != "":
 		return "tier:" + tier_hit
-	var pager_hit: String = _pager_action_at(pos)
-	if pager_hit != "":
-		return pager_hit
 	var idx: int = _card_index_at(pos)
 	if idx >= 0:
-		var visible: Array = current_page_entries()
-		return "level:" + str(visible[idx]["id"])
+		var entries: Array = _entries_for_tier(selected_tier)
+		if idx < entries.size():
+			return "level:" + str(entries[idx]["id"])
 	return ""
 
 
@@ -522,27 +571,33 @@ func _begin_scroll_press(pos: Vector2) -> void:
 	_pointer_down = true
 	_pointer_dragged = false
 	_pointer_start = pos
+	_pointer_start_scroll = scroll_offset
 
 
 func _update_scroll_drag(pos: Vector2) -> void:
 	if not _pointer_down:
 		return
-	if _pointer_start.distance_to(pos) > 10.0:
+	if not _pointer_dragged and _pointer_start.distance_to(pos) > 10.0:
 		_pointer_dragged = true
+	if _pointer_dragged:
+		set_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
 
 
 func _end_scroll_press(pos: Vector2) -> void:
 	if not _pointer_down:
 		return
 	var was_drag: bool = _pointer_dragged
-	var dx: float = pos.x - _pointer_start.x
+	if was_drag:
+		set_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
 	_pointer_down = false
 	_pointer_dragged = false
 	if was_drag:
-		if absf(dx) > 40.0 and absf(dx) > absf(pos.y - _pointer_start.y):
-			change_page(-1 if dx > 0.0 else 1)
 		return
 	_handle_pointer(pos)
+
+
+func _wheel_scroll_step() -> float:
+	return clampf(size.y * 0.18, 110.0, 220.0)
 
 
 func _handle_settings_back() -> bool:
@@ -559,6 +614,8 @@ func _handle_settings_back() -> bool:
 
 
 func _on_back_action() -> void:
+	if loading_level_id != "":
+		return
 	if _handle_settings_back():
 		return
 	back_requested.emit()
@@ -714,11 +771,11 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			change_page(-1)
+			scroll_by(-_wheel_scroll_step())
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			change_page(1)
+			scroll_by(_wheel_scroll_step())
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
@@ -774,12 +831,14 @@ func _activate_levels_button() -> void:
 	if vault_mode:
 		back_requested.emit()
 	else:
-		page_index = 0
+		_focus_next_playable_in_tier(true)
 		queue_redraw()
 
 
 func _handle_pointer(pos: Vector2) -> void:
 	_reset_idle()
+	if loading_level_id != "":
+		return
 	if _handle_modal_pointer(pos):
 		return
 	if settings_open and settings_overlay != null:
@@ -816,12 +875,6 @@ func _handle_pointer(pos: Vector2) -> void:
 	if button.begins_with("tier:"):
 		select_tier(button.substr(5))
 		return
-	if button == "page_prev":
-		change_page(-1)
-		return
-	if button == "page_next":
-		change_page(1)
-		return
 	if button == "levels":
 		_activate_levels_button()
 		return
@@ -839,10 +892,10 @@ func _handle_pointer(pos: Vector2) -> void:
 	var idx: int = _card_index_at(pos)
 	if idx < 0:
 		return
-	var visible: Array = current_page_entries()
-	if idx >= visible.size():
+	var entries: Array = _entries_for_tier(selected_tier)
+	if idx >= entries.size():
 		return
-	var entry: Dictionary = visible[idx]
+	var entry: Dictionary = entries[idx]
 	var lid: String = str(entry["id"])
 	var vaulted: bool = progression != null and progression.is_vaulted(lid)
 	if vault_mode or (progression != null and progression.is_unlocked(lid) and not vaulted):
@@ -850,7 +903,7 @@ func _handle_pointer(pos: Vector2) -> void:
 
 
 func _on_resized() -> void:
-	_clamp_page()
+	_clamp_scroll()
 	queue_redraw()
 
 
@@ -859,10 +912,15 @@ func _draw() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
 	var m: Dictionary = _metrics()
-	var visible: Array = current_page_entries()
-	for i in range(visible.size()):
+	var entries: Array = _entries_for_tier(selected_tier)
+	var grid_top: float = float(m["grid_y"])
+	var grid_bottom: float = grid_top + float(m["grid_h"])
+	for i in range(entries.size()):
+		var rect: Rect2 = card_rect_for_index(i)
+		if rect.end.y < grid_top or rect.position.y > grid_bottom:
+			continue
 		_draw_card(i)
-	var header_rect := Rect2(0.0, 0.0, size.x, float(m["tab_y"]))
+	var header_rect := Rect2(0.0, 0.0, size.x, float(m["grid_y"]))
 	draw_rect(header_rect, Palette.BACKGROUND, true)
 	AppHeader.draw_title(self, size)
 	var count: int = progression.vault_count() if progression != null else 0
@@ -871,9 +929,9 @@ func _draw() -> void:
 	_draw_about_button(_header_about_center(), float(m["hud_radius"]))
 	_draw_settings_button(_header_settings_center(), float(m["hud_radius"]))
 	_draw_tier_tabs(m)
-	if visible.is_empty():
+	if entries.is_empty():
 		_draw_empty_state()
-	_draw_pager(m)
+	_draw_scrollbar(m)
 
 
 func _draw_tier_tabs(_m: Dictionary) -> void:
@@ -897,36 +955,19 @@ func _draw_tier_tabs(_m: Dictionary) -> void:
 			_draw_star_icon(Vector2(star_start_x + float(s) * star_spacing, star_y), star_r, star_color)
 
 
-func _draw_pager(m: Dictionary) -> void:
-	var pages: int = page_count()
-	if pages <= 1:
+func _draw_scrollbar(m: Dictionary) -> void:
+	var max_s: float = max_scroll()
+	if max_s <= 0.5:
 		return
-	var r: float = pager_button_radius()
-	var prev_enabled: bool = page_index > 0
-	var next_enabled: bool = page_index < pages - 1
-	_draw_pager_button(pager_prev_center(), r, true, prev_enabled)
-	_draw_pager_button(pager_next_center(), r, false, next_enabled)
-	var font: Font = Fonts.heading()
-	if font != null:
-		var text: String = str(page_index + 1) + "/" + str(pages)
-		var font_size: int = Fonts.heading_size()
-		var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		draw_string(font, Vector2(float(m["w"]) * 0.5 - ts.x * 0.5, _pager_center_y() + ts.y * 0.32),
-			text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
-
-
-func _draw_pager_button(center: Vector2, radius: float, point_left: bool, enabled: bool) -> void:
-	var alpha: float = 1.0 if enabled else 0.28
-	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
-	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * alpha), Palette.alpha(Palette.BORDER, alpha), int(radius * 0.40), 2)
-	var s: float = radius * 0.36
-	var dir: float = -1.0 if point_left else 1.0
-	var pts := PackedVector2Array([
-		center + Vector2(dir * s, 0.0),
-		center + Vector2(-dir * s * 0.72, -s),
-		center + Vector2(-dir * s * 0.72, s),
-	])
-	draw_colored_polygon(pts, Palette.alpha(Palette.WHITE, alpha))
+	var grid_y: float = float(m["grid_y"])
+	var grid_h: float = float(m["grid_h"])
+	var content_h: float = grid_h + max_s
+	var track_w: float = 4.0
+	var track_x: float = float(m["w"]) - float(m["margin"]) * 0.5 - track_w * 0.5
+	var thumb_h: float = clampf(grid_h * grid_h / maxf(1.0, content_h), 28.0, grid_h)
+	var thumb_y: float = grid_y + (grid_h - thumb_h) * clampf(scroll_offset / max_s, 0.0, 1.0)
+	draw_rect(Rect2(track_x, grid_y, track_w, grid_h), Palette.alpha(Palette.BORDER, 0.35), true)
+	draw_rect(Rect2(track_x, thumb_y, track_w, thumb_h), Palette.alpha(Palette.WHITE, 0.65), true)
 
 
 func _draw_levels_button(center: Vector2, radius: float) -> void:
@@ -1005,10 +1046,10 @@ func _draw_vault_emblem(c: Vector2, r: float, alpha: float) -> void:
 
 
 func _draw_card(display_index: int) -> void:
-	var visible: Array = current_page_entries()
-	if display_index < 0 or display_index >= visible.size():
+	var entries: Array = _entries_for_tier(selected_tier)
+	if display_index < 0 or display_index >= entries.size():
 		return
-	var entry: Dictionary = visible[display_index]
+	var entry: Dictionary = entries[display_index]
 	var lid: String = str(entry["id"])
 	var rec: Dictionary = progression.record_for(lid) if progression != null else {}
 	var unlocked: bool = vault_mode or (progression != null and progression.is_unlocked(lid))
@@ -1073,6 +1114,17 @@ func _draw_card(display_index: int) -> void:
 		_draw_lock_icon(Vector2(rect.end.x - item_pad - mark_r, bottom_y), mark_r, Palette.alpha(Palette.WHITE, alpha))
 	elif vaulted and not solved:
 		_draw_vault_emblem(Vector2(rect.end.x - item_pad - mark_r, bottom_y), clampf(card_min * 0.070, 7.0, 13.0), 0.85 if vault_mode else 0.75)
+	if loading_level_id != "" and lid == loading_level_id:
+		_draw_loading_spinner(rect)
+
+
+func _draw_loading_spinner(card_rect: Rect2) -> void:
+	_draw_box(card_rect, Color(0.0, 0.0, 0.0, 0.35), Color.TRANSPARENT, 16, 0)
+	var center: Vector2 = card_rect.get_center()
+	var radius: float = clampf(min(card_rect.size.x, card_rect.size.y) * 0.17, 14.0, 28.0)
+	var line_w: float = maxf(3.5, radius * 0.24)
+	draw_arc(center, radius, 0.0, TAU, 32, Palette.alpha(Palette.BORDER, 0.55), line_w, true)
+	draw_arc(center, radius, _loading_spinner_phase, _loading_spinner_phase + TAU * 0.72, 28, Palette.ACCENT, line_w, true)
 
 
 func _draw_empty_state() -> void:

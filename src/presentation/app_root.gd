@@ -12,7 +12,6 @@ const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
-const LevelLoadingView = preload("res://src/presentation/loading_view.gd")
 const GameState = preload("res://src/core/game_state.gd")
 
 const LEVEL_SCREEN_SCENE: String = "res://src/presentation/level_screen.tscn"
@@ -136,20 +135,22 @@ func _open_level(level_id: String) -> void:
 		return
 	_open_serial += 1
 	var serial: int = _open_serial
-	_clear_current()
 	active_level_id = ""
-	var loading: Control = LevelLoadingView.new()
-	current_view = loading
-	add_child(loading)
-	loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Two frames guarantee the transition is rendered at least once before the
-	# synchronous LevelScreen construction blocks the main thread.
-	await get_tree().process_frame
-	if serial != _open_serial or not is_inside_tree():
-		return
-	await get_tree().process_frame
-	if serial != _open_serial or not is_inside_tree():
-		return
+	var select_view: Control = current_view
+	if select_view != null and is_instance_valid(select_view) \
+			and select_view.has_method("supports_level_loading_spinner") \
+			and select_view.supports_level_loading_spinner() \
+			and select_view.has_method("begin_level_loading"):
+		# Keep the explorer visible and show the spinner over the selected
+		# card while the next screen is being built. Two frames guarantee the
+		# spinner renders at least once before synchronous LevelScreen build.
+		select_view.begin_level_loading(level_id)
+		await get_tree().process_frame
+		if serial != _open_serial or not is_inside_tree():
+			return
+		await get_tree().process_frame
+		if serial != _open_serial or not is_inside_tree():
+			return
 	_clear_current()
 	var scene: Control = load(LEVEL_SCREEN_SCENE).instantiate()
 	scene.level_path = catalog.level_path(level_id)

@@ -80,11 +80,10 @@ func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_
 	return scene
 
 
-func _wait_level_screen(app: Control, max_frames: int = 30) -> Control:
-	var frames: int = 0
-	while frames < max_frames and app.level_screen == null:
+func _wait_level_screen(app: Control, max_ms: int = 3000) -> Control:
+	var started_ms: int = Time.get_ticks_msec()
+	while app.level_screen == null and Time.get_ticks_msec() - started_ms < max_ms:
 		await process_frame
-		frames += 1
 	await process_frame
 	return app.level_screen
 
@@ -217,6 +216,7 @@ func _initialize() -> void:
 	await _test_back_confirm_and_lifecycle()
 	await _test_save_and_settings()
 	await _test_level_select_and_progression()
+	await _test_level_select_scrolling()
 	await _test_vault_flow()
 	await _test_all_vaulted_select()
 	await _test_call_frank_and_scoring()
@@ -930,6 +930,7 @@ func _test_home_screen_and_back() -> void:
 	home.bind(catalog, load("res://src/app/progression.gd").new(catalog, store), false, store, audio)
 	t.eq(HomeView.HOME_TITLE, "Operator", "home title text")
 	t.eq(HomeView.HOME_TAGLINE, "A publisher's nightmare", "home tagline text")
+	t.eq(HomeView.HOME_PLAY_LABEL, "Press Play on Tape", "home play button label")
 	t.eq(home.button_at(home._home_play_rect().get_center()), "home_play", "home Play button hit")
 	t.eq(home.button_at(home._header_settings_center()), "settings", "home Settings top-right hit")
 	t.eq(home.button_at(home._header_about_center()), "about", "home About hit")
@@ -1106,8 +1107,16 @@ func _test_level_select_and_progression() -> void:
 	select_view._handle_pointer(select_view.card_rect_for_index(1).get_center())
 	await process_frame
 	t.check(app.current_view == select_view, "locked card tap does not open level")
-	# Tap first card opens level screen (after transition).
-	select_view._handle_pointer(select_view.card_rect_for_index(0).get_center())
+	# Tap first card shows an animated spinner over that card while loading,
+	# then opens the level screen (no separate loading transition screen).
+	t.check(not ResourceLoader.exists("res://src/presentation/loading_view.gd"), "loading transition screen removed")
+	var selected_card_center: Vector2 = select_view.card_rect_for_index(0).get_center()
+	select_view._handle_pointer(selected_card_center)
+	t.eq(select_view.loading_level_id, "level-0001", "selected level card spinner active while loading")
+	t.eq(select_view.button_at(selected_card_center), "", "loading spinner blocks further card selection")
+	var spin_before: float = select_view._loading_spinner_phase
+	select_view._process(0.1)
+	t.check(select_view._loading_spinner_phase != spin_before, "selected level spinner animates")
 	await _wait_level_screen(app)
 	t.check(app.current_view is Control and app.level_screen != null, "unlocked card opens level screen")
 	t.eq(app.active_level_id, "level-0001", "active level id set")
@@ -1149,6 +1158,76 @@ func _test_level_select_and_progression() -> void:
 	t.check(not app.progression.is_solved("level-0002"), "forfeited level-0002 not solved")
 	t.check(app.progression.best_score("level-0001") > 0, "best score recorded for solved level")
 	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
+
+
+func _test_level_select_scrolling() -> void:
+	var save_path: String = "user://operator_ui_scroll_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var app = await _spawn_app(save_path)
+	var select_view = app.current_view
+	t.check(not select_view.has_method("page_count"), "level explorer pagination removed")
+	t.check(not select_view.has_method("change_page"), "level explorer has no page turner")
+	t.eq(select_view.selected_tier, "common", "fresh explorer opens Common tier")
+	var next_initial: Dictionary = select_view._next_playable_entry_in_tier("common")
+	t.eq(str(next_initial.get("id", "")), "level-0001", "fresh tier next playable is level-0001")
+	t.eq(float(select_view.scroll_offset), 0.0, "fresh explorer top aligned")
+
+	# Auto-focus deep next-playable card in a scrollable tier.
+	var synthetic: Array = []
+	for i in range(30):
+		var lid: String = "locked-synth-%d" % i
+		if i == 22:
+			lid = "level-0001"
+		synthetic.append({
+			"id": lid, "tier": "common", "index": i,
+			"touristCount": 1, "vehicleCount": 1,
+		})
+	select_view._entries = synthetic
+	select_view.selected_tier = "common"
+	select_view.set_scroll_offset(0.0)
+	t.check(select_view.max_scroll() > 0.0, "multi-row tier scrolls when taller than viewport")
+	select_view._focus_next_playable_in_tier(true)
+	t.check(select_view.scroll_offset > 0.0, "next playable deep in tier scrolls into view")
+	var focus_rect: Rect2 = select_view.card_rect_for_index(22)
+	var sm: Dictionary = select_view._metrics()
+	var grid_top: float = float(sm["grid_y"])
+	var grid_bottom: float = grid_top + float(sm["grid_h"])
+	t.check(focus_rect.position.y >= grid_top - 0.01 and focus_rect.end.y <= grid_bottom + 0.01,
+		"focused next-playable card fully inside scroll viewport")
+	# Scroll range, drag scrolling, and category reselection refocus.
+	select_view.set_scroll_offset(99999.0)
+	t.check(is_equal_approx(select_view.scroll_offset, select_view.max_scroll()), "scroll clamps to content bottom")
+	select_view.set_scroll_offset(0.0)
+	select_view._begin_scroll_press(Vector2(300.0, 500.0))
+	select_view._update_scroll_drag(Vector2(300.0, 350.0))
+	select_view._end_scroll_press(Vector2(300.0, 350.0))
+	t.check(select_view.scroll_offset > 100.0, "vertical drag scrolls the grid")
+	select_view.select_tier("common")
+	t.check(select_view.scroll_offset > 0.0, "reselecting tier scrolls next playable into view")
+	select_view._entries = []  # avoid touching synthetic entries during free
+	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
+
+	# Opening the explorer after finishing Common selects the tier containing
+	# the next playable level (first Uncommon level).
+	var save_path2: String = "user://operator_ui_scroll_next_tier_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path2)
+	var catalog = load("res://src/app/level_catalog.gd").new("free")
+	var store = load("res://src/app/save_store.gd").new(save_path2)
+	store.load_save()
+	for lid2 in ["level-0001", "level-0002", "level-0003", "level-0004", "level-0005"]:
+		store.record_win(catalog.level_hash(lid2), 1000, 2, 2, false)
+	var app2 = await _spawn_app(save_path2)
+	var select_next = app2.current_view
+	t.eq(select_next.selected_tier, "uncommon", "explorer auto-selects tier containing next playable level")
+	var next_entry: Dictionary = select_next._next_playable_entry_in_tier("uncommon")
+	t.eq(str(next_entry.get("id", "")), "level-0006", "next playable after finished tier is level-0006")
+	var next_rect: Rect2 = select_next.card_rect_for_index(0)
+	t.check(next_rect.position.y >= float(select_next._metrics()["grid_y"]) - 0.01,
+		"auto-selected next level is in view")
+	await _free_screen(app2, true)
+	_cleanup_save_file(save_path2)
 	_cleanup_save_file(save_path)
 
 
@@ -1248,7 +1327,7 @@ func _test_vault_flow() -> void:
 	t.eq(select2.vault_mode, false, "Levels button returns from Vault to level select")
 	t.eq(select2.card_count(), 25, "explorer keeps vaulted level visible")
 	var vaulted_card_index: int = -1
-	var page_entries: Array = select2.current_page_entries()
+	var page_entries: Array = select2.tier_entries()
 	for i in range(page_entries.size()):
 		if str(page_entries[i]["id"]) == "level-0001":
 			vaulted_card_index = i
