@@ -918,11 +918,11 @@ func _draw_frank_quip() -> void:
 		portrait_h
 	)
 	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)
-	var font: Font = Fonts.body_italic()
+	var font: Font = Fonts.heading()
 	if font != null and frank_quip != "":
 		var text_x: float = portrait_rect.end.x + portrait_pad * 1.6
 		var text_w: float = scaled.end.x - text_x - portrait_pad * 1.6
-		var font_size: int = Palette.BODY_FONT_SIZE
+		var font_size: int = int(clampf(h * 0.020, 26.0, 32.0))
 		draw_multiline_string(font, Vector2(text_x, scaled.get_center().y + float(font_size) * 0.34), frank_quip,
 			HORIZONTAL_ALIGNMENT_CENTER, text_w, font_size, 2, Palette.WHITE)
 

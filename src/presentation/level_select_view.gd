@@ -19,6 +19,7 @@ const GRID_COLS: int = 3
 signal level_selected(level_id: String)
 signal vault_requested
 signal back_requested
+signal home_requested
 signal idle_timeout
 
 var catalog: RefCounted = null
@@ -357,6 +358,16 @@ func _header_levels_center() -> Vector2:
 	return (_header_vault_center() + center_slot) * 0.5
 
 
+func _header_home_center() -> Vector2:
+	## Centered Home button (level board keeps its centered Restart icon).
+	var m: Dictionary = _metrics()
+	return Vector2(float(m["w"]) * 0.5, _header_center_y())
+
+
+func _show_center_home_button() -> bool:
+	return true
+
+
 func _header_settings_center() -> Vector2:
 	## Persistent top-right Settings button (same position in every view).
 	var m: Dictionary = _metrics()
@@ -440,9 +451,7 @@ func _pager_action_at(pos: Vector2) -> String:
 	return ""
 
 
-func button_at(pos: Vector2) -> String:
-	if settings_open and settings_overlay != null:
-		return settings_overlay.button_at(pos)
+func _header_button_at(pos: Vector2) -> String:
 	var m: Dictionary = _metrics()
 	var r: float = float(m["hud_radius"])
 	if _hud_square_rect(_header_settings_center(), r * 1.15).has_point(pos):
@@ -454,6 +463,24 @@ func button_at(pos: Vector2) -> String:
 		return "vault"
 	if _hud_square_rect(_header_levels_center(), r * 1.15).has_point(pos):
 		return "levels"
+	if _show_center_home_button() and _hud_square_rect(_header_home_center(), r * 1.15).has_point(pos):
+		return "home"
+	return ""
+
+
+func _extra_button_at(_pos: Vector2) -> String:
+	return ""
+
+
+func button_at(pos: Vector2) -> String:
+	if settings_open and settings_overlay != null:
+		return settings_overlay.button_at(pos)
+	var header_hit: String = _header_button_at(pos)
+	if header_hit != "":
+		return header_hit
+	var extra_hit: String = _extra_button_at(pos)
+	if extra_hit != "":
+		return extra_hit
 	var tier_hit: String = _tier_at(pos)
 	if tier_hit != "":
 		return "tier:" + tier_hit
@@ -499,6 +526,25 @@ func _end_scroll_press(pos: Vector2) -> void:
 	_handle_pointer(pos)
 
 
+func _handle_settings_back() -> bool:
+	if not settings_open:
+		return false
+	if settings_overlay != null and settings_overlay.mode == UI.ABOUT:
+		if settings_overlay.about_license_open:
+			settings_overlay.close_about_license()
+		else:
+			_close_about_overlay()
+	else:
+		_close_settings()
+	return true
+
+
+func _on_back_action() -> void:
+	if _handle_settings_back():
+		return
+	back_requested.emit()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Godot/Android can deliver the back request more than once per press.
@@ -507,16 +553,7 @@ func _notification(what: int) -> void:
 			if now_ms < _android_back_guard_until_ms:
 				return
 			_android_back_guard_until_ms = now_ms + 180
-		if settings_open:
-			if settings_overlay != null and settings_overlay.mode == UI.ABOUT:
-				if settings_overlay.about_license_open:
-					settings_overlay.close_about_license()
-				else:
-					_close_about_overlay()
-			else:
-				_close_settings()
-		elif vault_mode:
-			back_requested.emit()
+		_on_back_action()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		_app_paused = true
 		_reset_idle()
@@ -701,22 +738,31 @@ func _input(event: InputEvent) -> void:
 			return
 		var key: InputEventKey = event
 		if key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.is_action_pressed("ui_cancel")):
-			if settings_open:
-				if settings_overlay != null and settings_overlay.mode == UI.ABOUT:
-					if settings_overlay.about_license_open:
-						settings_overlay.close_about_license()
-					else:
-						_close_about_overlay()
-				else:
-					_close_settings()
-			elif vault_mode:
-				back_requested.emit()
+			_on_back_action()
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()
 
 
+func _handle_modal_pointer(_pos: Vector2) -> bool:
+	return false
+
+
+func _handle_extra_button(_button: String, _pos: Vector2) -> bool:
+	return false
+
+
+func _activate_levels_button() -> void:
+	if vault_mode:
+		back_requested.emit()
+	else:
+		page_index = 0
+		queue_redraw()
+
+
 func _handle_pointer(pos: Vector2) -> void:
 	_reset_idle()
+	if _handle_modal_pointer(pos):
+		return
 	if settings_open and settings_overlay != null:
 		if settings_overlay.mode == UI.SETTINGS:
 			var slider_key: String = settings_overlay.settings_slider_key_at(pos)
@@ -761,17 +807,18 @@ func _handle_pointer(pos: Vector2) -> void:
 		change_page(1)
 		return
 	if button == "levels":
-		if vault_mode:
-			back_requested.emit()
-		else:
-			page_index = 0
-			queue_redraw()
+		_activate_levels_button()
+		return
+	if button == "home":
+		home_requested.emit()
 		return
 	if button == "vault":
 		if vault_mode:
 			refresh_entries()
 		else:
 			vault_requested.emit()
+		return
+	if _handle_extra_button(button, pos):
 		return
 	var idx: int = _card_index_at(pos)
 	if idx < 0:
@@ -805,6 +852,8 @@ func _draw() -> void:
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
+	if _show_center_home_button():
+		_draw_home_button(_header_home_center(), float(m["hud_radius"]))
 	_draw_about_button(_header_about_center(), float(m["hud_radius"]))
 	_draw_settings_button(_header_settings_center(), float(m["hud_radius"]))
 	_draw_tier_tabs(m)
@@ -875,6 +924,27 @@ func _draw_levels_button(center: Vector2, radius: float) -> void:
 		for iy in range(-1, 2, 2):
 			var cc: Vector2 = center + Vector2(float(ix) * off, float(iy) * off)
 			draw_rect(Rect2(cc - Vector2(s, s) * 0.5, Vector2(s, s)), Palette.WHITE, true)
+
+
+func _draw_home_button(center: Vector2, radius: float) -> void:
+	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	_draw_box(rect, Color(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	var color: Color = Palette.WHITE
+	var r: float = radius * 0.48
+	var w: float = max(2.2, r * 0.18)
+	# Simple house: pitched roof + walls + doorway.
+	draw_polyline(PackedVector2Array([
+		center + Vector2(-r * 0.82, r * 0.02),
+		center + Vector2(0.0, -r * 0.76),
+		center + Vector2(r * 0.82, r * 0.02),
+	]), color, w, true)
+	draw_polyline(PackedVector2Array([
+		center + Vector2(-r * 0.52, r * 0.02),
+		center + Vector2(-r * 0.52, r * 0.72),
+		center + Vector2(r * 0.52, r * 0.72),
+		center + Vector2(r * 0.52, r * 0.02),
+	]), color, w, true)
+	draw_rect(Rect2(center + Vector2(-r * 0.15, r * 0.27), Vector2(r * 0.30, r * 0.45)), color, true)
 
 
 func _draw_about_button(center: Vector2, radius: float) -> void:

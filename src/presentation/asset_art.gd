@@ -3,6 +3,7 @@ extends RefCounted
 ## art-src originals; originals stay untouched as handoff source files).
 
 const FRANK_PORTRAIT: Texture2D = preload("res://assets/frank-portrait.webp")
+const FRANK_HEADSHOT: Texture2D = preload("res://assets/frank-headshot.webp")
 const FRANK_BILLBOARD: Texture2D = preload("res://assets/better-call-frank.webp")
 const VAULT_DOOR: Texture2D = preload("res://assets/vault-door.webp")
 const CRT_MONITOR: Texture2D = preload("res://assets/crt-monitor.webp")

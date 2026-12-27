@@ -18,6 +18,7 @@ const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
+const HomeView = preload("res://src/presentation/home_view.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
@@ -61,7 +62,7 @@ func _play_witness(screen: Control) -> void:
 		await screen.request_dispatch(str(raw_vid))
 
 
-func _spawn_app(save_path_override: String = "", pack_id: String = "") -> Control:
+func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_home: bool = false) -> Control:
 	var scene: Control = load(APP_SCENE_PATH).instantiate()
 	_save_counter += 1
 	if save_path_override != "":
@@ -72,6 +73,9 @@ func _spawn_app(save_path_override: String = "", pack_id: String = "") -> Contro
 		scene.pack_id_override = pack_id
 	root.add_child(scene)
 	await process_frame
+	if not start_at_home and scene.catalog != null and scene.catalog.ok:
+		scene._show_level_select()
+		await process_frame
 	return scene
 
 
@@ -201,6 +205,7 @@ func _initialize() -> void:
 	await _test_initial_and_hud()
 	await _test_graphics_assets()
 	await _test_fonts_and_assets()
+	await _test_home_screen_and_back()
 	await _test_rejected_feedback()
 	await _test_legal_dispatch_timer_and_visuals()
 	await _test_input_locks()
@@ -858,6 +863,88 @@ func _test_fonts_and_assets() -> void:
 	t.eq(Palette.resolve_is_dark("system", false), false, "system follows light phone setting")
 	t.eq(Palette.resolve_is_dark("light", true), false, "explicit light overrides dark system")
 	t.eq(Palette.resolve_is_dark("dark", false), true, "explicit dark overrides light system")
+
+
+func _test_home_screen_and_back() -> void:
+	var save_path: String = "user://operator_ui_home_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var catalog = load("res://src/app/level_catalog.gd").new()
+	var store = load("res://src/app/save_store.gd").new(save_path)
+	store.load_save()
+	var audio = load("res://src/app/audio_service.gd").new()
+	root.add_child(audio)
+	audio.configure(100, 100, store)
+	var home = HomeView.new()
+	root.add_child(home)
+	home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await process_frame
+	home.bind(catalog, load("res://src/app/progression.gd").new(catalog, store), false, store, audio)
+	t.eq(HomeView.HOME_TITLE, "Operator", "home title text")
+	t.eq(HomeView.HOME_TAGLINE, "A publisher's nightmare", "home tagline text")
+	t.eq(home.button_at(home._home_play_rect().get_center()), "home_play", "home Play button hit")
+	t.eq(home.button_at(home._header_settings_center()), "settings", "home Settings top-right hit")
+	t.eq(home.button_at(home._header_about_center()), "about", "home About hit")
+	t.eq(home.button_at(home._header_vault_center()), "vault", "home Vault top-left hit")
+	t.eq(home.button_at(home._header_levels_center()), "levels", "home Levels hit")
+	t.check(home.button_at(home._header_home_center()) != "home", "home screen has no centered home icon")
+	# Back opens exit confirm; another Back closes it.
+	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.check(home.exit_confirm_open, "Android Back on home opens exit confirmation")
+	var exit_buttons: Dictionary = home._exit_button_rects()
+	t.eq(home.button_at((exit_buttons["close"] as Rect2).get_center()), "home_close", "exit modal Close hit")
+	t.eq(home.button_at((exit_buttons["exit"] as Rect2).get_center()), "home_exit", "exit modal Exit game hit")
+	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.check(not home.exit_confirm_open, "Android Back closes exit confirmation")
+	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
+	home._handle_pointer((exit_buttons["close"] as Rect2).get_center())
+	t.check(not home.exit_confirm_open, "Close button closes exit confirmation")
+	var exit_emitted: Array = [false]
+	home.exit_requested.connect(func() -> void: exit_emitted[0] = true)
+	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
+	home._handle_pointer((exit_buttons["exit"] as Rect2).get_center())
+	t.check(exit_emitted[0], "Exit game button emits exit request")
+	t.check(not home.exit_confirm_open, "exit modal closes on Exit game")
+	# Home settings/about modals close on Back before exit confirm.
+	home._handle_pointer(home._header_settings_center())
+	t.check(home.settings_open, "home opens settings modal")
+	home._notification(home.NOTIFICATION_WM_GO_BACK_REQUEST)
+	t.check(not home.settings_open and not home.exit_confirm_open, "Back closes home settings before exit modal")
+	home.queue_free()
+	audio.queue_free()
+	await process_frame
+
+	var app = await _spawn_app(save_path, "", true)
+	t.check(app.current_view.has_method("_home_play_rect"), "app starts on home screen")
+	var home_view = app.current_view
+	home_view._handle_pointer(home_view._home_play_rect().get_center())
+	await process_frame
+	t.eq(app.current_view.card_count(), 25, "home Play opens level select")
+	t.eq(app.current_view.button_at(app.current_view._header_home_center()), "home", "level select center Home icon hit")
+	app.current_view._handle_pointer(app.current_view._header_home_center())
+	await process_frame
+	t.check(app.current_view.has_method("_home_play_rect"), "center Home icon opens home screen")
+	home_view = app.current_view
+	home_view._handle_pointer(home_view._home_play_rect().get_center())
+	await process_frame
+	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	t.check(app.current_view.has_method("_home_play_rect"), "Android Back from level select returns home")
+	home_view = app.current_view
+	home_view._handle_pointer(home_view._header_vault_center())
+	await process_frame
+	t.check(app.current_view.vault_mode, "home Vault opens Vault screen")
+	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	t.check(app.current_view.has_method("_home_play_rect"), "Android Back from Vault opened at home returns home")
+	home_view = app.current_view
+	home_view._handle_pointer(home_view._header_levels_center())
+	await process_frame
+	t.check(not app.current_view.has_method("_home_play_rect") and not app.current_view.vault_mode, "home Levels opens level select")
+	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	t.check(app.current_view.has_method("_home_play_rect"), "Android Back again returns home")
+	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
 
 
 func _test_level_select_and_progression() -> void:

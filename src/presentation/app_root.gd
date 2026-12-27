@@ -9,6 +9,7 @@ const Palette = preload("res://src/themes/default_palette.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
+const HomeView = preload("res://src/presentation/home_view.gd")
 const LevelLoadingView = preload("res://src/presentation/loading_view.gd")
 const GameState = preload("res://src/core/game_state.gd")
 
@@ -46,7 +47,7 @@ func _ready() -> void:
 		push_error("AppRoot catalog failed: " + str(catalog.errors))
 		return
 	progression = Progression.new(catalog, save_store)
-	_show_level_select()
+	_show_home()
 
 
 func _process(delta: float) -> void:
@@ -69,6 +70,26 @@ func _clear_current() -> void:
 	level_screen = null
 
 
+func _show_home() -> void:
+	_open_serial += 1
+	_clear_current()
+	active_level_id = ""
+	var view = HomeView.new()
+	current_view = view
+	add_child(view)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	view.bind(catalog, progression, false, save_store, audio_service)
+	view.play_requested.connect(_show_level_select)
+	view.levels_requested.connect(_show_level_select)
+	view.vault_requested.connect(_show_vault.bind("home"))
+	view.idle_timeout.connect(_show_demo.bind("home"))
+	view.exit_requested.connect(_on_exit_requested)
+
+
+func _on_exit_requested() -> void:
+	get_tree().quit()
+
+
 func _show_level_select() -> void:
 	_open_serial += 1
 	_clear_current()
@@ -79,11 +100,13 @@ func _show_level_select() -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.bind(catalog, progression, false, save_store, audio_service)
 	view.level_selected.connect(_open_level)
-	view.vault_requested.connect(_show_vault)
-	view.idle_timeout.connect(_show_demo)
+	view.vault_requested.connect(_show_vault.bind("levels"))
+	view.back_requested.connect(_show_home)
+	view.home_requested.connect(_show_home)
+	view.idle_timeout.connect(_show_demo.bind("levels"))
 
 
-func _show_vault() -> void:
+func _show_vault(back_to: String = "home") -> void:
 	_open_serial += 1
 	_clear_current()
 	active_level_id = ""
@@ -93,8 +116,16 @@ func _show_vault() -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.bind(catalog, progression, true, save_store, audio_service)
 	view.level_selected.connect(_open_level)
-	view.back_requested.connect(_show_level_select)
-	view.idle_timeout.connect(_show_demo)
+	view.back_requested.connect(_on_vault_back.bind(back_to))
+	view.home_requested.connect(_show_home)
+	view.idle_timeout.connect(_show_demo.bind(back_to))
+
+
+func _on_vault_back(back_to: String) -> void:
+	if back_to == "home":
+		_show_home()
+	else:
+		_show_level_select()
 
 
 func _open_level(level_id: String) -> void:
@@ -130,12 +161,12 @@ func _open_level(level_id: String) -> void:
 	scene.run_finished.connect(_on_run_finished.bind(level_id))
 	scene.next_level_requested.connect(_open_level)
 	scene.level_select_requested.connect(_show_level_select)
-	scene.vault_screen_requested.connect(_show_vault)
+	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
-	scene.idle_timeout.connect(_show_demo)
+	scene.idle_timeout.connect(_show_demo.bind("levels"))
 
 
-func _show_demo() -> void:
+func _show_demo(origin: String = "levels") -> void:
 	## Solver-driven attract/auto-play mode triggered by level-select idleness:
 	## plays level-0001 using the exact witness with no save/progress/score
 	## writes; player can exit at any time via Android Back/restart/settings.
@@ -162,10 +193,19 @@ func _show_demo() -> void:
 	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scene.run_finished.connect(_on_run_finished.bind(demo_id))
 	scene.next_level_requested.connect(_open_level)
-	scene.level_select_requested.connect(_show_level_select)
-	scene.vault_screen_requested.connect(_show_vault)
+	scene.level_select_requested.connect(_on_demo_exit.bind(origin))
+	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
-	scene.idle_timeout.connect(_show_demo)
+	scene.idle_timeout.connect(_show_demo.bind(origin))
+
+
+func _on_demo_exit(origin: String) -> void:
+	if level_screen != null and is_instance_valid(level_screen) and not level_screen.demo_mode:
+		_show_level_select()
+	elif origin == "home":
+		_show_home()
+	else:
+		_show_level_select()
 
 
 func _on_run_finished(outcome: int, level_id: String) -> void:
