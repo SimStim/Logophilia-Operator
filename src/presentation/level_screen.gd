@@ -9,6 +9,7 @@ const VehicleTypes = preload("res://src/core/vehicle_types.gd")
 const GameState = preload("res://src/core/game_state.gd")
 const Core = preload("res://src/core/core.gd")
 const Solver = preload("res://src/core/solver.gd")
+const StoredSolutions = preload("res://src/core/stored_solutions.gd")
 const RunTimer = preload("res://src/app/run_timer.gd")
 const Scoring = preload("res://src/app/scoring.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
@@ -112,6 +113,7 @@ var auto_resolution_count: int = 0
 var level: RefCounted = null
 var state: RefCounted = null
 var solver_cache: Dictionary = {}
+var solution_tracker: Dictionary = {}
 var run_timer: RefCounted = null
 var mode: String = UI.READY
 var run_outcome: int = GameState.OUTCOME_ONGOING
@@ -216,6 +218,7 @@ func _load_level() -> void:
 		return
 	level = parsed["level"]
 	solver_cache = Core.new_solver_cache()
+	solution_tracker = StoredSolutions.new_tracker(level)
 
 	board_view = BoardView.new()
 	add_child(board_view)
@@ -1162,6 +1165,7 @@ func _restart_level() -> void:
 	overlay_view.vault_target_rect = Rect2()
 	overlay_view.vault_progress = 0.0
 	_clear_hint_visuals(true)
+	solution_tracker = StoredSolutions.new_tracker(level)
 	mode = UI.READY
 	var initial = Core.initial_state(level)
 	_apply_state_to_view(initial)
@@ -1869,10 +1873,15 @@ func _start_demo_playback(serial: int) -> void:
 				need_between_delay = false
 				if not demo_mode or not _auto_play_active or serial != _demo_playback_serial:
 					return
-			var wit: Array[String] = Solver.witness(level, state, solver_cache)
-			if wit.is_empty():
+			var next_vid: String = ""
+			if StoredSolutions.has_stored(level):
+				next_vid = StoredSolutions.next_witness_step(level, state)
+			else:
+				var wit: Array[String] = Solver.witness(level, state, solver_cache)
+				if not wit.is_empty():
+					next_vid = str(wit[0])
+			if next_vid == "":
 				break
-			var next_vid: String = str(wit[0])
 			if not await _demo_highlight_before_dispatch(next_vid, serial):
 				if not demo_mode or not _auto_play_active or serial != _demo_playback_serial:
 					return
@@ -1927,7 +1936,7 @@ func request_dispatch(vehicle_id: String) -> void:
 	# candidate state: the player may still dispatch garage buses manually while
 	# animations play. Auto-resolution is decided only at steady idle state in
 	# `_maybe_start_auto_resolution`.
-	var result = Core.apply_action(level, previous_state, vehicle_id, {"solver_cache": solver_cache, "auto_finish": false})
+	var result = Core.apply_action(level, previous_state, vehicle_id, {"solver_cache": solver_cache, "solution_tracker": solution_tracker, "auto_finish": false})
 	var solver_usec: int = Time.get_ticks_usec() - solver_t0
 	if perf_probe_enabled:
 		print("OPERATOR_PERF action vehicle=%s ok=%s outcome=%s usec=%d cache_winnable=%d" % [
@@ -1977,7 +1986,11 @@ func request_hint() -> Dictionary:
 	last_frank_call = {"ok": false, "vehicle_id": "", "quip": "", "reason": "not_ready"}
 	if demo_mode or (mode != UI.READY and mode != UI.RESOLVING) or _feedback_busy or _pending_terminal_outcome != -1 or level == null or state == null or run_outcome != GameState.OUTCOME_ONGOING or state.outcome != GameState.OUTCOME_ONGOING:
 		return last_frank_call
-	var next: Dictionary = Solver.next_winning_action(level, state, solver_cache)
+	var next: Dictionary
+	if StoredSolutions.has_stored(level):
+		next = StoredSolutions.next_winning_action(level, state, solution_tracker)
+	else:
+		next = Solver.next_winning_action(level, state, solver_cache)
 	var quip: String = _frank_quips.next_quip() if _frank_quips != null else ""
 	_frank_serial += 1
 	var serial: int = _frank_serial

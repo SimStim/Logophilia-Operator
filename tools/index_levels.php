@@ -200,7 +200,11 @@ foreach ($staged as $tmpPath) {
     @unlink($tmpPath);
 }
 
-// Update pack manifests: keep each pack's covered levels in the new index order.
+// Update pack manifests: membership follows each level's old ID (never a new
+// ID that happens to match an old pack entry), and newly generated levels that
+// are not yet covered by any pack are added to every pack in the new order.
+$packDocs = [];
+$coveredAnyOld = [];
 foreach ($packPaths as $packPath) {
     if (!is_file($packPath)) {
         continue;
@@ -209,10 +213,22 @@ foreach ($packPaths as $packPath) {
     if (!is_array($pack) || !isset($pack['levels']) || !is_array($pack['levels'])) {
         continue;
     }
+    $packDocs[] = ['path' => $packPath, 'data' => $pack];
+    foreach ($pack['levels'] as $packLevelId) {
+        $oldId = (string)$packLevelId;
+        if (isset($oldToNew[$oldId])) {
+            $coveredAnyOld[$oldId] = true;
+        }
+    }
+}
+foreach ($packDocs as $packEntry) {
+    $packPath = (string)$packEntry['path'];
+    $pack = $packEntry['data'];
     $coveredOld = array_fill_keys(array_map('strval', $pack['levels']), true);
     $newLevels = [];
     foreach ($levels as $level) {
-        if (isset($coveredOld[$level['oldId']]) || isset($coveredOld[$level['newId']])) {
+        $oldId = $level['oldId'];
+        if (isset($coveredOld[$oldId]) || !isset($coveredAnyOld[$oldId])) {
             $newLevels[] = $level['newId'];
         }
     }

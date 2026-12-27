@@ -106,7 +106,7 @@ func _migrate(raw: Dictionary) -> Dictionary:
 		for key in SETTING_KEYS:
 			if s.has(key):
 				out["settings"][key] = bool(s[key])
-		# Volumes are 0..100 in 10% steps; fresh defaults are sound 20%, music 10%.
+		# Volumes are 0..100 in 10% steps; fresh defaults are sound 10%, music 20%.
 		# Migrate legacy bool sound/music settings (true -> 100, false -> 0) when
 		# volumes are absent; older 25% steps snap to the nearest 10% step.
 		for volume_key in VOLUME_SETTING_KEYS:

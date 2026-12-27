@@ -759,8 +759,8 @@ func _test_save_and_settings() -> void:
 	var screen2 = await _spawn_screen(clock, true, save_path)
 	t.eq(screen2.best_score, win_score, "reload restores saved best score")
 	t.eq(bool(screen2.level_record.get("solved", false)), true, "reload restores solved status")
-	t.eq(screen2.overlay_view.settings_sound_volume, 20, "default sound volume shown")
-	t.eq(screen2.overlay_view.settings_music_volume, 10, "default music volume shown")
+	t.eq(screen2.overlay_view.settings_sound_volume, 10, "default sound volume shown")
+	t.eq(screen2.overlay_view.settings_music_volume, 20, "default music volume shown")
 	t.eq(screen2.overlay_view.settings_font_scale_index, 2, "default font scale Normal shown")
 	t.eq(screen2.overlay_view.settings_auto_play, true, "default auto play on idle setting shown")
 	t.eq(screen2.overlay_view.settings_theme, "system", "default theme setting shown")
@@ -1484,8 +1484,8 @@ func _test_call_frank_and_scoring() -> void:
 	t.check(screen._frank_billboard_at(billboard.get_center()), "billboard is the Call Frank hit target")
 	t.check(not screen.overlay_view.has_method("_hud_frank_center"), "no Call Frank button in top HUD")
 	t.check(screen.audio_service != null, "audio service attached to level screen")
-	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.10)), "default music 10% plays at linear 0.10 dB")
-	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, linear_to_db(0.20)), "default SFX 20% play at linear 0.20 dB")
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.20)), "default music 20% plays at linear 0.20 dB")
+	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, linear_to_db(0.10)), "default SFX 10% play at linear 0.10 dB")
 	# Call Frank on the initial READY state via the billboard: proven winning
 	# move, no state/timer change.
 	var key_before: String = Core.canonical_key(level, screen.state)

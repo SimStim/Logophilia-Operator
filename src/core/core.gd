@@ -1,12 +1,15 @@
 extends RefCounted
 ## Public core-rules facade shared by runtime, solver, validator and tests.
-## Adds exact-solver early-doom evaluation on top of Rules structural outcomes.
+## Adds early-doom evaluation on top of Rules structural outcomes: stored
+## solution lookup for new generated levels, exact solver fallback for legacy
+## levels/fixtures without stored solution metadata.
 
 const LevelDef = preload("res://src/core/level_def.gd")
 const GameState = preload("res://src/core/game_state.gd")
 const ActionResult = preload("res://src/core/action_result.gd")
 const Rules = preload("res://src/core/rules.gd")
 const Solver = preload("res://src/core/solver.gd")
+const StoredSolutions = preload("res://src/core/stored_solutions.gd")
 
 
 static func initial_state(level: LevelDef) -> GameState:
@@ -45,16 +48,22 @@ static func auto_finish(level: LevelDef, state: GameState) -> ActionResult:
 	return Rules.auto_finish(level, state)
 
 
+static func _is_winnable(level: LevelDef, state: GameState, options: Dictionary) -> bool:
+	if StoredSolutions.has_stored(level):
+		return StoredSolutions.is_winnable(level, state, options.get("solution_tracker", null))
+	return Solver.is_winnable(level, state, options.get("solver_cache", null))
+
+
 static func evaluate_outcome(level: LevelDef, state: GameState, options: Dictionary = {}) -> int:
-	## Exact outcome order at rest: win -> auto-finish trigger -> immediate
-	## deadlock -> exact-solver early doom -> ongoing. Does not mutate state.
+	## Outcome order at rest: win -> auto-finish trigger -> immediate deadlock
+	## -> early doom -> ongoing. Does not mutate state. Early doom uses the
+	## stored solution set when present (or the run tracker in options).
 	var structural: int = Rules.evaluate_outcome(level, state, options)
 	if structural != GameState.OUTCOME_ONGOING:
 		return structural
 	if not bool(options.get("early_doom", true)):
 		return structural
-	var cache: Variant = options.get("solver_cache", null)
-	if not Solver.is_winnable(level, state, cache):
+	if not _is_winnable(level, state, options):
 		return GameState.OUTCOME_DOOMED_LOSS
 	return GameState.OUTCOME_ONGOING
 
@@ -63,14 +72,17 @@ static func apply_action(level: LevelDef, state: GameState, vehicle_id: String, 
 	## Full runtime transition: raw rules dispatch + outcome order
 	## (win -> auto-finish trigger -> immediate deadlock -> early doom).
 	## options: auto_finish (default true), early_doom (default true),
-	## solver_cache (optional Dictionary shared across actions).
+	## solver_cache (legacy levels), solution_tracker (stored-solution levels).
 	var result: ActionResult = Rules.apply_action(level, state, vehicle_id, options)
 	if not result.ok:
 		return result
 	var early_doom_enabled: bool = bool(options.get("early_doom", true))
+	var stored: bool = StoredSolutions.has_stored(level)
+	var tracker: Variant = options.get("solution_tracker", null)
+	if stored:
+		StoredSolutions.advance_tracker(tracker, level.vehicle_index(vehicle_id))
 	if result.outcome == GameState.OUTCOME_ONGOING and early_doom_enabled:
-		var cache: Variant = options.get("solver_cache", null)
-		if not Solver.is_winnable(level, result.state_after, cache):
+		if not _is_winnable(level, result.state_after, options):
 			result.state_after.outcome = GameState.OUTCOME_DOOMED_LOSS
 			result.outcome = GameState.OUTCOME_DOOMED_LOSS
 			result.events.append(Rules.make_outcome_changed_event(GameState.OUTCOME_ONGOING, GameState.OUTCOME_DOOMED_LOSS))

@@ -322,7 +322,7 @@ The scoring algorithm is finalized as follows and implemented in Milestone 5 (`s
   - `scoreVersion`
 - Individual scoring factors do not need to be persisted.
 - Per-level-content best score and solved status are saved locally (clean/hinted bests separate); online sync is a later, paid-edition, offline-first enhancement. Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
-- `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages in 10% steps (0, 10, …, 100); fresh-install defaults are Sound 20% / Music 10%, older 25% step values snap to the nearest 10% step, and legacy bool settings map `true`→100 / `false`→0. `fontScale` (TeX-like 0.694/0.83/1.0/1.2/1.44) and `theme` (`system`/`light`/`dark`/`c64`/`zx`) are also persisted; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
+- `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages in 10% steps (0, 10, …, 100); fresh-install defaults are Sound 10% / Music 20%, older 25% step values snap to the nearest 10% step, and legacy bool settings map `true`→100 / `false`→0. `fontScale` (TeX-like 0.694/0.83/1.0/1.2/1.44) and `theme` (`system`/`light`/`dark`/`c64`/`zx`) are also persisted; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
 
 ---
 

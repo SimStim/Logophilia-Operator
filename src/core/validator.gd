@@ -192,6 +192,10 @@ static func _validate_solver_metadata(level: LevelDef, initial: GameState, solut
 	elif not bool(meta["winnable"]):
 		errors.append("solver.winnable must be true for a shipped level")
 
+	if meta.has("solutionFormat") or meta.has("allWinnable") or meta.has("solutions"):
+		_validate_stored_solver_metadata(level, initial, errors, warnings)
+		return
+
 	var fresh = Solver.solve(level, initial, {"solution_cap": solution_cap})
 	if not fresh.winnable:
 		errors.append("level is not winnable under rulesVersion %d" % level.rules_version)
@@ -238,3 +242,147 @@ static func _validate_solver_metadata(level: LevelDef, initial: GameState, solut
 			var losing_states: int = int(stored_metrics.get("losingStates", 0))
 			if losing_states <= 0:
 				warnings.append("non-common level has losingStates == 0")
+
+
+static func _is_decimal_string(value: String) -> bool:
+	if value.is_empty():
+		return false
+	for i in range(value.length()):
+		var code: int = value.unicode_at(i)
+		if code < 48 or code > 57:
+			return false
+	return true
+
+
+static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState, errors: Array[String], warnings: Array[String]) -> void:
+	## New offline-solution format: validate stored witness/solution replay and
+	## metadata consistency without recomputing the exact solver. Non-allWinnable
+	## levels must carry the complete (non-capped) winning sequence set;
+	## allWinnable levels may omit it when capped (witness + flag suffice).
+	var meta: Dictionary = level.solver_metadata
+	if str(meta.get("solutionFormat", "")) != "vehicle_indices_v1":
+		errors.append("solver.solutionFormat must be 'vehicle_indices_v1'")
+
+	if not meta.has("allWinnable") or typeof(meta["allWinnable"]) != TYPE_BOOL:
+		errors.append("solver.allWinnable must be a boolean")
+		return
+	var all_winnable: bool = bool(meta["allWinnable"])
+
+	var count_string: String = ""
+	var count_valid: bool = false
+	if not meta.has("solutionCount") or typeof(meta["solutionCount"]) != TYPE_STRING:
+		errors.append("solver.solutionCount must be a decimal string")
+	else:
+		count_string = str(meta["solutionCount"])
+		count_valid = _is_decimal_string(count_string)
+		if not count_valid:
+			errors.append("solver.solutionCount must be a decimal string")
+
+	var capped: bool = false
+	if not meta.has("solutionCountCapped") or typeof(meta["solutionCountCapped"]) != TYPE_BOOL:
+		errors.append("solver.solutionCountCapped must be a boolean")
+	else:
+		capped = bool(meta["solutionCountCapped"])
+
+	if not meta.has("solutions") or typeof(meta["solutions"]) != TYPE_ARRAY:
+		errors.append("solver.solutions must be an array of vehicle-index sequences")
+		return
+	var solutions: Array = meta["solutions"]
+
+	# Replay every stored sequence through the rules core (auto-finish/early
+	# doom disabled) and reject malformed, illegal, incomplete or duplicate sets.
+	var vehicle_count: int = level.vehicles.size()
+	var seen_sequences: Dictionary = {}
+	for solution_index in range(solutions.size()):
+		var raw_seq: Variant = solutions[solution_index]
+		if typeof(raw_seq) != TYPE_ARRAY:
+			errors.append("solver.solutions[%d] must be an array of vehicle indices" % solution_index)
+			continue
+		var seq: Array = raw_seq
+		if seq.size() != vehicle_count:
+			errors.append(
+				"solver.solutions[%d] length %d does not equal vehicle count %d"
+				% [solution_index, seq.size(), vehicle_count]
+			)
+			continue
+		var replay_state: GameState = initial
+		var replay_ok: bool = true
+		var key_parts: Array[String] = []
+		for step in range(seq.size()):
+			var raw_idx: Variant = seq[step]
+			if typeof(raw_idx) != TYPE_INT:
+				errors.append("solver.solutions[%d][%d] must be an integer" % [solution_index, step])
+				replay_ok = false
+				break
+			var idx: int = int(raw_idx)
+			if idx < 0 or idx >= vehicle_count:
+				errors.append("solver.solutions[%d][%d] index %d out of range" % [solution_index, step, idx])
+				replay_ok = false
+				break
+			var child: GameState = Rules.dispatch_fast(level, replay_state, idx)
+			if child == null:
+				errors.append("solver.solutions[%d] illegal dispatch at step %d (index %d)" % [solution_index, step, idx])
+				replay_ok = false
+				break
+			replay_state = child
+			key_parts.append(str(idx))
+		if not replay_ok:
+			continue
+		if not replay_state.is_won():
+			errors.append("solver.solutions[%d] did not end in WIN" % solution_index)
+			continue
+		var seq_key: String = ",".join(key_parts)
+		if seen_sequences.has(seq_key):
+			errors.append("solver.solutions[%d] duplicates an earlier sequence" % solution_index)
+			continue
+		seen_sequences[seq_key] = true
+
+	if capped:
+		if not all_winnable:
+			errors.append("solver.solutionCountCapped true is only valid for allWinnable levels")
+		if not solutions.is_empty():
+			errors.append("solver.solutions must be empty when solutionCountCapped is true")
+	else:
+		if not all_winnable and solutions.is_empty():
+			errors.append("non-allWinnable level requires the complete solver.solutions list")
+		if count_valid and count_string != str(solutions.size()):
+			errors.append(
+				"solver.solutionCount stored %s differs from stored solutions length %d"
+				% [count_string, solutions.size()]
+			)
+
+	if not meta.has("metrics") or typeof(meta["metrics"]) != TYPE_DICTIONARY:
+		errors.append("solver.metrics must be an object")
+		return
+	var stored_metrics: Dictionary = meta["metrics"]
+	var required_metrics: Array[String] = [
+		"legalFirstMoves", "winningFirstMoves", "losingFirstMoves",
+		"reachableStates", "winningStates", "losingStates",
+		"decisionStates", "forcedStates", "trapStates",
+		"autoFinishStates", "maxSolutionDepth",
+	]
+	var metrics_valid: bool = true
+	for metric_key in required_metrics:
+		if not stored_metrics.has(metric_key):
+			errors.append("solver.metrics missing '%s'" % metric_key)
+			metrics_valid = false
+		elif typeof(stored_metrics[metric_key]) != TYPE_INT:
+			errors.append("solver.metrics.%s must be an integer" % metric_key)
+			metrics_valid = false
+	if metrics_valid:
+		var legal_first: int = int(stored_metrics["legalFirstMoves"])
+		var winning_first: int = int(stored_metrics["winningFirstMoves"])
+		var losing_first: int = int(stored_metrics["losingFirstMoves"])
+		var reachable: int = int(stored_metrics["reachableStates"])
+		var winning: int = int(stored_metrics["winningStates"])
+		var losing: int = int(stored_metrics["losingStates"])
+		if legal_first != winning_first + losing_first:
+			errors.append("solver.metrics legalFirstMoves does not equal winningFirstMoves + losingFirstMoves")
+		if winning + losing != reachable:
+			errors.append("solver.metrics winningStates + losingStates does not equal reachableStates")
+		if all_winnable and losing != 0:
+			errors.append("solver.allWinnable true requires metrics.losingStates == 0")
+		if not all_winnable and losing <= 0:
+			errors.append("solver.allWinnable false requires metrics.losingStates > 0")
+	if level.tier != "common" and all_winnable:
+		warnings.append("non-common level has losingStates == 0")

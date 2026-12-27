@@ -35,6 +35,7 @@ var all_vehicles_mask: int = 0
 
 var content_hash_stored: String = ""
 var solver_metadata: Dictionary = {}
+var solution_runtime_cache: Dictionary = {}
 
 
 func _init() -> void:
