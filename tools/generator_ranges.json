@@ -13,11 +13,11 @@
     "splits": ["chunks", "interleave"]
   },
   "layout": {
-    "max_attempts": 40,
+    "max_attempts": 100,
     "placement_attempts": 220,
     "require_some_blocked": true
   },
-  "waitingCandidates": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+  "waitingCandidates": [10, 14, 18, 22, 26, 30],
   "maxSolutions": 5000,
   "maxReachableStates": 100000
 }

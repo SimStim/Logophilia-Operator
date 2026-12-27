@@ -1,0 +1,245 @@
+{
+  "colors": [
+    "green",
+    "yellow",
+    "purple",
+    "red",
+    "blue"
+  ],
+  "contentHash": "33cd98c735b0da755a00d307443aef82e2118e19a01d317e64a7a04760640f25",
+  "feed": {
+    "pattern": [
+      0,
+      1
+    ],
+    "queues": [
+      [
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "green",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow"
+      ],
+      [
+        "yellow",
+        "yellow",
+        "yellow",
+        "yellow",
+        "purple",
+        "purple",
+        "purple",
+        "purple",
+        "purple",
+        "purple",
+        "purple",
+        "purple",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue"
+      ]
+    ]
+  },
+  "garage": {
+    "height": 718,
+    "width": 1105
+  },
+  "id": "level-0117",
+  "parkingBays": 6,
+  "rulesVersion": 2,
+  "schemaVersion": 2,
+  "solver": {
+    "allWinnable": true,
+    "metrics": {
+      "autoFinishStates": 1487,
+      "decisionStates": 2354,
+      "forcedStates": 268,
+      "legalFirstMoves": 7,
+      "losingFirstMoves": 0,
+      "losingStates": 0,
+      "maxSolutionDepth": 8,
+      "reachableStates": 2355,
+      "trapStates": 0,
+      "winningFirstMoves": 7,
+      "winningStates": 2355
+    },
+    "solutionCount": "5000",
+    "solutionCountCapped": true,
+    "solutionFormat": "vehicle_indices_v1",
+    "solutions": [],
+    "solvedWithRulesVersion": 2,
+    "winnable": true,
+    "witness": [
+      "v0",
+      "v1",
+      "v2",
+      "v3",
+      "v4",
+      "v5",
+      "v6",
+      "v7"
+    ]
+  },
+  "tier": "rare",
+  "title": "Level 0081",
+  "vehicles": [
+    {
+      "capacity": 4,
+      "color": "purple",
+      "exitPaths": [],
+      "id": "v0",
+      "pose": {
+        "angle": 352,
+        "length": 170,
+        "width": 75,
+        "x": 679,
+        "y": 319
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 16,
+      "color": "green",
+      "exitPaths": [],
+      "id": "v1",
+      "pose": {
+        "angle": 258,
+        "length": 290,
+        "width": 100,
+        "x": 1000,
+        "y": 516
+      },
+      "type": "long_bus"
+    },
+    {
+      "capacity": 4,
+      "color": "blue",
+      "exitPaths": [],
+      "id": "v2",
+      "pose": {
+        "angle": 129,
+        "length": 170,
+        "width": 75,
+        "x": 181,
+        "y": 348
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "purple",
+      "exitPaths": [],
+      "id": "v3",
+      "pose": {
+        "angle": 288,
+        "length": 170,
+        "width": 75,
+        "x": 345,
+        "y": 404
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "blue",
+      "exitPaths": [],
+      "id": "v4",
+      "pose": {
+        "angle": 126,
+        "length": 170,
+        "width": 75,
+        "x": 603,
+        "y": 622
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 16,
+      "color": "yellow",
+      "exitPaths": [],
+      "id": "v5",
+      "pose": {
+        "angle": 106,
+        "length": 290,
+        "width": 100,
+        "x": 520,
+        "y": 298
+      },
+      "type": "long_bus"
+    },
+    {
+      "capacity": 4,
+      "color": "yellow",
+      "exitPaths": [],
+      "id": "v6",
+      "pose": {
+        "angle": 196,
+        "length": 170,
+        "width": 75,
+        "x": 297,
+        "y": 535
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 12,
+      "color": "red",
+      "exitPaths": [
+        "v5"
+      ],
+      "id": "v7",
+      "pose": {
+        "angle": 354,
+        "length": 250,
+        "width": 95,
+        "x": 211,
+        "y": 161
+      },
+      "type": "coaster"
+    }
+  ],
+  "waitingSlots": 16
+}
