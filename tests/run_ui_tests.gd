@@ -128,6 +128,36 @@ func _audio_stream_peak(stream: AudioStreamWAV) -> float:
 	return peak
 
 
+func _find_doomed_catalog_action(app: Control) -> Dictionary:
+	## Pick a shipped non-all-winnable level with a losing opening move (for
+	## the fail-overlay vault flow) without hardcoding an old campaign level id.
+	if app == null or app.catalog == null:
+		return {}
+	var count: int = app.catalog.count()
+	for i in range(count - 1):
+		var entry: Dictionary = app.catalog.level_entry_at(i)
+		var lid: String = str(entry.get("id", ""))
+		if app.progression != null and (app.progression.is_vaulted(lid) or app.progression.is_solved(lid)):
+			continue
+		var parsed: Dictionary = LevelDef.from_file(str(entry.get("path", "")), {})
+		if not bool(parsed.get("ok", false)):
+			continue
+		var lv = parsed["level"]
+		if bool(lv.solver_metadata.get("allWinnable", false)):
+			continue
+		var initial = Core.initial_state(lv)
+		for vid in Rules.legal_actions(lv, initial):
+			var res = Core.apply_action(lv, initial, vid, {"auto_finish": false})
+			if res.outcome == GameState.OUTCOME_DOOMED_LOSS:
+				var next_entry: Dictionary = app.catalog.level_entry_at(i + 1)
+				return {
+					"id": lid,
+					"action": vid,
+					"next_id": str(next_entry.get("id", "")),
+				}
+	return {}
+
+
 func _expected_after(level: RefCounted, state: RefCounted, vid: String, cache: Dictionary) -> Dictionary:
 	var result = Core.apply_action(level, state, vid, {"solver_cache": cache})
 	if not result.ok:
@@ -983,7 +1013,7 @@ func _test_home_screen_and_back() -> void:
 	var home_view = app.current_view
 	home_view._handle_pointer(home_view._home_play_rect().get_center())
 	await process_frame
-	t.eq(app.current_view.card_count(), 25, "home Play opens level select")
+	t.eq(app.current_view.card_count(), app.catalog.count(), "home Play opens level select")
 	t.check(not app.current_view.has_method("_header_home_center"), "level select has no centered Home icon")
 	var select_title_center: Vector2 = AppHeader.title_rect(app.current_view.size).get_center()
 	t.eq(app.current_view.button_at(select_title_center), "home", "level select app name acts as Home hit")
@@ -1078,12 +1108,16 @@ func _test_level_select_and_progression() -> void:
 	var select_view = app.current_view
 	t.check(select_view != null, "app starts on level select screen")
 	t.eq(select_view.vault_mode, false, "level select main mode")
-	t.eq(select_view.card_count(), 25, "level select shows 25 campaign cards")
+	t.eq(select_view.card_count(), app.catalog.count(), "level select shows all campaign cards")
 	t.eq(str(select_view.display_entry(0)["id"]), "level-0001", "first card is level-0001")
 	t.eq(str(select_view.display_entry(1)["id"]), "level-0002", "second card is level-0002")
 	t.check(app.progression.is_unlocked("level-0001"), "first level unlocked on select")
 	t.check(not app.progression.is_unlocked("level-0002"), "second level locked initially")
-	t.check(select_view.tier_entry_count() == 5, "Common category holds 5 levels")
+	var common_count: int = 0
+	for ci in range(app.catalog.count()):
+		if str(app.catalog.level_entry_at(ci).get("tier", "")) == "common":
+			common_count += 1
+	t.check(select_view.tier_entry_count() == common_count, "Common category holds all common levels")
 	t.check(select_view._header_vault_center().y > float(select_view._metrics()["title_h"]), "level select menu sits below title line")
 	# Persistent top bar: Vault top-left, Levels, About, Settings; no demo icon.
 	t.eq(select_view.button_at(select_view._header_vault_center()), "vault", "level select Vault top-left hit")
@@ -1164,7 +1198,7 @@ func _test_level_select_and_progression() -> void:
 	t.check(app.current_view != null and not (app.current_view is Control and app.current_view == screen2), "forfeit returns to level select")
 	t.eq(app.active_level_id, "", "active level cleared on select")
 	var select2 = app.current_view
-	t.eq(select2.card_count(), 25, "explorer still shows all 25 levels")
+	t.eq(select2.card_count(), app.catalog.count(), "explorer still shows all levels")
 	t.check(app.progression.is_solved("level-0001"), "level-0001 remains solved after forfeit")
 	t.check(app.save_store.has_level_record(app.catalog.level_hash("level-0001")), "win saved under contentHash")
 	t.check(not app.save_store.has_level_record("level-0001"), "win not saved under level id/file name")
@@ -1230,13 +1264,21 @@ func _test_level_select_scrolling() -> void:
 	var catalog = load("res://src/app/level_catalog.gd").new("free")
 	var store = load("res://src/app/save_store.gd").new(save_path2)
 	store.load_save()
-	for lid2 in ["level-0001", "level-0002", "level-0003", "level-0004", "level-0005"]:
-		store.record_win(catalog.level_hash(lid2), 1000, 2, 2, false)
+	for ci2 in range(catalog.count()):
+		var ce: Dictionary = catalog.level_entry_at(ci2)
+		if str(ce.get("tier", "")) == "common":
+			store.record_win(catalog.level_hash(str(ce["id"])), 1000, 2, 2, false)
 	var app2 = await _spawn_app(save_path2)
 	var select_next = app2.current_view
 	t.eq(select_next.selected_tier, "uncommon", "explorer auto-selects tier containing next playable level")
 	var next_entry: Dictionary = select_next._next_playable_entry_in_tier("uncommon")
-	t.eq(str(next_entry.get("id", "")), "level-0006", "next playable after finished tier is level-0006")
+	var first_uncommon_id: String = ""
+	for ci3 in range(catalog.count()):
+		var ce3: Dictionary = catalog.level_entry_at(ci3)
+		if str(ce3.get("tier", "")) == "uncommon":
+			first_uncommon_id = str(ce3["id"])
+			break
+	t.eq(str(next_entry.get("id", "")), first_uncommon_id, "next playable after finished tier is first uncommon level")
 	var next_rect: Rect2 = select_next.card_rect_for_index(0)
 	t.check(next_rect.position.y >= float(select_next._metrics()["grid_y"]) - 0.01,
 		"auto-selected next level is in view")
@@ -1290,7 +1332,7 @@ func _test_vault_flow() -> void:
 	await process_frame
 	var select_back = app.current_view
 	t.eq(select_back.vault_mode, false, "Levels returns to main select")
-	t.eq(select_back.card_count(), 25, "explorer shows all levels")
+	t.eq(select_back.card_count(), app.catalog.count(), "explorer shows all levels")
 	# Vault-door image on the level page sends the current level into Vault.
 	app._open_level("level-0001")
 	await _wait_level_screen(app)
@@ -1339,7 +1381,7 @@ func _test_vault_flow() -> void:
 	await process_frame
 	var select2 = app.current_view
 	t.eq(select2.vault_mode, false, "Levels button returns from Vault to level select")
-	t.eq(select2.card_count(), 25, "explorer keeps vaulted level visible")
+	t.eq(select2.card_count(), app.catalog.count(), "explorer keeps vaulted level visible")
 	var vaulted_card_index: int = -1
 	var page_entries: Array = select2.tier_entries()
 	for i in range(page_entries.size()):
@@ -1373,24 +1415,30 @@ func _test_vault_flow() -> void:
 	await process_frame
 	t.check(app.current_view != null and app.active_level_id == "", "win back returns to level select")
 	var select3 = app.current_view
-	t.eq(select3.card_count(), 25, "solved vaulted level back in explorer")
-	# Vault from fail overlay on a doomed branch.
-	app._open_level("level-0023")
+	t.eq(select3.card_count(), app.catalog.count(), "solved vaulted level back in explorer")
+	# Vault from fail overlay on a doomed branch (pick a current shipped level
+	# with a losing opening move dynamically).
+	var doomed: Dictionary = _find_doomed_catalog_action(app)
+	t.check(not doomed.is_empty(), "found a shipped level with a losing opening move")
+	var doomed_id: String = str(doomed.get("id", ""))
+	var doomed_action: String = str(doomed.get("action", ""))
+	var doomed_next_id: String = str(doomed.get("next_id", ""))
+	app._open_level(doomed_id)
 	await _wait_level_screen(app)
 	var fail_screen = app.level_screen
 	fail_screen.instant_animations = true
-	t.check(fail_screen != null, "opened level-0023 for fail vault test")
-	await fail_screen.request_dispatch("v4")
-	t.eq(fail_screen.mode, UI.DOOMED_LOSS, "level-0023 losing move reaches early doom")
+	t.check(fail_screen != null, "opened doomed level for fail vault test")
+	await fail_screen.request_dispatch(doomed_action)
+	t.eq(fail_screen.mode, UI.DOOMED_LOSS, "doomed level losing move reaches early doom")
 	var fail_door_center: Vector2 = fail_screen.board_view.vault_door_rect().get_center()
 	t.check(fail_screen._vault_door_at(fail_door_center), "fail vault-door hit area")
 	t.eq(fail_screen.overlay_view.button_at(fail_screen.overlay_view._hud_vault_center()), "vault", "fail top-bar vault active")
 	fail_screen._handle_pointer(fail_door_center)
 	await _wait_level_screen(app)
-	t.eq(app.active_level_id, "level-0024", "vault from fail loads next level")
+	t.eq(app.active_level_id, doomed_next_id, "vault from fail loads next level")
 	t.check(app.current_view != null and app.current_view == app.level_screen, "fail vault does not open Vault screen")
-	t.check(app.progression.is_vaulted("level-0023"), "fail-overlay vault sets vaulted")
-	t.check(not app.progression.is_solved("level-0023"), "fail-overlay vault not solved")
+	t.check(app.progression.is_vaulted(doomed_id), "fail-overlay vault sets vaulted")
+	t.check(not app.progression.is_solved(doomed_id), "fail-overlay vault not solved")
 	t.eq(app.progression.vault_count(), 1, "vaulted fail level counted")
 	# Top-bar Vault remains active during RESOLVING/AUTO_FINISHING.
 	app._open_level("level-0002")
@@ -1466,7 +1514,7 @@ func _test_all_vaulted_select() -> void:
 	var app = await _spawn_app(save_path)
 	var select_view = app.current_view
 	t.eq(select_view.vault_mode, false, "all-vaulted main select still shows")
-	t.eq(select_view.card_count(), 25, "explorer keeps all vaulted levels visible")
+	t.eq(select_view.card_count(), app.catalog.count(), "explorer keeps all vaulted levels visible")
 	t.eq(select_view.button_at(select_view._header_vault_center()), "vault", "all-vaulted vault button accessible")
 	select_view._handle_pointer(select_view.card_rect_for_index(0).get_center())
 	await process_frame
@@ -1474,7 +1522,7 @@ func _test_all_vaulted_select() -> void:
 	select_view._handle_pointer(select_view._header_vault_center())
 	await process_frame
 	t.eq(app.current_view.vault_mode, true, "all-vaulted opens Vault screen")
-	t.eq(app.current_view.card_count(), 25, "Vault screen lists all vaulted levels")
+	t.eq(app.current_view.card_count(), app.catalog.count(), "Vault screen lists all vaulted levels")
 	t.eq(app.current_view.button_at(app.current_view._header_vault_center()), "vault", "Vault top-left hit")
 	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
@@ -2007,6 +2055,7 @@ func _test_demo_mode() -> void:
 	t.check(bool(app.save_store.get_settings().get("autoPlay", false)), "auto play on idle defaults on")
 	t.check(not select_view.has_method("_header_demo_center"), "no demo icon anywhere on level select")
 	# Idle 15 seconds -> solver demo starts automatically.
+	select_view._reset_idle()
 	select_view._process(14.9)
 	t.check(app.current_view == select_view and app.level_screen == null, "no auto play before 15 seconds idle")
 	select_view._process(0.2)

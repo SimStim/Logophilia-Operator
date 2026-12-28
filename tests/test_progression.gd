@@ -6,13 +6,7 @@ const SaveStore = preload("res://src/app/save_store.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 
-const LEVEL_ORDER: Array[String] = [
-	"level-0001", "level-0002", "level-0003", "level-0004", "level-0005",
-	"level-0006", "level-0007", "level-0008", "level-0009", "level-0010",
-	"level-0011", "level-0012", "level-0013", "level-0014", "level-0015",
-	"level-0016", "level-0017", "level-0018", "level-0019", "level-0020",
-	"level-0021", "level-0022", "level-0023", "level-0024", "level-0025",
-]
+
 
 
 static func _cleanup(path: String) -> void:
@@ -71,30 +65,47 @@ static func run(t) -> void:
 	var catalog = LevelCatalog.new()
 	t.check(catalog.ok, "active catalog loads: " + str(catalog.errors))
 	t.eq(catalog.pack_id, "paid", "source tree selects highest-priority paid manifest")
-	t.eq(catalog.count(), 25, "catalog has 25 campaign levels")
+	var catalog_count: int = catalog.count()
+	t.check(catalog_count > 0, "catalog has campaign levels")
 	var seen_hashes: Dictionary = {}
-	for i in range(LEVEL_ORDER.size()):
+	var first_tier_ids: Dictionary = {}
+	var second_tier_ids: Dictionary = {}
+	var previous_id: String = ""
+	var previous_tier: String = ""
+	var closed_tiers: Dictionary = {}
+	for i in range(catalog_count):
 		var entry: Dictionary = catalog.level_entry_at(i)
-		t.eq(str(entry.get("id", "")), LEVEL_ORDER[i], "catalog order entry %d" % i)
-		t.check(FileAccess.file_exists(str(entry.get("path", ""))), "catalog entry file exists: %s" % LEVEL_ORDER[i])
+		var lid: String = str(entry.get("id", ""))
+		var tier: String = str(entry.get("tier", ""))
+		t.check(lid != "" and lid != previous_id, "catalog order entry %d has unique id" % i)
+		previous_id = lid
+		t.check(FileAccess.file_exists(str(entry.get("path", ""))), "catalog entry file exists: %s" % lid)
 		var entry_hash: String = str(entry.get("contentHash", ""))
-		t.eq(entry_hash.length(), 64, "catalog entry has 64-hex contentHash: %s" % LEVEL_ORDER[i])
-		t.check(not seen_hashes.has(entry_hash), "catalog contentHash unique: %s" % LEVEL_ORDER[i])
+		t.eq(entry_hash.length(), 64, "catalog entry has 64-hex contentHash: %s" % lid)
+		t.check(not seen_hashes.has(entry_hash), "catalog contentHash unique: %s" % lid)
 		seen_hashes[entry_hash] = true
-		t.eq(catalog.level_hash(LEVEL_ORDER[i]), entry_hash, "catalog level_hash lookup matches entry: %s" % LEVEL_ORDER[i])
+		t.eq(catalog.level_hash(lid), entry_hash, "catalog level_hash lookup matches entry: %s" % lid)
+		if not first_tier_ids.has(tier):
+			first_tier_ids[tier] = lid
+		elif not second_tier_ids.has(tier):
+			second_tier_ids[tier] = lid
+		# Pack entries are tier-grouped (each tier is one contiguous unlock path).
+		if tier != previous_tier and previous_tier != "":
+			closed_tiers[previous_tier] = true
+			t.check(not closed_tiers.has(tier),
+				"tiers are contiguous in catalog order: %s" % tier)
+		previous_tier = tier
 	var tier_counts: Dictionary = {}
-	for i2 in range(catalog.count()):
+	for i2 in range(catalog_count):
 		var e2: Dictionary = catalog.level_entry_at(i2)
 		tier_counts[str(e2["tier"])] = int(tier_counts.get(str(e2["tier"]), 0)) + 1
-	t.eq(int(tier_counts.get("common", 0)), 5, "catalog has 5 common levels")
-	t.eq(int(tier_counts.get("uncommon", 0)), 5, "catalog has 5 uncommon levels")
-	t.eq(int(tier_counts.get("rare", 0)), 5, "catalog has 5 rare levels")
-	t.eq(int(tier_counts.get("epic", 0)), 5, "catalog has 5 epic levels")
-	t.eq(int(tier_counts.get("legendary", 0)), 5, "catalog has 5 legendary levels")
+	t.eq(tier_counts.size(), 5, "catalog groups levels into five tiers")
+	for tier_name in ["common", "uncommon", "rare", "epic", "legendary"]:
+		t.check(int(tier_counts.get(tier_name, 0)) > 0, "catalog has %s levels" % tier_name)
 	var free_cat = LevelCatalog.new("free")
 	t.check(free_cat.ok, "free pack catalog loads")
 	t.eq(free_cat.pack_id, "free", "free override selects free manifest")
-	t.eq(free_cat.count(), 25, "free pack has all 25 levels")
+	t.eq(free_cat.count(), catalog_count, "free pack has all catalog levels")
 	var bad_cat = LevelCatalog.new("does-not-exist")
 	t.check(not bad_cat.ok, "unknown pack override fails cleanly")
 
@@ -106,17 +117,19 @@ static func run(t) -> void:
 	var prog = Progression.new(catalog, store)
 	t.check(prog.is_unlocked("level-0001"), "first level initially unlocked")
 	t.check(not prog.is_unlocked("level-0002"), "second level initially locked")
-	t.check(prog.is_unlocked("level-0006"), "first Uncommon level always unlocked")
-	t.check(prog.is_unlocked("level-0011"), "first Rare level always unlocked")
-	t.check(prog.is_unlocked("level-0016"), "first Epic level always unlocked")
-	t.check(prog.is_unlocked("level-0021"), "first Legendary level always unlocked")
+	for tier_name in ["common", "uncommon", "rare", "epic", "legendary"]:
+		var first_id: String = str(first_tier_ids.get(tier_name, ""))
+		t.check(first_id != "", "catalog has first %s level" % tier_name)
+		t.check(prog.is_unlocked(first_id), "first %s level always unlocked" % tier_name)
+		var second_id: String = str(second_tier_ids.get(tier_name, ""))
+		if second_id != "":
+			t.check(not prog.is_unlocked(second_id), "second %s level initially locked" % tier_name)
 	# Pre-campaign save compatibility: a solved level stays selectable even if
 	# earlier newly-inserted levels are unsolved.
 	store.record_win(catalog.level_hash("level-0004"), 500, 2, 1, false)
 	t.check(prog.is_unlocked("level-0004"), "already-solved level remains selectable")
 	t.check(not prog.is_unlocked("level-0005"), "levels after gaps stay locked")
-	t.check(not prog.is_unlocked("level-0023"), "later Legendary levels initially locked")
-	t.eq(prog.main_path_entries().size(), 25, "explorer initially lists all 25 levels")
+	t.eq(prog.main_path_entries().size(), catalog_count, "explorer initially lists all catalog levels")
 	t.eq(prog.vault_count(), 0, "vault initially empty")
 	t.eq(str(prog.next_after("level-0001").get("id", "")), "level-0002", "next after first is level-0002")
 	t.eq(str(prog.first_available_entry().get("id", "")), "level-0001", "first available entry")
@@ -143,7 +156,7 @@ static func run(t) -> void:
 	for e3 in prog.main_path_entries():
 		main_ids.append(str(e3["id"]))
 	t.check(main_ids.has("level-0002"), "explorer keeps vaulted level visible")
-	t.eq(main_ids.size(), 25, "explorer still lists all 25 levels")
+	t.eq(main_ids.size(), catalog_count, "explorer still lists all catalog levels")
 	var vault_ids: Array[String] = []
 	for e4 in prog.vault_entries():
 		vault_ids.append(str(e4["id"]))
@@ -159,7 +172,7 @@ static func run(t) -> void:
 	t.check(not prog.is_vaulted("level-0002"), "winning from vault removes vault flag")
 	t.check(prog.is_solved("level-0002"), "winning from vault solves level")
 	t.eq(prog.vault_count(), 0, "vault empty after solving")
-	t.check(prog.main_path_entries().size() == 25, "explorer still lists all 25 levels after solving")
+	t.check(prog.main_path_entries().size() == catalog_count, "explorer still lists all catalog levels after solving")
 	# Solved levels cannot be vaulted.
 	var solved_vault: Dictionary = prog.vault_level("level-0002")
 	t.eq(bool(solved_vault.get("vaulted", true)), false, "solved level cannot be vaulted")
@@ -180,7 +193,7 @@ static func run(t) -> void:
 	t.eq(prog2.vault_count(), 1, "vault count persists")
 	t.eq(int(store2.get_level(orphan_hash).get("bestScore", 0)), 4242, "removed-level score persists in save")
 	t.eq(prog2.vault_count(), 1, "removed-level record does not appear in Vault count")
-	t.check(prog2.main_path_entries().size() == 25, "removed-level record does not appear in explorer")
+	t.check(prog2.main_path_entries().size() == catalog_count, "removed-level record does not appear in explorer")
 
 	# Renaming/retitling/re-tiering a level keeps its contentHash, so existing
 	# progress and scores survive a catalog re-index.
@@ -198,12 +211,16 @@ static func run(t) -> void:
 	_remove_temp_catalog(temp_info)
 
 	# All remaining unsolved levels vaulted: explorer still lists everything.
+	var solved_count: int = 0
 	for i3 in range(catalog.count()):
 		var lid: String = str(catalog.level_entry_at(i3)["id"])
-		if not prog2.is_solved(lid):
+		if prog2.is_solved(lid):
+			solved_count += 1
+		else:
 			store2.set_vaulted(catalog.level_hash(lid), true)
-	t.eq(prog2.vault_count(), 22, "all remaining unsolved levels vaulted")
-	t.eq(prog2.main_path_entries().size(), 25, "explorer keeps all levels visible")
-	t.check(prog2.next_after("level-0025").is_empty(), "no next level after last")
-	t.check(catalog.has_level("level-0025"), "vault still has level entries")
+	t.eq(prog2.vault_count(), catalog_count - solved_count, "all remaining unsolved levels vaulted")
+	t.eq(prog2.main_path_entries().size(), catalog_count, "explorer keeps all levels visible")
+	var last_id: String = str(catalog.level_entry_at(catalog_count - 1)["id"])
+	t.check(prog2.next_after(last_id).is_empty(), "no next level after last")
+	t.check(catalog.has_level(last_id), "vault still has level entries")
 	_cleanup(path)
