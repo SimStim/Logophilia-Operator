@@ -1,7 +1,9 @@
 extends Node
-## Presentation audio: synthesized SFX cues + playlist of imported music tracks.
+## Presentation audio: synthesized SFX cues + playlist of music tracks.
 ## All SFX are generated at full scale in memory as AudioStreamWAV. Music uses
-## the converted Ogg Vorbis tracks in assets/music, picks randomly among the
+## the remote OST cache (user://music, downloaded by MusicSync) or, when
+## present in the project (dev/tests), the repo-only assets/music fallback
+## which is excluded from packaged builds. Picks randomly among the
 ## least-played tracks (counts persisted in SaveStore), and pauses briefly
 ## between tracks. Audio never gates gameplay or input.
 
@@ -58,7 +60,7 @@ func _ready() -> void:
 	_music_player.finished.connect(_on_music_finished)
 	add_child(_music_player)
 	if _music_tracks.is_empty():
-		_music_tracks = MUSIC_TRACKS.duplicate()
+		_music_tracks = _available_bundled_tracks()
 	_music_rng.randomize()
 	set_process(true)
 	_apply_sfx_volume()
@@ -169,6 +171,14 @@ func music_track_path_at(index: int) -> String:
 	return _music_tracks[index]
 
 
+func _available_bundled_tracks() -> Array[String]:
+	var out: Array[String] = []
+	for path in MUSIC_TRACKS:
+		if ResourceLoader.exists(path):
+			out.append(path)
+	return out
+
+
 func set_music_tracks(paths: Array, fallback_to_bundled: bool = true) -> void:
 	var normalized: Array[String] = []
 	for raw in paths:
@@ -176,7 +186,7 @@ func set_music_tracks(paths: Array, fallback_to_bundled: bool = true) -> void:
 		if p != "" and not normalized.has(p):
 			normalized.append(p)
 	if normalized.is_empty() and fallback_to_bundled:
-		normalized = MUSIC_TRACKS.duplicate()
+		normalized = _available_bundled_tracks()
 	var playing_id: String = current_music_track_id()
 	_music_tracks = normalized
 	if _music_tracks.is_empty():

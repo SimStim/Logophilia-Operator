@@ -2,9 +2,9 @@
 
 **Status (post-M5 polish 2026-12-26):** supplied graphics in `art-src/` are integrated under `assets/`: Frank billboard (`better-call-frank.webp`), Frank portrait (`frank-portrait.webp` for splash/About/app icon/quips/assisted badge), vault door (`vault-door.webp`), official Godot Engine icon (`godot-icon.png`, CC BY 4.0), CRT monitor overlay (`crt-monitor.webp`), bus-platforms terminal background (`bus-platforms.webp`) and terminal-indoors upper background (`terminal-indoors.webp`). **Remaining graphics assets are unfinished / pending offline art** — vehicles, tourists/tokens, HUD/UI icons and some chrome are still rendered by code as temporary placeholders. `art-src/` is the handoff source folder (excluded from exports); do not edit source files directly. Gameplay/logic does not depend on the placeholder style. Inkable vector/palette-mode art design and exported editable bases live in [`VECTOR_ART_PIPELINE.md`](VECTOR_ART_PIPELINE.md) and `art-src/vector/` (46 SVGs: tourists, six logical shapes, five vehicles, UI icons, Frank art, FX/chrome prototypes, wordmark + 6 manifests).
 
-Brand fonts shared with sibling Embers are integrated too: Comfortaa (headings/navigation/labels), EB Garamond regular + italic (body/quips/score/license); OFL license texts are bundled beside the font files under `assets/fonts/`.
+Brand typography is now JetBrains Mono Regular (Nerd Font Mono build subset to Latin-1 U+0000–00FF, no italics/slanted styles) for headings/navigation/labels and body/quips/score/license; its OFL license text is bundled under `assets/fonts/`.
 
-**Post-M5 header (2026-12-26):** the Logophilia wordmark from sibling `../embers/app/src/main/res/drawable/app_logo_ink.xml` is converted to `assets/logophilia-logo.svg` (white paths, runtime-tinted) and drawn by `src/presentation/app_header.gd` as the notch-safe top title line `[Logophilia logo] Operator`; the persistent top menu sits in a second row beneath it (`BoardLayout.header_metrics`), and the board layout cuts off the top of the queue panel so the lower waiting/parking/garage geometry keeps its original position and scale.
+**Post-M5 header (2026-12-26):** the Logophilia wordmark from sibling `../embers/app/src/main/res/drawable/app_logo_ink.xml` is converted to `assets/logophilia-logo.svg` (white paths, runtime-tinted) and drawn by `src/presentation/app_header.gd` as the notch-safe top title line `[Logophilia logo] <short name>` (`Operator` free / `Operator Galore` paid); the persistent top menu sits in a second row beneath it (`BoardLayout.header_metrics`), and the board layout cuts off the top of the queue panel so the lower waiting/parking/garage geometry keeps its original position and scale.
 
 ## Godot `.import` sidecar files
 
@@ -23,16 +23,15 @@ Godot creates `<asset>.import` next to every imported asset (e.g. `assets/better
 | CRT monitor | `assets/crt-monitor.webp` | 780×670 WebP (derived crop of `art-src/crt-monitor.webp`) | Overlay over garage section: opaque bezel/controls/LED + translucent screen glass through which vehicles and CRT scanlines show. BoardLayout maps screen aperture to the clipped vehicle viewport; old code-drawn frame removed |
 | Bus platforms | `assets/bus-platforms.webp` | 1262×768 WebP (copied from `art-src/`) | Cover-filled center-section background (concrete upper parking area + lower bus lane). No painted parking boxes or rounded border; buses park on abstract bays over the concrete upper part |
 | Terminal indoors | `assets/terminal-indoors.webp` | 1239×832 WebP (copied from `art-src/`) | Continuous cover-filled background behind both feed queues and waiting row (upper section), separated by a small gap from the center bus-platform piece. No rounded panel borders; waiting slots are borderless with no drawn background/border boxes |
-| Logophilia wordmark | `assets/logophilia-logo.svg` | 480×480 SVG (source paths from sibling Embers `app_logo_ink.xml`) | Top title line beside “Operator” (`AppHeader.draw_title`, white paths tinted by active theme ink) |
+| Logophilia wordmark | `assets/logophilia-logo.svg` | 480×480 SVG (source paths from sibling Embers `app_logo_ink.xml`) | Top title line beside the edition short name (`AppHeader.draw_title`, white paths tinted by active theme ink) |
 
 ## Brand fonts (`assets/fonts/`)
 
 | Font | Files | Use |
 | --- | --- | --- |
-| Comfortaa | `comfortaa.ttf` (+ `OFL-Comfortaa.txt`) | Headings, navigation/buttons/toggles, tier tabs, card counts/numbers, badges, settings/theme/font-size labels, Home “Press Play on Tape” button |
-| EB Garamond | `ebgaramond.ttf`, `ebgaramond_italic.ttf` (+ `OFL-EB-Garamond.txt`) | Body copy, wait/result/score values, license text; italic for Frank quip bubble |
+| JetBrains Mono Regular (Nerd Font Mono build, Latin-1 subset) | `jetbrains_mono_nerd_font_mono_regular_latin1.ttf` (+ `OFL-JetBrainsMono.txt`) | All UI text: headings/navigation/buttons/toggles/tier tabs/cards/badges/settings labels and body/quips/score/license text; upright regular only (no italic/slanted styles) |
 
-Fonts and license sources were copied from sibling `../embers/app/src/main/`; About → Licenses lists the EB Garamond/Comfortaa attributions and Open Font License notice (full OFL texts are bundled). `src/themes/fonts.gd` centralizes font loading/access.
+The subset was extracted without modifying the source `/home/Ed/Downloads/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf` (Nerd Fonts v3.5.0 archived JetBrains Mono v2.304): only Unicode `U+0000..U+00FF` (Latin-1 code page; ~88 KB) is retained. About → Licenses lists the JetBrains Mono attribution and Open Font License notice (full OFL text bundled). `src/themes/fonts.gd` centralizes font loading/access.
 
 ## Recommended Godot file formats
 

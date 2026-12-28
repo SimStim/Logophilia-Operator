@@ -7,6 +7,7 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const FrankArt = preload("res://src/presentation/frank_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
+const AppIdentity = preload("res://src/app/app_identity.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
@@ -26,11 +27,9 @@ const LICENSES_TITLE: String = "Licenses"
 const LICENSES_TEXT: String = """Idoru Toei's music used by permission.
 YouTube playlists: https://lphi.top/ytpl.
 
-The EB Garamond font was designed by Georg Duffner and Octavio Pardo. Copyright 2017 The EB Garamond Project Authors.
+The JetBrainsMono font was designed by Philipp Nurullin. Copyright 2023 JetBrains (https://www.jetbrains.com/lp/mono/).
 
-The Comfortaa font was designed by Johan Aakerlund. Copyright 2011 The Comfortaa Project.
-
-These fonts are licensed under the Open Font License (https://openfontlicense.org/), which allows use in any product or project—print or digital, commercial or otherwise.
+This font is licensed under the Open Font License (https://openfontlicense.org/), which allows use in any product or project - print or digital, commercial or otherwise.
 
 Godot Engine
 
@@ -1150,7 +1149,9 @@ func _draw_about() -> void:
 	var portrait_rect := Rect2(panel.get_center().x - content_w * 0.5, cursor_y, content_w, portrait_h)
 	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)
 	cursor_y += portrait_h + 10.0
-	_draw_centered_panel_text("Operator", title_area, cursor_y + title_h * 0.78, title_font)
+	var app_name: String = AppIdentity.full_name()
+	var fitted_title_font: int = Fonts.fit_size(Fonts.heading(), app_name, title_font, panel.size.x * 0.88, 18)
+	_draw_centered_panel_text(app_name, title_area, cursor_y + title_h * 0.78, fitted_title_font)
 	cursor_y += title_h + body_h
 	_draw_centered_panel_text("Made with Godot", title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
 	cursor_y += body_h + 8.0
@@ -1184,12 +1185,8 @@ func _draw_about_license() -> void:
 				continue
 			draw_string(body_font, Vector2(scroll_rect.position.x, y + float(Fonts.body_size()) * 0.82),
 				lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.body_size(), Palette.WHITE)
-		if max_scroll > 0.5:
-			var track := Rect2(scroll_rect.end.x - 3.0, scroll_rect.position.y, 3.0, scroll_rect.size.y)
-			draw_rect(track, Palette.alpha(Palette.BORDER, 0.55), true)
-			var thumb_h: float = maxf(28.0, scroll_rect.size.y * scroll_rect.size.y / maxf(scroll_rect.size.y, content_h))
-			var thumb_y: float = scroll_rect.position.y + (scroll_rect.size.y - thumb_h) * (_about_license_scroll / max_scroll)
-			draw_rect(Rect2(scroll_rect.end.x - 5.0, thumb_y, 7.0, thumb_h), Palette.alpha(Palette.NEUTRAL_MID, 0.85), true)
+		# No fake scrollbar here: this canvas view scrolls by dragging the text
+		# or mouse wheel only; a drawn thumb would not be a grabbable control.
 	_draw_text_button(_about_license_close_rect(), "Close")
 
 

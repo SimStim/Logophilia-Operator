@@ -4,8 +4,8 @@ extends "res://src/presentation/level_select_view.gd"
 ## machinery; Android Back opens an Exit game / Close confirmation modal.
 
 const AssetArt = preload("res://src/presentation/asset_art.gd")
+const AppIdentity = preload("res://src/app/app_identity.gd")
 
-const HOME_TITLE: String = "Operator"
 const HOME_TAGLINE: String = "A publisher's nightmare"
 const HOME_PLAY_LABEL: String = "Press Play on Tape"
 
@@ -14,6 +14,10 @@ signal levels_requested
 signal exit_requested
 
 var exit_confirm_open: bool = false
+
+
+static func home_title() -> String:
+	return AppIdentity.short_name()
 
 
 func _draw() -> void:
@@ -39,13 +43,15 @@ func _draw() -> void:
 	var title_baseline: float = portrait_top + portrait_h + h * 0.065
 	var title_font: Font = Fonts.heading()
 	if title_font != null:
-		var title_size: int = Fonts.scaled(int(clampf(w * 0.090, 40.0, 64.0)))
-		var title_w: float = title_font.get_string_size(HOME_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+		var label: String = home_title()
+		var preferred_size: int = int(clampf(w * 0.090, 40.0, 64.0))
+		var title_size: int = Fonts.fit_size(title_font, label, preferred_size, w * 0.90, 24)
+		var title_w: float = title_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(title_font,
 			Vector2((w - title_w) * 0.5, title_baseline),
-			HOME_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
+			label, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
 	var tagline_baseline: float = title_baseline + h * 0.038
-	var tagline_font: Font = Fonts.body_italic()
+	var tagline_font: Font = Fonts.body()
 	if tagline_font != null:
 		var tagline_size: int = Fonts.scaled(int(clampf(w * 0.038, 20.0, 28.0)))
 		var tagline_w: float = tagline_font.get_string_size(HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size).x

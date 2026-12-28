@@ -1073,7 +1073,8 @@ func _draw_card(display_index: int) -> void:
 	if font != null:
 		var text: String = str(level_number)
 		var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_font)
-		draw_string(font, Vector2(rect.get_center().x - ts.x * 0.5, rect.position.y + rect.size.y * 0.55), text,
+		var number_baseline: float = Fonts.centered_baseline(font, big_font, rect.get_center().y)
+		draw_string(font, Vector2(rect.get_center().x - ts.x * 0.5, number_baseline), text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, big_font, content_color)
 	var card_min: float = min(rect.size.x, rect.size.y)
 	var info_r: float = clampf(card_min * 0.062, 6.5, 12.0)

@@ -58,12 +58,12 @@ Emulator APK measurements (debug):
 ## 5. Free/paid flavor first cut and artifact scan
 
 - `tools/export_presets.template.cfg` + `tools/generate_export_presets.py` generate the ignored `export_presets.cfg` at build time (version name/code, optional perf probe args, release keystore credentials from git-ignored `keystore.properties` or environment overrides). No secrets are committed.
-- Presets: `Android Debug` (legacy free alias), `Android Free Debug`, `Android Paid Debug`, `Android Free Release`, `Android Paid Release`, `Android Free AAB`, `Android Paid AAB`. Free package `eu.logophilia.operator`; paid package `eu.logophilia.operator.paid`.
+- Presets: `Android Debug` (legacy free alias), `Android Free Debug`, `Android Paid Debug`, `Android Free Release`, `Android Paid Release`, `Android Free AAB`, `Android Paid AAB`. Free package `eu.logophilia.operator`; paid package `eu.logophilia.operator.galore`.
 - Free exclude list physically removes `src/paid/**`, `data/packs/paid.json`, `data/levels/paid/**`; both flavors exclude tests/tools/docs/IDE/build files.
 - `tools/build_release.sh <android-free|android-paid> [debug|release|aab] [output]` exports and runs `tools/scan_artifact.py`; AAB builds use Gradle with R8 minification and copy `build/operator-<flavor>-release-mapping.txt` beside the artifact. `tools/ci_checks.sh` runs core/UI tests, level validation, free+paid PCK dry-run exports and both scans without Android templates; `.github/workflows/ci.yml` runs the same gate on pushes/PRs with Godot 4.8.
 - Verified locally:
   - Free debug APK: 167 archive entries scanned, zero paid tokens; confirmed no `src/paid`, `tests/`, `tools/`, `docs/`, or `data/packs/paid.json`; only `data/packs/free.json` present.
-  - Paid debug APK: paid paths/sentinels present and scan passed; both packages install side by side and launch (`package:eu.logophilia.operator`, `package:eu.logophilia.operator.paid`).
+  - Paid debug APK: paid paths/sentinels present and scan passed; both packages install side by side and launch (`package:eu.logophilia.operator`, `package:eu.logophilia.operator.galore`).
   - Free/paid dry-run PCK scans pass in `tools/ci_checks.sh`.
   - Signed release APKs (free and paid) also built with a temporary local test keystore via the same script and passed artifact scans; no keystore or password was committed. Post-M5 (2026-12-26): real upload key configured outside the repo (Nextcloud `Documents/keystores/operator-release.keystore` + password file via git-ignored `keystore.properties`) and signed free/paid AABs built/scanned via the new `aab` build kind (D-054).
 - The paid-only module `src/paid/edition/paid_edition.gd` and port stub `src/paid/online/leaderboard_port_paid.gd` are placeholders with isolation sentinels/endpoint/ID placeholders; no leaderboard plugin or network code is wired into gameplay. Shared `src/app/leaderboard_port.gd` is a no-op stub with no endpoint/ID/command.

@@ -27,7 +27,7 @@ const CRT_MONITOR_APERTURE: Rect2 = Rect2(39.0, 50.0, 699.0, 529.0)
 
 
 static func header_metrics(host_size: Vector2) -> Dictionary:
-	## Shared app header: a title line (Logophilia logo + "Operator") above
+	## Shared app header: a title line (Logophilia logo + edition short name) above
 	## the persistent top menu row. The header reserves the top strip so the
 	## menu sits below phone notches/cutouts; the board starts below it without
 	## changing its internal proportions.

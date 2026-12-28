@@ -20,6 +20,14 @@ mkdir -p build
 
 "$GODOT" --headless --path . --export-pack "Android Free Debug" build/operator-free-dry-run.pck
 python3 tools/scan_artifact.py build/operator-free-dry-run.pck --edition free
+if grep -aq "assets/music/" build/operator-free-dry-run.pck; then
+  echo "error: music assets must not be packaged (free dry-run PCK)" >&2
+  exit 1
+fi
 
 "$GODOT" --headless --path . --export-pack "Android Paid Debug" build/operator-paid-dry-run.pck
 python3 tools/scan_artifact.py build/operator-paid-dry-run.pck --edition paid
+if grep -aq "assets/music/" build/operator-paid-dry-run.pck; then
+  echo "error: music assets must not be packaged (paid dry-run PCK)" >&2
+  exit 1
+fi

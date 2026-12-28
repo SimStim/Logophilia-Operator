@@ -1,7 +1,9 @@
 extends RefCounted
-## Brand typography shared with Embers: Comfortaa for headings and navigational
-## labels, EB Garamond for body copy (regular and italic). OFL license texts are
-## bundled beside the font files under assets/fonts/.
+## App typography: JetBrains Mono Regular (Nerd Font Mono build, subset to the
+## Latin-1 code page U+0000..U+00FF) replaces both the old heading and body
+## faces. Headings still use their own sizes via heading_size()/scaled(), but
+## share the same regular upright face; no italics or slanted styles are used.
+## OFL license text is bundled beside the font under assets/fonts/.
 ##
 ## Universal typography knob: all UI font sizes are expressed as base logical
 ## pixels and routed through Fonts.scaled() / body_size() / heading_size() /
@@ -9,9 +11,9 @@ extends RefCounted
 
 const FontScale = preload("res://src/app/font_scale.gd")
 
-const HEADING_FONT = preload("res://assets/fonts/comfortaa.ttf")
-const BODY_FONT = preload("res://assets/fonts/ebgaramond.ttf")
-const BODY_ITALIC_FONT = preload("res://assets/fonts/ebgaramond_italic.ttf")
+const APP_FONT = preload("res://assets/fonts/jetbrains_mono_nerd_font_mono_regular_latin1.ttf")
+const HEADING_FONT = APP_FONT
+const BODY_FONT = APP_FONT
 const BASE_BODY_SIZE: int = 22
 const BASE_HEADING_SIZE: int = 22
 
@@ -38,7 +40,8 @@ static func body() -> Font:
 
 
 static func body_italic() -> Font:
-	return BODY_ITALIC_FONT
+	## Upright regular face only: italic/slanted styles are intentionally gone.
+	return BODY_FONT
 
 
 static func scaled(base_px: int) -> int:
@@ -51,6 +54,11 @@ static func body_size() -> int:
 
 static func heading_size() -> int:
 	return scaled(BASE_HEADING_SIZE)
+
+
+static func centered_baseline(font: Font, font_size: int, center_y: float) -> float:
+	## Baseline y that vertically centers the font's text box on center_y.
+	return center_y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
 
 
 static func fit_size(font: Font, text: String, preferred: int, max_width: float, min_size: int = 12) -> int:

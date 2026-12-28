@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ce4o4d8ggbxof"
-path="res://.godot/imported/comfortaa.ttf-0afa0a3afc4f0a91877f277e7e46087f.fontdata"
+uid="uid://bh5hodbn0ua4n"
+path="res://.godot/imported/jetbrains_mono_nerd_font_mono_regular_latin1.ttf-0234ca08947f2c5b32c314aa8ab15d1c.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/comfortaa.ttf"
-dest_files=["res://.godot/imported/comfortaa.ttf-0afa0a3afc4f0a91877f277e7e46087f.fontdata"]
+source_file="res://assets/fonts/jetbrains_mono_nerd_font_mono_regular_latin1.ttf"
+dest_files=["res://.godot/imported/jetbrains_mono_nerd_font_mono_regular_latin1.ttf-0234ca08947f2c5b32c314aa8ab15d1c.fontdata"]
 
 [params]
 

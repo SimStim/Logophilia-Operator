@@ -176,7 +176,7 @@ func _synchronize() -> Dictionary:
 			return {
 				"kind": "failure",
 				"error_kind": "network",
-				"message": "No longer on a validated unmetered network — synchronization stopped",
+				"message": "No longer on a validated unmetered network - synchronization stopped",
 			}
 		var tmp_path: String = temp_dir.path_join(file_name)
 		var download_res: Variant = await client.download(file_name, tmp_path)
@@ -207,7 +207,7 @@ func _synchronize() -> Dictionary:
 			return {
 				"kind": "failure",
 				"error_kind": "network",
-				"message": "No longer on a validated unmetered network — synchronization stopped",
+				"message": "No longer on a validated unmetered network - synchronization stopped",
 			}
 		var target_path: String = cache_dir.path_join(file_name)
 		_commit_file(tmp_path, target_path, expected_sha)

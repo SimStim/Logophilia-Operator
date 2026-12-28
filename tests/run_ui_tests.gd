@@ -20,6 +20,7 @@ const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
+const AppIdentity = preload("res://src/app/app_identity.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
@@ -884,9 +885,13 @@ func _test_save_and_settings() -> void:
 
 
 func _test_fonts_and_assets() -> void:
-	t.eq(Fonts.heading(), load("res://assets/fonts/comfortaa.ttf"), "Comfortaa heading font loads")
-	t.eq(Fonts.body(), load("res://assets/fonts/ebgaramond.ttf"), "EB Garamond body font loads")
-	t.eq(Fonts.body_italic(), load("res://assets/fonts/ebgaramond_italic.ttf"), "EB Garamond italic font loads")
+	var app_font = load("res://assets/fonts/jetbrains_mono_nerd_font_mono_regular_latin1.ttf")
+	t.check(app_font != null, "JetBrains Mono Latin-1 font loads")
+	t.eq(Fonts.heading(), app_font, "JetBrains Mono heading font loads")
+	t.eq(Fonts.body(), app_font, "JetBrains Mono body font loads")
+	t.eq(Fonts.body_italic(), app_font, "body_italic maps to regular upright JetBrains Mono")
+	var expected_baseline: float = 100.0 + (app_font.get_ascent(58) - app_font.get_descent(58)) * 0.5
+	t.check(is_equal_approx(Fonts.centered_baseline(app_font, 58, 100.0), expected_baseline), "centered_baseline centers font box vertically")
 	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780, "CRT monitor asset loads")
 	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
 	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
@@ -932,7 +937,12 @@ func _test_home_screen_and_back() -> void:
 	home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
 	home.bind(catalog, load("res://src/app/progression.gd").new(catalog, store), false, store, audio)
-	t.eq(HomeView.HOME_TITLE, "Operator", "home title text")
+	t.eq(HomeView.home_title(), "Operator", "home title uses free short name")
+	t.eq(AppIdentity.full_name_for(false), "Logophilia Operator", "free full app name")
+	t.eq(AppIdentity.full_name_for(true), "Logophilia Operator Galore", "paid full app name")
+	t.eq(AppIdentity.short_name_for(false), "Operator", "free short app name")
+	t.eq(AppIdentity.short_name_for(true), "Operator Galore", "paid short app name")
+	t.eq(AppHeader.title_text(), "Operator", "header title uses free short name")
 	t.eq(HomeView.HOME_TAGLINE, "A publisher's nightmare", "home tagline text")
 	t.eq(HomeView.HOME_PLAY_LABEL, "Press Play on Tape", "home play button label")
 	t.eq(home.button_at(home._home_play_rect().get_center()), "home_play", "home Play button hit")
