@@ -135,6 +135,19 @@ static func run(t) -> void:
 		t.check(r_ok.outcome != GameState.OUTCOME_DOOMED_LOSS, "allWinnable never early-dooms on winning move")
 		t.check(StoredSolutions.is_winnable(ex, r_ok.state_after), "allWinnable state is always winnable")
 
+	# allWinnable may omit the solution list even when solutionCountCapped=false.
+	var ex_uncapped: Dictionary = _stored_example_data(true, false)
+	ex_uncapped["solver"]["solutions"] = []
+	ex_uncapped["solver"]["solutionCount"] = "24"
+	var eu_val: Dictionary = Validator.validate_dict(ex_uncapped, caps, {})
+	t.check(bool(eu_val["ok"]), "uncapped allWinnable stored level validates without solution list: " + str(eu_val["errors"]))
+	if bool(eu_val["ok"]):
+		var eu = eu_val["level"]
+		var eu_init = Core.initial_state(eu)
+		var eu_hint: Dictionary = StoredSolutions.next_winning_action(eu, eu_init, StoredSolutions.new_tracker(eu))
+		t.check(bool(eu_hint.get("ok", false)), "omitted-list allWinnable Frank hint returns a legal move")
+		t.check(Rules.legal_actions(eu, eu_init).has(str(eu_hint.get("vehicle_id", ""))), "omitted-list allWinnable hint is legal")
+
 	# --- Stored-format rejection paths ---
 	var capped_non_all: Dictionary = ed_data.duplicate(true)
 	capped_non_all["solver"]["solutionCountCapped"] = true

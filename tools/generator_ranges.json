@@ -4,8 +4,8 @@
   "vehicleTypes": ["car", "minibus", "coaster", "long_bus", "double_decker"],
   "parkingBays": [4, 7],
   "garage": {
-    "width": [900, 1200],
-    "height": [600, 850]
+    "width": [1050, 1400],
+    "height": [700, 950]
   },
   "feed": {
     "queues": [1, 3],
@@ -14,8 +14,9 @@
   },
   "layout": {
     "max_attempts": 100,
-    "placement_attempts": 220,
-    "require_some_blocked": true
+    "placement_attempts": 400,
+    "require_some_blocked": true,
+    "min_clearance": 20
   },
   "waitingCandidates": [10, 14, 18, 22, 26, 30],
   "maxSolutions": 5000,

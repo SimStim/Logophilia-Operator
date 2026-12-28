@@ -15,6 +15,8 @@ declare(strict_types=1);
  * Output level JSON keeps the existing v2 gameplay format and adds:
  *   solver.witness                 one winning sequence of vehicle IDs
  *   solver.solutions               all winning sequences as vehicle indices
+ *                                  (empty for allWinnable levels: any legal
+ *                                  move wins, witness + flag suffice)
  *   solver.solutionFormat          "vehicle_indices_v1"
  *   solver.allWinnable             true when losingStates == 0
  *   solver.metrics                 solver metrics required by indexer/scoring

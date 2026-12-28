@@ -287,13 +287,12 @@ func download(file_name: String, destination: String) -> Dictionary:
 	var abs_dest: String = ProjectSettings.globalize_path(destination)
 	if not FileAccess.file_exists(abs_dest):
 		return {"ok": false, "sha256": "", "size": 0, "error_kind": "download", "message": "Downloaded file is missing", "http_code": status}
-	var file: FileAccess = FileAccess.open(abs_dest, FileAccess.READ)
-	if file == null:
+	var checksum: Dictionary = await _checksum_file_async(abs_dest)
+	var size: int = int(checksum.get("size", -1))
+	if size < 0:
 		_delete_file(destination)
 		return {"ok": false, "sha256": "", "size": 0, "error_kind": "download", "message": "Downloaded file is unreadable", "http_code": status}
-	var size: int = file.get_length()
-	file.close()
-	var sha: String = FileAccess.get_sha256(abs_dest).to_lower()
+	var sha: String = str(checksum.get("sha256", ""))
 	if sha == "":
 		_delete_file(destination)
 		return {"ok": false, "sha256": "", "size": 0, "error_kind": "download", "message": "Could not checksum downloaded file", "http_code": status}
@@ -305,6 +304,32 @@ func download(file_name: String, destination: String) -> Dictionary:
 		"message": "",
 		"http_code": status,
 	}
+
+
+func _checksum_file_async(abs_path: String) -> Dictionary:
+	## Hash and size check on WorkerThreadPool so large tracks never hitch the
+	## main thread; awaits frames when in the scene tree. Detached test clients
+	## (not in a tree) use the synchronous fallback.
+	if not is_inside_tree():
+		var f0: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
+		if f0 == null:
+			return {"size": -1, "sha256": ""}
+		var sync_size: int = f0.get_length()
+		f0.close()
+		return {"size": sync_size, "sha256": FileAccess.get_sha256(abs_path).to_lower()}
+	var result: Dictionary = {"size": -1, "sha256": ""}
+	var task_id: int = WorkerThreadPool.add_task(func() -> void:
+		var f: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
+		if f == null:
+			return
+		result["size"] = f.get_length()
+		f.close()
+		result["sha256"] = FileAccess.get_sha256(abs_path).to_lower()
+	, false, "operator_music_checksum")
+	while not WorkerThreadPool.is_task_completed(task_id):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task_id)
+	return result
 
 
 func _delete_file(destination: String) -> void:

@@ -1,7 +1,9 @@
 extends Node
 ## Small HTTPRequest wrapper used by MusicApi. JSON gets are capped; file
 ## downloads stream through HTTPRequest.download_file into a caller-supplied
-## temporary path. All methods are async and return plain result dictionaries.
+## temporary path. HTTPRequest runs on Godot's worker thread
+## (use_threads=true), so network I/O and file streaming never block the main
+## thread; methods stay async and return plain result dictionaries.
 
 const MAX_JSON_BYTES: int = 4 * 1024 * 1024
 
@@ -13,7 +15,7 @@ func _ensure_http() -> HTTPRequest:
 	if _http != null and is_instance_valid(_http):
 		return _http
 	_http = HTTPRequest.new()
-	_http.use_threads = false
+	_http.use_threads = true
 	_http.timeout = timeout_seconds
 	add_child(_http)
 	return _http
@@ -24,7 +26,7 @@ func get_json(url: String, headers: PackedStringArray) -> Dictionary:
 	http.download_file = ""
 	http.body_size_limit = MAX_JSON_BYTES
 	http.timeout = timeout_seconds
-	http.use_threads = false
+	http.use_threads = true
 	var err: int = http.request(url, headers, HTTPClient.METHOD_GET)
 	if err != OK:
 		return {
@@ -66,7 +68,7 @@ func download(url: String, headers: PackedStringArray, destination: String) -> D
 	http.download_file = abs_dest
 	http.body_size_limit = -1
 	http.timeout = timeout_seconds
-	http.use_threads = false
+	http.use_threads = true
 	var err: int = http.request(url, headers, HTTPClient.METHOD_GET)
 	if err != OK:
 		_delete_file(abs_dest)

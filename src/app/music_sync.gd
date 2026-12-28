@@ -85,6 +85,15 @@ func trigger_open() -> void:
 
 
 func _deferred_trigger() -> void:
+	# Let the first frames render (and the boot splash finish) before any
+	# music sync work starts; syncing is independent of gameplay.
+	if is_inside_tree():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	await trigger_now()
 
 

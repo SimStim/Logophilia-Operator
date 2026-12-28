@@ -169,59 +169,70 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 		if not Solver.is_winnable(lvl, init_state):
 			w_failures.append({"w": w, "reason": "unwinnable"})
 			continue
-		var enum_res: Dictionary = _enumerate_winning_sequences(lvl, init_state, max_solutions)
-		var sequences: Array = enum_res["sequences"]
-		var capped: bool = bool(enum_res["capped"])
-		var metrics: Dictionary = Solver.collect_metrics(lvl, init_state)
+		var solver_cache = Solver.new_cache()
+		var metrics: Dictionary = Solver.collect_metrics(lvl, init_state, solver_cache)
 		var all_winnable: bool = int(metrics.get("losingStates", 0)) == 0
-		if capped and not all_winnable:
-			w_failures.append({
-				"w": w,
-				"reason": "excessive_solutions",
-				"cap": max_solutions,
-				"reachable": int(metrics.get("reachableStates", 0)),
-				"losing": int(metrics.get("losingStates", 0)),
-				"winning": int(metrics.get("winningStates", 0)),
-			})
-			continue
-		if capped and all_winnable and not allow_all_winnable:
-			w_failures.append({
-				"w": w,
-				"reason": "excessive_solutions",
-				"cap": max_solutions,
-				"allWinnable": true,
-			})
-			continue
-
-		var witness_indices: Array = []
-		if not sequences.is_empty():
-			witness_indices = sequences[0]
+		var sequences: Array = []
+		var capped: bool = false
+		var solution_count_value: String = ""
+		if all_winnable:
+			# No losing state: any legal move wins, so the complete sequence
+			# list is never stored (witness + allWinnable flag suffice). Count
+			# solutions only for reporting/capped metadata without keeping them.
+			var count_res: Dictionary = Solver.count_solutions(lvl, init_state, max_solutions, solver_cache)
+			solution_count_value = str(count_res["count"])
+			capped = bool(count_res["capped"])
+			if capped and not allow_all_winnable:
+				w_failures.append({
+					"w": w,
+					"reason": "excessive_solutions",
+					"cap": max_solutions,
+					"allWinnable": true,
+				})
+				continue
 		else:
-			var wit_ids: Array[String] = Solver.witness(lvl, init_state)
-			var witness_id_to_index: Dictionary = {}
-			for vi in range(lvl.vehicles.size()):
-				witness_id_to_index[lvl.vehicles[vi].id] = vi
-			for wid in wit_ids:
-				witness_indices.append(int(witness_id_to_index.get(wid, 0)))
+			var enum_res: Dictionary = _enumerate_winning_sequences(lvl, init_state, max_solutions)
+			sequences = enum_res["sequences"]
+			capped = bool(enum_res["capped"])
+			if capped:
+				w_failures.append({
+					"w": w,
+					"reason": "excessive_solutions",
+					"cap": max_solutions,
+					"reachable": int(metrics.get("reachableStates", 0)),
+					"losing": int(metrics.get("losingStates", 0)),
+					"winning": int(metrics.get("winningStates", 0)),
+				})
+				continue
+			solution_count_value = str(sequences.size())
+
 		var witness_ids: Array[String] = []
-		for raw_idx in witness_indices:
-			var idx: int = int(raw_idx)
-			if idx >= 0 and idx < lvl.vehicles.size():
-				witness_ids.append(lvl.vehicles[idx].id)
+		if all_winnable:
+			witness_ids = Solver.witness(lvl, init_state, solver_cache)
+		else:
+			var witness_indices: Array = []
+			if not sequences.is_empty():
+				witness_indices = sequences[0]
+			else:
+				var wit_ids: Array[String] = Solver.witness(lvl, init_state, solver_cache)
+				var witness_id_to_index: Dictionary = {}
+				for vi in range(lvl.vehicles.size()):
+					witness_id_to_index[lvl.vehicles[vi].id] = vi
+				for wid in wit_ids:
+					witness_indices.append(int(witness_id_to_index.get(wid, 0)))
+			for raw_idx in witness_indices:
+				var idx: int = int(raw_idx)
+				if idx >= 0 and idx < lvl.vehicles.size():
+					witness_ids.append(lvl.vehicles[idx].id)
 
 		var solutions_out: Array = []
-		if capped:
-			# only allWinnable reaches here with capped=true: hints randomize,
-			# no full solution set is needed. Keep an empty list and flag it.
-			solutions_out = []
-		else:
+		if not all_winnable:
 			for raw_seq in sequences:
 				var seq: Array = []
 				for raw_idx2 in raw_seq:
 					seq.append(int(raw_idx2))
 				solutions_out.append(seq)
 
-		var solution_count_value: String = str(max_solutions) if capped else str(sequences.size())
 		var solver_block: Dictionary = {
 			"solvedWithRulesVersion": int(lvl.rules_version),
 			"winnable": true,
@@ -240,8 +251,8 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 			"data": data_w,
 			"seed": seed,
 			"waitingSlots": w,
-			"solutionCount": solutions_out.size(),
-			"enumeratedSolutions": sequences.size(),
+			"solutionCount": int(solution_count_value),
+			"enumeratedSolutions": 0 if all_winnable else sequences.size(),
 			"solutionCountCapped": capped,
 			"allWinnable": all_winnable,
 			"metrics": metrics,

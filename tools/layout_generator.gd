@@ -39,12 +39,17 @@ static func _pose_inside(pose: Dictionary, garage_width: int, garage_height: int
 static func generate_poses(vehicle_specs: Array, garage_width: int, garage_height: int, seed: int, options: Dictionary = {}) -> Dictionary:
 	## vehicle_specs: array of {"id": String (optional), "length": int, "width": int}.
 	## options: max_attempts (default 300), placement_attempts (default 80),
-	## require_some_blocked (default true).
+	## require_some_blocked (default true), min_clearance (default 0 design
+	## units between footprint edges; 0 keeps the old touching-allowed packing).
+	## min_clearance inflates each test footprint by clearance/2 per side, so
+	## accepted layouts leave at least that Euclidean gap while stored poses
+	## and the level format stay unchanged.
 	## Returns {"ok": true, "poses": Array, "exitPaths": Array, "attempts": int}
 	## or {"ok": false, "reason": String, "attempts": int}.
 	var max_attempts: int = int(options.get("max_attempts", 300))
 	var placement_attempts: int = int(options.get("placement_attempts", 80))
 	var require_some_blocked: bool = bool(options.get("require_some_blocked", true))
+	var min_clearance: int = max(0, int(options.get("min_clearance", 0)))
 	var n: int = vehicle_specs.size()
 	if n == 0 or garage_width <= 0 or garage_height <= 0:
 		return {"ok": false, "reason": "invalid_specs", "attempts": 0}
@@ -73,7 +78,16 @@ static func generate_poses(vehicle_specs: Array, garage_width: int, garage_heigh
 				var pose: Dictionary = {"x": x, "y": y, "angle": angle, "length": length, "width": width}
 				if not _pose_inside(pose, garage_width, garage_height):
 					continue
-				var corners: Array = _placed_corners(pose, "v%d" % i)
+				# Require a minimum edge-to-edge gap by testing footprints
+				# inflated by half the clearance on each side (square Minkowski
+				# approximation; guarantees at least min_clearance Euclidean gap
+				# while keeping the stored pose/level format unchanged).
+				var check_pose: Dictionary = pose
+				if min_clearance > 0:
+					check_pose = pose.duplicate()
+					check_pose["length"] = length + min_clearance
+					check_pose["width"] = width + min_clearance
+				var corners: Array = _placed_corners(check_pose, "v%d" % i)
 				var overlaps: bool = false
 				for prev in corners_list:
 					if Geometry.polygons_intersect_closed(corners, prev):

@@ -108,9 +108,79 @@ static func run(t) -> void:
 			t.eq(JSON.stringify(repeat["data"]["vehicles"]), JSON.stringify(data["vehicles"]), "seed %d generation is deterministic" % seed)
 	t.check(non_cardinal_seen, "generator produced non-cardinal arbitrary angles")
 
+	# Optional min_clearance keeps footprint edges at least that far apart.
+	var clearance_specs: Array = [
+		{"id": "a", "length": 170, "width": 75},
+		{"id": "b", "length": 170, "width": 75},
+		{"id": "c", "length": 170, "width": 75},
+	]
+	var clearance_layout: Dictionary = LayoutGenerator.generate_poses(
+		clearance_specs, 900, 600, 7,
+		{"max_attempts": 200, "placement_attempts": 220, "require_some_blocked": false, "min_clearance": 28}
+	)
+	t.check(bool(clearance_layout.get("ok", false)), "layout with min_clearance succeeds")
+	if bool(clearance_layout.get("ok", false)):
+		var clearance_data: Dictionary = _template_data(3)
+		for vi in range(3):
+			(clearance_data["vehicles"][vi]["pose"] as Dictionary)["length"] = 170
+			(clearance_data["vehicles"][vi]["pose"] as Dictionary)["width"] = 75
+			(clearance_data["vehicles"][vi]["pose"] as Dictionary)["x"] = int(clearance_layout["poses"][vi]["x"])
+			(clearance_data["vehicles"][vi]["pose"] as Dictionary)["y"] = int(clearance_layout["poses"][vi]["y"])
+			(clearance_data["vehicles"][vi]["pose"] as Dictionary)["angle"] = int(clearance_layout["poses"][vi]["angle"])
+		var clearance_parsed: Dictionary = LevelDef.from_dict(clearance_data)
+		t.check(bool(clearance_parsed.get("ok", false)), "min_clearance layout parses")
+		if bool(clearance_parsed.get("ok", false)):
+			var cl = clearance_parsed["level"]
+			var min_gap: float = INF
+			for i in range(cl.vehicles.size()):
+				var ci: Array = _corners_float(cl.vehicles[i])
+				for j in range(i + 1, cl.vehicles.size()):
+					var cj: Array = _corners_float(cl.vehicles[j])
+					min_gap = minf(min_gap, _polygon_gap(ci, cj))
+			t.check(min_gap >= 27.0, "min_clearance gap honored (got %.2f)" % min_gap)
+
 	var bad: Dictionary = LayoutGenerator.generate_poses([
 		{"id": "a", "length": 100, "width": 50},
 	], 10, 10, 1, {"max_attempts": 5, "placement_attempts": 5})
 	t.check(not bool(bad.get("ok", true)), "generator fails cleanly when no placement fits")
 	var bad2: Dictionary = LayoutGenerator.generate_poses([], 100, 100, 1)
 	t.check(not bool(bad2.get("ok", true)), "generator rejects empty specs")
+
+
+static func _corners_float(v) -> Array:
+	var rad: float = deg_to_rad(float(v.pose_angle))
+	var u := Vector2(cos(rad), sin(rad))
+	var perp := Vector2(-u.y, u.x)
+	var center := Vector2(float(v.pose_x), float(v.pose_y))
+	var hl: float = float(v.length) * 0.5
+	var hw: float = float(v.width) * 0.5
+	return [
+		center + u * hl + perp * hw,
+		center + u * hl - perp * hw,
+		center - u * hl - perp * hw,
+		center - u * hl + perp * hw,
+	]
+
+
+static func _point_segment_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab: Vector2 = b - a
+	var denom: float = ab.length_squared()
+	if denom <= 0.000001:
+		return p.distance_to(a)
+	var t: float = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+static func _polygon_gap(a: Array, b: Array) -> float:
+	var best: float = INF
+	for i in range(a.size()):
+		var a0: Vector2 = a[i]
+		var a1: Vector2 = a[(i + 1) % a.size()]
+		for j in range(b.size()):
+			var b0: Vector2 = b[j]
+			var b1: Vector2 = b[(j + 1) % b.size()]
+			best = minf(best, _point_segment_distance(a0, b0, b1))
+			best = minf(best, _point_segment_distance(a1, b0, b1))
+			best = minf(best, _point_segment_distance(b0, a0, a1))
+			best = minf(best, _point_segment_distance(b1, a0, a1))
+	return best

@@ -26,6 +26,11 @@ const TYPE_FOOTPRINTS: Dictionary = {
 }
 
 
+static func _same_scale(size_a: Vector2, fp_a: Vector2i, size_b: Vector2, fp_b: Vector2i) -> bool:
+	return is_equal_approx(size_a.x / float(fp_a.x), size_b.x / float(fp_b.x)) \
+		and is_equal_approx(size_a.y / float(fp_a.y), size_b.y / float(fp_b.y))
+
+
 static func _rects_overlap(a: Rect2, b: Rect2, eps: float = 0.01) -> bool:
 	return a.position.x < b.end.x - eps and b.position.x < a.end.x - eps \
 		and a.position.y < b.end.y - eps and b.position.y < a.end.y - eps
@@ -150,6 +155,22 @@ static func run(t) -> void:
 				# Parallel 45-degree vehicles must not overlap: perpendicular centre spacing >= width.
 				var perp_space: float = pitch * sin(deg_to_rad(45.0))
 				t.check(size_last.y <= perp_space + 0.01, "%s P=%d %s fits perpendicular platform pitch (%.1f <= %.1f)" % [label, p, type_id, size_last.y, perp_space])
+			# All vehicle types/bays share one level scale (true relative sizes):
+			# a car must stay much smaller than a double-decker.
+			var car_vis: Dictionary = BoardLayout.parking_vehicle_visual(parking_rect, p, float(m["gap"]), 0, TYPE_FOOTPRINTS["car"])
+			var car_last: Dictionary = BoardLayout.parking_vehicle_visual(parking_rect, p, float(m["gap"]), p - 1, TYPE_FOOTPRINTS["car"])
+			var decker_vis: Dictionary = BoardLayout.parking_vehicle_visual(parking_rect, p, float(m["gap"]), p - 1, TYPE_FOOTPRINTS["double_decker"])
+			var car_size: Vector2 = car_vis["size"]
+			var car_last_size: Vector2 = car_last["size"]
+			var decker_size: Vector2 = decker_vis["size"]
+			t.check(_same_scale(car_size, TYPE_FOOTPRINTS["car"], decker_size, TYPE_FOOTPRINTS["double_decker"]),
+				"%s P=%d all terminal vehicles share one scale" % [label, p])
+			t.check(car_size.distance_to(car_last_size) < 0.01,
+				"%s P=%d vehicle scale is identical across bays" % [label, p])
+			t.check(decker_size.x > car_size.x * 1.8,
+				"%s P=%d double-decker clearly longer than car" % [label, p])
+			t.check(decker_size.y > car_size.y * 1.35,
+				"%s P=%d double-decker clearly wider than car" % [label, p])
 
 		# Dense 30-vehicle garage readability with a 1000x700 design rectangle.
 		var gm: Dictionary = BoardLayout.garage_view_metrics(size, 1000, 700)

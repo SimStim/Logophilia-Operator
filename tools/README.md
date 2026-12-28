@@ -29,18 +29,33 @@ GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
 Key options: `--ranges=PATH`, `--max-solutions=N`,
 `--max-reachable-states=N` (default 100000), `--attempts=N`, `--seed=N`,
 `--request-timeout=N` (default 60 s per candidate; on timeout the bridge is
-killed and restarted), `--quiet`, `--godot=PATH`. The bridge uses
+killed and restarted), `--quiet`, `--godot=PATH`.
+
+`tools/generator_ranges.json` controls sampled candidates. `garage.width` and
+`garage.height` are the design-space bounds in level units: the generator
+places each bus centre randomly inside them, rejects rotated footprints that
+leave those bounds, and sweeps forward exit corridors to the boundary. The
+game fits that whole rectangle into the CRT camera feed, so larger bounds give
+more layout area but also scale buses down on screen. `layout.min_clearance`
+(default 20 design units here; 0 keeps touching-allowed packing) enforces a
+minimum edge-to-edge gap between vehicle footprints; `placement_attempts` /
+`max_attempts` control how hard the generator tries to satisfy it. Raising
+`garage` bounds and/or `min_clearance` produces roomier future levels; it does
+not modify existing level files. The bridge uses
 length-framed base64 JSON-lines over stdin/stdout, so one Godot process handles
 all requests in a batch (no per-attempt process startup). Each attempt prints a
 `TRY` line unless `--quiet` is set; the bridge checks the reachable-state cap
 before winnability/search so oversized W candidates are rejected quickly.
 
 Each generated level keeps the v2 gameplay format and adds inside `solver`:
-`witness` (vehicle IDs), `solutions` (complete list of winning vehicle-index
-sequences), `solutionFormat: "vehicle_indices_v1"`, `allWinnable`, plus the
-usual `metrics` (`winningStates`/`losingStates`, etc.) needed by
-`index_levels.php` and `src/app/scoring.gd`. Candidates above the solution cap
-are rejected during enumeration; there is no separate flagging step.
+`witness` (vehicle IDs), `solutionFormat: "vehicle_indices_v1"`, `allWinnable`,
+plus the usual `metrics` (`winningStates`/`losingStates`, etc.) needed by
+`index_levels.php` and `src/app/scoring.gd`. Non-all-winnable levels also store
+`solutions` (the complete list of winning vehicle-index sequences, rejected
+above the solution cap). Levels with `losingStates == 0` (`allWinnable: true`)
+store an empty `solutions` list: any legal move is proven winning, so Frank/
+early-doom only need the flag + witness and no sequence list is searched or
+kept.
 
 `tools/index_levels.php` still redistributes generated levels into tiers by
 `losingStates / winningStates` baseScore and updates pack manifests.

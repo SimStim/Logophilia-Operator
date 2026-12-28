@@ -13,10 +13,15 @@ const TERMINAL_HEADING_DEG: float = 225.0
 const TERMINAL_ENTRY_HEADING_DEG: float = 180.0
 const TERMINAL_EXIT_HEADING_DEG: float = 180.0
 const TERMINAL_ANGLE_RAD: float = PI * 0.25
-## Widest frozen bus footprint is the double-decker (330 x 110). The approach
-## lane targets that width +25% so a single bus fits vertically.
+## Widest/longest frozen bus footprint is the double-decker (330 x 110). The
+## approach lane targets that width +25% so a single bus fits vertically.
+const MAX_BUS_LENGTH: float = 330.0
 const MAX_BUS_WIDTH: float = 110.0
 const LANE_HEIGHT: float = MAX_BUS_WIDTH * 1.25
+## Shared terminal/approach scale fractions: the widest frozen bus fills at
+## most this fraction of the perpendicular slot pitch and platform height.
+const PARKING_SLOT_WIDTH_FRACTION: float = 0.80
+const PARKING_PLATFORM_HEIGHT_FRACTION: float = 0.86
 ## Fixed logical diameter for every queue tourist: queue columns do not shrink
 ## tokens as the feed grows; overflow simply stays out of view at the top.
 const QUEUE_TOKEN_DIAMETER: float = 44.0
@@ -239,28 +244,45 @@ static func parking_platform_polygon(parking_rect: Rect2, parking_bays: int, gap
 	return pts
 
 
-static func parking_vehicle_visual(parking_rect: Rect2, parking_bays: int, gap: float, bay: int, footprint: Vector2i) -> Dictionary:
-	## Returns {center, size, angle, heading_deg, bay_center} for a parked bus.
-	## The display size is fitted independently to the terminal platform scale.
+static func parking_vehicle_scale(parking_rect: Rect2, parking_bays: int, gap: float) -> float:
+	## One shared scale for every approaching/parked/departing vehicle in the
+	## level. The parking-slot pitch shrinks as the level has more bays, so the
+	## ratio is anchored on the widest frozen bus (double-decker width 110):
+	## every vehicle keeps its real relative footprint (a car stays much smaller
+	## than a double-decker) while the widest one still fits its slot with
+	## padding. A single shared minimum also guards the rotated vertical
+	## platform envelope and the screen edges for the worst-case bay so all
+	## bays agree.
 	var info: Dictionary = parking_bay_layout(parking_rect, parking_bays, gap)
-	var center: Vector2 = parking_platform_center(parking_rect, parking_bays, gap, bay)
 	var zone_h: float = float(info["platform_zone_h"])
 	var pitch: float = float(info["pitch"])
 	var perp_space: float = pitch * sin(TERMINAL_ANGLE_RAD)
-	var max_w: float = max(8.0, perp_space * 0.80)
-	var max_vert: float = zone_h * 0.86
+	var max_width: float = max(8.0, perp_space * PARKING_SLOT_WIDTH_FRACTION)
+	var width_ratio: float = max_width / MAX_BUS_WIDTH
+	var rotated_max_sum: float = MAX_BUS_LENGTH + MAX_BUS_WIDTH
+	var vertical_ratio: float = (zone_h * PARKING_PLATFORM_HEIGHT_FRACTION * sqrt(2.0)) / rotated_max_sum
+	var screen_w: float = parking_rect.size.x + 2.0 * parking_rect.position.x
+	var screen_ratio: float = INF
+	var p: int = max(1, parking_bays)
+	for bay in range(p):
+		var center: Vector2 = parking_platform_center(parking_rect, p, gap, bay)
+		# Keep the rotated widest bus on-screen horizontally (symmetric board margins).
+		var max_half_x: float = max(4.0, min(center.x - 2.0, screen_w - center.x - 2.0))
+		screen_ratio = min(screen_ratio, (max_half_x * 2.0 * sqrt(2.0)) / rotated_max_sum)
+	if not is_finite(screen_ratio):
+		screen_ratio = width_ratio
+	return max(0.02, min(width_ratio, min(vertical_ratio, screen_ratio)))
+
+
+static func parking_vehicle_visual(parking_rect: Rect2, parking_bays: int, gap: float, bay: int, footprint: Vector2i) -> Dictionary:
+	## Returns {center, size, angle, heading_deg, bay_center} for a parked bus.
+	## All footprints use the one shared level scale from
+	## parking_vehicle_scale(), preserving true relative vehicle sizes.
+	var center: Vector2 = parking_platform_center(parking_rect, parking_bays, gap, bay)
 	var fp_l: float = float(max(1, footprint.x))
 	var fp_w: float = float(max(1, footprint.y))
-	# Rotated vertical bounding box of a rectangle at 45 deg is (L + W) / sqrt(2).
-	var max_sum: float = max_vert * sqrt(2.0)
-	var scale_w: float = max_w / fp_w
-	var scale_l: float = max_sum / (fp_l + fp_w)
-	# Keep the rotated bus on-screen horizontally (symmetric board margins).
-	var screen_w: float = parking_rect.size.x + 2.0 * parking_rect.position.x
-	var max_half_x: float = max(4.0, min(center.x - 2.0, screen_w - center.x - 2.0))
-	var scale_x: float = (max_half_x * 2.0 * sqrt(2.0)) / max(1.0, fp_l + fp_w)
-	var scale: float = min(scale_w, scale_l, scale_x)
-	var size: Vector2 = Vector2(fp_l, fp_w) * max(0.02, scale)
+	var scale: float = parking_vehicle_scale(parking_rect, parking_bays, gap)
+	var size: Vector2 = Vector2(fp_l, fp_w) * scale
 	return {
 		"center": center,
 		"size": size.max(Vector2(4.0, 3.0)),

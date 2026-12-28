@@ -70,30 +70,117 @@ func load_catalog(pack_id_override: String, packs_dir: String, levels_dir: Strin
 		if not FileAccess.file_exists(path):
 			errors.append("pack '%s' references missing level file: %s" % [pack_id, path])
 			continue
-		var parsed: Dictionary = LevelDef.from_file(path, capacities)
-		if not bool(parsed.get("ok", false)):
-			errors.append("pack '%s' level '%s' parse failed: %s" % [pack_id, lid, str(parsed.get("errors", []))])
+		var meta_res: Dictionary = _read_catalog_metadata(path, lid, capacities)
+		if not bool(meta_res.get("ok", false)):
+			errors.append("pack '%s' level '%s' parse failed: %s" % [pack_id, lid, str(meta_res.get("error", ""))])
 			continue
-		var lv = parsed["level"]
-		if lv.id != lid:
-			errors.append("pack '%s' level id mismatch: manifest '%s' vs file '%s'" % [pack_id, lid, lv.id])
-			continue
+		var meta: Dictionary = meta_res["metadata"]
 		var entry: Dictionary = {
-			"id": lv.id,
-			"title": lv.title,
-			"tier": lv.tier,
+			"id": lid,
+			"title": str(meta["title"]),
+			"tier": str(meta["tier"]),
 			"path": path,
 			"index": levels.size(),
-			"contentHash": lv.content_hash(),
-			"colors": lv.colors.duplicate(),
-			"vehicleCount": lv.vehicles.size(),
-			"touristCount": lv.feed_stream.size(),
+			"contentHash": str(meta["contentHash"]),
+			"colors": (meta["colors"] as Array).duplicate(),
+			"vehicleCount": int(meta["vehicleCount"]),
+			"touristCount": int(meta["touristCount"]),
 		}
 		levels.append(entry)
-		_by_id[lv.id] = entry
+		_by_id[lid] = entry
 	ok = errors.is_empty() and not levels.is_empty()
 	if levels.is_empty() and errors.is_empty():
 		errors.append("active pack has no levels")
+
+
+static func _read_catalog_metadata(path: String, lid: String, capacities: Dictionary) -> Dictionary:
+	## Startup-fast metadata read: parse the level JSON once and take only the
+	## catalog/explorer fields, skipping the huge solver witness/solution block
+	## and its recursive int normalisation. Falls back to the full LevelDef
+	## parser when a stored contentHash is missing/malformed.
+	var text: String = FileAccess.get_file_as_string(path)
+	var parser := JSON.new()
+	if parser.parse(text) != OK:
+		return {"ok": false, "error": "JSON parse error at line %d: %s" % [parser.get_error_line(), parser.get_error_message()]}
+	if typeof(parser.data) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "level JSON root must be an object"}
+	var data: Dictionary = parser.data
+	var id_v: Variant = data.get("id", null)
+	if typeof(id_v) != TYPE_STRING or str(id_v) != lid:
+		return {"ok": false, "error": "level id mismatch: manifest '%s' vs file '%s'" % [lid, str(id_v)]}
+	var title_v: Variant = data.get("title", null)
+	if typeof(title_v) != TYPE_STRING or str(title_v) == "":
+		return {"ok": false, "error": "level.title must not be empty"}
+	var tier_v: Variant = data.get("tier", null)
+	if typeof(tier_v) != TYPE_STRING or not LevelDef.VALID_TIERS.has(str(tier_v)):
+		return {"ok": false, "error": "unknown tier '%s'" % str(tier_v)}
+	var colors_v: Variant = data.get("colors", null)
+	if typeof(colors_v) != TYPE_ARRAY:
+		return {"ok": false, "error": "level.colors must be an array of strings"}
+	var colors: Array = []
+	for raw_color in colors_v:
+		if typeof(raw_color) != TYPE_STRING:
+			return {"ok": false, "error": "level.colors must contain only strings"}
+		colors.append(str(raw_color))
+	if colors.is_empty():
+		return {"ok": false, "error": "level.colors must not be empty"}
+	var vehicles_v: Variant = data.get("vehicles", null)
+	if typeof(vehicles_v) != TYPE_ARRAY or (vehicles_v as Array).is_empty():
+		return {"ok": false, "error": "level.vehicles must be a non-empty array"}
+	var feed_v: Variant = data.get("feed", null)
+	if typeof(feed_v) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "level.feed must be an object"}
+	var queues_v: Variant = (feed_v as Dictionary).get("queues", null)
+	if typeof(queues_v) != TYPE_ARRAY:
+		return {"ok": false, "error": "feed.queues must be an array"}
+	var tourists: int = 0
+	for raw_queue in queues_v:
+		if typeof(raw_queue) != TYPE_ARRAY:
+			return {"ok": false, "error": "each feed queue must be an array"}
+		tourists += (raw_queue as Array).size()
+	var stored_hash: String = str(data.get("contentHash", ""))
+	if _is_sha256_hex(stored_hash):
+		return {
+			"ok": true,
+			"error": "",
+			"metadata": {
+				"title": str(title_v),
+				"tier": str(tier_v),
+				"colors": colors,
+				"vehicleCount": (vehicles_v as Array).size(),
+				"touristCount": tourists,
+				"contentHash": stored_hash,
+			},
+		}
+	# Fallback for generated/temporary levels without a stored hash.
+	var parsed: Dictionary = LevelDef.from_dict(data, capacities)
+	if not bool(parsed.get("ok", false)):
+		return {"ok": false, "error": str(parsed.get("errors", []))}
+	var lv = parsed["level"]
+	if lv.id != lid:
+		return {"ok": false, "error": "level id mismatch: manifest '%s' vs file '%s'" % [lid, lv.id]}
+	return {
+		"ok": true,
+		"error": "",
+		"metadata": {
+			"title": lv.title,
+			"tier": lv.tier,
+			"colors": lv.colors.duplicate(),
+			"vehicleCount": lv.vehicles.size(),
+			"touristCount": lv.feed_stream.size(),
+			"contentHash": lv.content_hash(),
+		},
+	}
+
+
+static func _is_sha256_hex(value: String) -> bool:
+	if value.length() != 64:
+		return false
+	for i in range(64):
+		var c: String = value.substr(i, 1)
+		if not ("0123456789abcdef".contains(c)):
+			return false
+	return true
 
 
 func count() -> int:

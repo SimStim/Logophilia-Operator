@@ -258,7 +258,8 @@ static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState
 	## New offline-solution format: validate stored witness/solution replay and
 	## metadata consistency without recomputing the exact solver. Non-allWinnable
 	## levels must carry the complete (non-capped) winning sequence set;
-	## allWinnable levels may omit it when capped (witness + flag suffice).
+	## allWinnable levels may omit it (witness + flag suffice, regardless of
+	## whether the reported solution count was capped).
 	var meta: Dictionary = level.solver_metadata
 	if str(meta.get("solutionFormat", "")) != "vehicle_indices_v1":
 		errors.append("solver.solutionFormat must be 'vehicle_indices_v1'")
@@ -345,7 +346,10 @@ static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState
 	else:
 		if not all_winnable and solutions.is_empty():
 			errors.append("non-allWinnable level requires the complete solver.solutions list")
-		if count_valid and count_string != str(solutions.size()):
+		# allWinnable levels may omit the list even when the count was not
+		# capped; only compare count against a stored list when one exists (or
+		# for non-allWinnable levels, which require the complete set).
+		if (not solutions.is_empty() or not all_winnable) and count_valid and count_string != str(solutions.size()):
 			errors.append(
 				"solver.solutionCount stored %s differs from stored solutions length %d"
 				% [count_string, solutions.size()]

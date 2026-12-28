@@ -177,7 +177,10 @@ static func next_winning_action(level, state: GameState, tracker: Variant = null
 		var legal_all: Array[int] = Rules.legal_vehicle_indices_structural(level, state)
 		if legal_all.is_empty():
 			return _fail_action("not_winnable")
-		return _ok_action(level, legal_all[0])
+		# Any legal move wins; pick a deterministic pseudo-random legal move
+		# from the state key (no RNG in the pure rules core).
+		var pick: int = abs(Rules.canonical_key(level, state).hash()) % legal_all.size()
+		return _ok_action(level, legal_all[pick])
 	if typeof(tracker) == TYPE_DICTIONARY:
 		var t: Dictionary = tracker
 		if bool(t.get("stored", false)):
