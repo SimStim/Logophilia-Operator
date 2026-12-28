@@ -2,6 +2,10 @@
 
 This folder contains the offline level-generation pipeline, validation and reporting tools, and release scripts. All commands below are run from the repository root.
 
+## Remote music API config
+
+`tools/generate_music_config.py` writes git-ignored `data/remote_music_config.json` for the Operator soundtrack API (`/`, `/operator/manifest`, `/operator/download`). It reads the shared Android app key from `OPERATOR_API_KEY`, then git-ignored `secrets.properties` (`API_KEY=...`), then `../hermes/secrets.properties`. The base URL defaults to `https://api.logophilia.eu`; set `OPERATOR_API_BASE_URL` or `API_BASE_URL` in `secrets.properties` for local testing (e.g. `http://localhost:55555`; on the Android emulator use `adb reverse tcp:55555 tcp:55555`). The script is also run automatically by `tools/generate_export_presets.py` (and therefore `tools/build_release.sh`); it never prints the key.
+
 ## Random range generator (new, PHP + persistent Godot bridge)
 
 `tools/generate_levels.php` is the new template-free generator. It samples all

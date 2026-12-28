@@ -7,11 +7,14 @@ the Embers app: absolute storeFile pointing outside the repo). Secrets are
 never stored in tracked files."""
 import os
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "tools" / "export_presets.template.cfg"
 OUT = ROOT / "export_presets.cfg"
 KEYSTORE_PROPERTIES = ROOT / "keystore.properties"
+sys.path.insert(0, str(ROOT / "tools"))
+import generate_music_config  # noqa: E402
 
 
 def load_keystore_properties() -> dict[str, str]:
@@ -51,6 +54,7 @@ def main() -> None:
     for key, value in replacements.items():
         text = text.replace(key, value)
     OUT.write_text(text, encoding="utf-8")
+    generate_music_config.write_config(ROOT)
     signing = "configured" if keystore and keystore_user and keystore_password else "unsigned"
     print(f"wrote {OUT.relative_to(ROOT)} (release signing: {signing})")
 

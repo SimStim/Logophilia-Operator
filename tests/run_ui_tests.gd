@@ -72,6 +72,10 @@ func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_
 		scene.save_path = "user://operator_ui_app_%d_%d.json" % [OS.get_process_id(), _save_counter]
 	if pack_id != "":
 		scene.pack_id_override = pack_id
+	scene.music_cache_dir = str(scene.save_path) + ".music"
+	scene.music_sync_state_path = str(scene.save_path) + ".music_sync.json"
+	scene.music_key_path = str(scene.save_path) + ".music_api.json"
+	scene.music_network_gate_override = func() -> bool: return false
 	root.add_child(scene)
 	await process_frame
 	if not start_at_home and scene.catalog != null and scene.catalog.ok:

@@ -6,6 +6,7 @@ extends Control
 const SaveStore = preload("res://src/app/save_store.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const MusicSync = preload("res://src/app/music_sync.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
@@ -18,8 +19,15 @@ const LEVEL_SCREEN_SCENE: String = "res://src/presentation/level_screen.tscn"
 
 var save_path: String = SaveStore.DEFAULT_PATH
 var pack_id_override: String = ""
+var music_cache_dir: String = "user://music"
+var music_sync_state_path: String = "user://music_sync.json"
+var music_key_path: String = "user://music_api.json"
+var music_sync_client_override: Object = null
+var music_network_gate_override: Callable = Callable()
+var music_sync_override: Node = null
 var save_store: RefCounted = null
 var audio_service: Node = null
+var music_sync: Node = null
 var catalog: RefCounted = null
 var progression: RefCounted = null
 var current_view: Control = null
@@ -38,12 +46,27 @@ func _ready() -> void:
 	set_process(true)
 	audio_service = AudioService.new()
 	add_child(audio_service)
+	music_sync = music_sync_override
+	if music_sync == null:
+		music_sync = MusicSync.new()
+		add_child(music_sync)
+		var sync_options: Dictionary = {
+			"cache_dir": music_cache_dir,
+			"state_path": music_sync_state_path,
+			"key_path": music_key_path,
+		}
+		if music_sync_client_override != null:
+			sync_options["client"] = music_sync_client_override
+		if music_network_gate_override.is_valid():
+			sync_options["network_gate"] = music_network_gate_override
+		music_sync.setup(save_store, audio_service, sync_options)
 	var initial_settings: Dictionary = save_store.get_settings()
 	audio_service.configure(
 		int(initial_settings.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
 		int(initial_settings.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		save_store
 	)
+	music_sync.trigger_open()
 	catalog = LevelCatalog.new(pack_id_override)
 	if not catalog.ok:
 		push_error("AppRoot catalog failed: " + str(catalog.errors))

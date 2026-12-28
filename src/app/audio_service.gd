@@ -43,6 +43,7 @@ var _music_start_grace: float = 0.0
 var _music_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _save_store: RefCounted = null
 var _local_music_counts: Dictionary = {}
+var _music_tracks: Array[String] = []
 
 
 func _ready() -> void:
@@ -56,6 +57,8 @@ func _ready() -> void:
 	_music_player.volume_db = 0.0
 	_music_player.finished.connect(_on_music_finished)
 	add_child(_music_player)
+	if _music_tracks.is_empty():
+		_music_tracks = MUSIC_TRACKS.duplicate()
 	_music_rng.randomize()
 	set_process(true)
 	_apply_sfx_volume()
@@ -70,7 +73,7 @@ func _process(delta: float) -> void:
 			_start_next_music_track()
 		return
 	if _music_track_index < 0:
-		if not MUSIC_TRACKS.is_empty():
+		if not _music_tracks.is_empty():
 			_start_next_music_track()
 		return
 	if _music_zero_stopped:
@@ -151,19 +154,87 @@ func _apply_music_state() -> void:
 
 
 func music_track_count() -> int:
-	return MUSIC_TRACKS.size()
+	return _music_tracks.size()
 
 
 func music_track_id_at(index: int) -> String:
-	if index < 0 or index >= MUSIC_TRACKS.size():
+	if index < 0 or index >= _music_tracks.size():
 		return ""
-	return MUSIC_TRACKS[index].get_file().get_basename()
+	return _music_tracks[index].get_file().get_basename()
 
 
 func music_track_path_at(index: int) -> String:
-	if index < 0 or index >= MUSIC_TRACKS.size():
+	if index < 0 or index >= _music_tracks.size():
 		return ""
-	return MUSIC_TRACKS[index]
+	return _music_tracks[index]
+
+
+func set_music_tracks(paths: Array, fallback_to_bundled: bool = true) -> void:
+	var normalized: Array[String] = []
+	for raw in paths:
+		var p: String = str(raw)
+		if p != "" and not normalized.has(p):
+			normalized.append(p)
+	if normalized.is_empty() and fallback_to_bundled:
+		normalized = MUSIC_TRACKS.duplicate()
+	var playing_id: String = current_music_track_id()
+	_music_tracks = normalized
+	if _music_tracks.is_empty():
+		if _music_player != null and _music_player.playing:
+			_music_player.stop()
+		_music_track_index = -1
+		_music_between_tracks = false
+		_music_zero_stopped = false
+		return
+	if playing_id != "":
+		for i in range(_music_tracks.size()):
+			if music_track_id_at(i) == playing_id:
+				_music_track_index = i
+				return
+	_music_track_index = -1
+	_music_between_tracks = false
+	_music_gap_remaining = 0.0
+	_music_zero_stopped = false
+	if _music_player != null and _music_player.playing:
+		_music_player.stop()
+	if _music_configured and music_volume > 0:
+		_start_next_music_track()
+
+
+func add_music_track(path: String) -> int:
+	if path == "":
+		return -1
+	for i in range(_music_tracks.size()):
+		if _music_tracks[i] == path:
+			return i
+	_music_tracks.append(path)
+	return _music_tracks.size() - 1
+
+
+func play_track_immediately(path: String, track_id: String = "") -> bool:
+	if _music_player == null:
+		return false
+	var stream: AudioStream = _load_music_stream(path)
+	if stream == null:
+		return false
+	_make_non_looping(stream)
+	var index: int = add_music_track(path)
+	if index < 0:
+		return false
+	_music_track_index = index
+	_music_between_tracks = false
+	_music_gap_remaining = 0.0
+	_music_zero_stopped = false
+	if _music_player.playing:
+		_music_player.stop()
+	_music_player.stream = stream
+	_music_player.volume_db = AudioSettings.percent_to_db(music_volume)
+	if music_volume > 0:
+		_music_player.play()
+		_music_start_grace = 0.5
+		var play_id: String = track_id if track_id != "" else music_track_id_at(index)
+		_record_music_play(play_id)
+	return true
 
 
 func current_music_track_index() -> int:
@@ -179,7 +250,7 @@ func is_between_music_tracks() -> bool:
 
 
 func _choose_music_track_index() -> int:
-	var total: int = MUSIC_TRACKS.size()
+	var total: int = _music_tracks.size()
 	if total <= 0:
 		return -1
 	var counts: Dictionary = _get_music_play_counts()
@@ -218,19 +289,41 @@ func _record_music_play(track_id: String) -> void:
 		_local_music_counts[track_id] = int(_local_music_counts.get(track_id, 0)) + 1
 
 
+func _load_music_stream(path: String) -> AudioStream:
+	if path.begins_with("res://"):
+		return load(path) as AudioStream
+	var abs_path: String = ProjectSettings.globalize_path(path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	match path.get_extension().to_lower():
+		"ogg":
+			return AudioStreamOggVorbis.load_from_file(abs_path)
+		"mp3":
+			return AudioStreamMP3.load_from_file(abs_path)
+		"wav":
+			return AudioStreamWAV.load_from_file(abs_path)
+	return null
+
+
+func _make_non_looping(stream: AudioStream) -> void:
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = false
+	elif stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = false
+
+
 func _start_next_music_track() -> void:
 	if music_volume <= 0 or _music_player == null:
 		return
 	var index: int = _choose_music_track_index()
 	if index < 0:
 		return
-	var stream: AudioStream = load(music_track_path_at(index))
+	var stream: AudioStream = _load_music_stream(music_track_path_at(index))
 	if stream == null:
 		_music_track_index = index
 		_begin_music_gap()
 		return
-	if stream is AudioStreamOggVorbis:
-		(stream as AudioStreamOggVorbis).loop = false
+	_make_non_looping(stream)
 	_music_track_index = index
 	_music_between_tracks = false
 	_music_gap_remaining = 0.0

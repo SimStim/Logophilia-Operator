@@ -309,6 +309,12 @@ func record_music_play(track_id: String) -> int:
 	return next_count
 
 
+func reset_music_play_counts() -> void:
+	ensure_loaded()
+	data["musicPlayCounts"] = {}
+	save()
+
+
 func get_level(level_hash: String) -> Dictionary:
 	ensure_loaded()
 	var levels: Dictionary = data["levels"]

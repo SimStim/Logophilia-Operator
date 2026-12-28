@@ -18,6 +18,7 @@ const TEST_SCRIPTS: Array = [
 	preload("res://tests/test_calibration.gd"),
 	preload("res://tests/test_progression.gd"),
 	preload("res://tests/test_pipeline.gd"),
+	preload("res://tests/test_music_sync.gd"),
 ]
 
 
@@ -28,7 +29,7 @@ func _initialize() -> void:
 	for script in TEST_SCRIPTS:
 		var checks_before: int = ctx.checks
 		var failures_before: int = ctx.failures.size()
-		script.run(ctx)
+		await script.run(ctx)
 		var suite_checks: int = ctx.checks - checks_before
 		var suite_failures: int = ctx.failures.size() - failures_before
 		var status: String = "PASS" if suite_failures == 0 else "FAIL"
