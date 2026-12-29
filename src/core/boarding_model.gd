@@ -71,9 +71,21 @@ func dispatch(vehicle_id: String) -> Dictionary:
 		return {"ok": false, "reason": "parking_full", "effects": []}
 	garage_mask &= ~(1 << idx)
 	action_count += 1
+	var occupied: Dictionary = {}
+	for p in parked:
+		if p.bay >= 0:
+			occupied[p.bay] = true
+	var bay: int = -1
+	for b in range(level.parking_bays):
+		if not occupied.has(b):
+			bay = b
+			break
+	if bay < 0:
+		return {"ok": false, "reason": "parking_full", "effects": []}
 	var st: Dictionary = bus_states[vehicle_id]
 	st["dispatched"] = true
-	parked.append(ParkedVehicle.new(idx, 0, -1))
+	st["bay"] = bay
+	parked.append(ParkedVehicle.new(idx, 0, bay))
 	return {
 		"ok": true,
 		"reason": "",
@@ -81,6 +93,7 @@ func dispatch(vehicle_id: String) -> Dictionary:
 			"type": "bus_dispatched",
 			"vehicle_id": vehicle_id,
 			"vehicle_index": idx,
+			"bay": bay,
 		}],
 	}
 
@@ -231,6 +244,65 @@ func _request_feed(slot: int, effects: Array) -> void:
 		"feed_index": feed_index,
 		"source_queue": source_queue,
 	})
+
+
+static func from_quiescent_state(p_level: RefCounted, p_state: RefCounted) -> RefCounted:
+	## Reconstructs a model from a settled GameState snapshot. Quiescent states
+	## have no in-flight tokens/claimed seats, so each parked bus's remaining
+	## unclaimed SQ seats are its (capacity - onboard) seats in parked order.
+	var m = new(p_level)
+	m.waiting_slots.clear()
+	for slot in p_state.waiting_slots:
+		m.waiting_slots.append(str(slot))
+	m.feed_cursor = int(p_state.feed_cursor)
+	m.garage_mask = int(p_state.garage_mask)
+	m.action_count = int(p_state.action_count)
+	m.parked = []
+	m.seats = []
+	m.next_seat_id = 0
+	m.bus_states = {}
+	for i in range(p_level.vehicles.size()):
+		var v = p_level.vehicles[i]
+		m.bus_states[v.id] = {
+			"index": i,
+			"color": v.color,
+			"capacity": int(v.capacity),
+			"onboard": 0,
+			"arrived": false,
+			"dispatched": false,
+			"departed": false,
+			"bay": -1,
+		}
+	var parked_indices: Dictionary = {}
+	for raw_p in p_state.parked:
+		var p = ParkedVehicle.new(raw_p.vehicle_index, int(raw_p.onboard), int(raw_p.bay))
+		m.parked.append(p)
+		parked_indices[p.vehicle_index] = true
+		var vid: String = p_level.vehicles[p.vehicle_index].id
+		var st: Dictionary = m.bus_states[vid]
+		st["dispatched"] = true
+		st["arrived"] = true
+		st["onboard"] = p.onboard
+		st["bay"] = p.bay
+		var remaining: int = maxi(0, int(st["capacity"]) - p.onboard)
+		for k in range(remaining):
+			m.seats.append({
+				"seat_id": m.next_seat_id,
+				"color": str(st["color"]),
+				"bus_id": vid,
+				"bus_index": p.vehicle_index,
+				"claimed": false,
+			})
+			m.next_seat_id += 1
+	for i2 in range(p_level.vehicles.size()):
+		if (m.garage_mask & (1 << i2)) != 0 or parked_indices.has(i2):
+			continue
+		var vid2: String = p_level.vehicles[i2].id
+		var st2: Dictionary = m.bus_states[vid2]
+		st2["dispatched"] = true
+		st2["arrived"] = true
+		st2["departed"] = true
+	return m
 
 
 func build_state(outcome: int = GameState.OUTCOME_ONGOING) -> RefCounted:

@@ -6,6 +6,7 @@ const LevelPipeline = preload("res://tools/level_pipeline.gd")
 const Validator = preload("res://src/core/validator.gd")
 const LevelPack = preload("res://src/app/level_pack.gd")
 const ContentBounds = preload("res://src/core/content_bounds.gd")
+const BoardingModel = preload("res://src/core/boarding_model.gd")
 
 const SPECS_PATH: String = "res://tools/campaign_specs.json"
 
@@ -21,6 +22,20 @@ static func _cleanup(path: String) -> void:
 	var abs_path: String = ProjectSettings.globalize_path(path)
 	if FileAccess.file_exists(abs_path):
 		DirAccess.remove_absolute(abs_path)
+
+
+static func _settle_model_effects(m, pending: Array) -> void:
+	while not pending.is_empty():
+		var eff: Dictionary = pending.pop_front()
+		match str(eff.get("type", "")):
+			"feed_to_wa":
+				var fx: Array = m.tourist_reached_wa(int(eff.get("slot", -1)), str(eff.get("color", "")), int(eff.get("feed_index", -1)))
+				for raw in fx:
+					pending.append(raw)
+			"wa_to_bus":
+				var fx2: Array = m.tourist_reached_bus(str(eff.get("bus_id", "")))
+				for raw2 in fx2:
+					pending.append(raw2)
 
 
 static func run(t) -> void:
@@ -68,6 +83,20 @@ static func run(t) -> void:
 		t.check(LevelPipeline.write_level_file(cand, tmp_path), "pipeline writes proof file")
 		var valid: Dictionary = Validator.validate_file(tmp_path, caps, {})
 		t.check(bool(valid.get("ok", false)), "written level validates: " + str(valid.get("errors", [])))
+		var gen_lv = cand["level"]
+		var gen_model = BoardingModel.new(gen_lv)
+		var gen_ok: bool = true
+		for raw_wid in (cand["solver"].witness as Array):
+			var wid: String = str(raw_wid)
+			var dres: Dictionary = gen_model.dispatch(wid)
+			if not bool(dres.get("ok", false)):
+				gen_ok = false
+				break
+			var pend: Array = (dres.get("effects", []) as Array).duplicate()
+			for raw_aeff in gen_model.bus_arrived(wid):
+				pend.append(raw_aeff)
+			_settle_model_effects(gen_model, pend)
+		t.check(gen_ok and gen_model.build_state().is_won(), "generated witness wins through runtime BoardingModel" )
 		# Corrupt witness in file -> validator rejects.
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(tmp_path))
 		raw["contentHash"] = "deadbeef"

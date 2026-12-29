@@ -39,11 +39,15 @@ static func run(t) -> void:
 		t.arr_eq(
 			_event_types(res.events),
 			[
-				"vehicle_dispatched",
-				"tourist_boarded", "slot_refilled",
-				"tourist_boarded", "slot_refilled",
-				"tourist_boarded", "slot_refilled",
-				"tourist_boarded", "vehicle_departed",
+				"vehicle_dispatched", "bus_arrived",
+				"tourist_claimed", "tourist_boarded",
+				"feed_requested", "slot_refilled",
+				"tourist_claimed", "tourist_boarded",
+				"feed_requested", "slot_refilled",
+				"tourist_claimed", "tourist_boarded",
+				"feed_requested", "slot_refilled",
+				"tourist_claimed", "tourist_boarded",
+				"vehicle_departed",
 				"outcome_changed",
 			],
 			"single bus event order"
@@ -86,16 +90,25 @@ static func run(t) -> void:
 		t.arr_eq(
 			_event_types(step2.events),
 			[
-				"vehicle_dispatched",
-				"tourist_boarded", "vehicle_departed", "slot_refilled",
-				"tourist_boarded", "vehicle_departed",
+				"vehicle_dispatched", "bus_arrived",
+				"tourist_claimed", "tourist_boarded",
+				"feed_requested", "slot_refilled",
+				"vehicle_departed",
+				"tourist_claimed", "tourist_boarded",
+				"vehicle_departed",
 				"outcome_changed",
 			],
 			"chain cascade event order"
 		)
-		t.eq(str(step2.events[1]["vehicle_id"]), "B", "B boards blue and departs")
-		t.eq(str(step2.events[2]["vehicle_id"]), "B", "B departs before refill phase")
-		t.eq(str(step2.events[4]["vehicle_id"]), "A", "refilled red triggers older A and departs")
+		var claimed_ids: Array[String] = []
+		var departed_ids: Array[String] = []
+		for ev2 in step2.events:
+			if str(ev2["type"]) == "tourist_claimed":
+				claimed_ids.append(str(ev2.get("vehicle_id", "")))
+			elif str(ev2["type"]) == "vehicle_departed":
+				departed_ids.append(str(ev2.get("vehicle_id", "")))
+		t.arr_eq(claimed_ids, ["B", "A"], "B claims blue, refilled red triggers older A")
+		t.arr_eq(departed_ids, ["B", "A"], "B departs, then A departs after refill")
 		t.check(step2.state_after.is_won(), "chain final state won")
 
 	# --- Parallel cycle: all waiting slots board in one cycle before full buses leave ---
@@ -114,31 +127,22 @@ static func run(t) -> void:
 		var init_cy = Rules.initial_state(cycle_level)
 		var res_cy = Core.apply_action(cycle_level, init_cy, "A", NO_SHORTCUTS)
 		t.check(res_cy.ok, "cycle dispatch accepted")
-		t.arr_eq(
-			_event_types(res_cy.events),
-			[
-				"vehicle_dispatched",
-				"tourist_boarded", "tourist_boarded", "vehicle_departed",
-				"slot_refilled", "slot_refilled",
-			],
-			"both waiting slots board, full bus departs, then slots refill in cycle 1"
-		)
-		var board_cycles: Array[int] = []
-		var dep_cycles: Array[int] = []
+		var counts_cy: Dictionary = {}
 		for ev in res_cy.events:
-			if str(ev["type"]) == "tourist_boarded":
-				board_cycles.append(int(ev.get("cycle", 0)))
-				t.eq(str(ev.get("vehicle_id", "")), "A", "blue slots board blue A")
-			elif str(ev["type"]) == "vehicle_departed":
-				dep_cycles.append(int(ev.get("cycle", 0)))
-				t.eq(str(ev.get("vehicle_id", "")), "A", "A leaves after cycle sweep")
-		t.arr_eq(board_cycles, [1, 1], "parallel slots board in the same cycle")
-		t.arr_eq(dep_cycles, [1], "full bus departs at end of that cycle")
+			var et: String = str(ev["type"])
+			counts_cy[et] = int(counts_cy.get(et, 0)) + 1
+			if et == "tourist_claimed":
+				t.eq(str(ev.get("vehicle_id", "")), "A", "blue slots claim A seats")
+			elif et == "vehicle_departed":
+				t.eq(str(ev.get("vehicle_id", "")), "A", "A departs after both blue boardings")
+		t.eq(int(counts_cy.get("tourist_claimed", 0)), 2, "both waiting slots matched concurrently")
+		t.eq(int(counts_cy.get("feed_requested", 0)), 2, "both emptied slots request feed")
+		t.eq(int(counts_cy.get("vehicle_departed", 0)), 1, "full A departs once")
 		t.arr_eq(res_cy.state_after.waiting_slots, ["red", "red"], "both slots refilled in slot order")
 		t.eq(res_cy.state_after.feed_cursor, 4, "feed cursor advanced for both refills")
 		t.eq(res_cy.state_after.parked.size(), 0, "A departed from parking")
 
-	# --- Priority: fewest remaining seats beats older parked vehicle ---
+	# --- SQ FIFO: older parked bus seats are served first (not fewest remaining) ---
 	var priority = Helpers.simple_level(
 		[
 			{"id": "A", "color": "blue", "capacity": 4},
@@ -161,17 +165,24 @@ static func run(t) -> void:
 		t.check(res_p.ok, "priority dispatch C accepted")
 		var first_board: Dictionary = {}
 		for ev in res_p.events:
-			if str(ev["type"]) == "tourist_boarded":
+			if str(ev["type"]) == "tourist_claimed":
 				first_board = ev
 				break
-		t.eq(str(first_board.get("vehicle_id", "")), "B", "fewer remaining seats B pre-empts older A")
-		t.eq(int(first_board.get("onboard", -1)), 2, "B reaches 2 onboard")
-		# B departs; A stays parked with 2 onboard; C boards red and departs.
-		t.eq(res_p.state_after.parked.size(), 1, "only A remains parked")
-		t.eq(res_p.state_after.parked[0].vehicle_index, 0, "remaining parked is A")
-		t.eq(int(res_p.state_after.parked[0].onboard), 2, "A onboard unchanged")
+		t.eq(str(first_board.get("vehicle_id", "")), "A", "SQ FIFO serves older A seat first")
+		# A takes the blue tourist (onboard 3, still rem 1); B stays onboard 1; C departs.
+		var st_p_after = res_p.state_after
+		t.eq(st_p_after.parked.size(), 2, "A and B remain parked after C departs")
+		var a_onboard: int = -1
+		var b_onboard: int = -1
+		for p in st_p_after.parked:
+			if p.vehicle_index == 0:
+				a_onboard = int(p.onboard)
+			elif p.vehicle_index == 1:
+				b_onboard = int(p.onboard)
+		t.eq(a_onboard, 3, "older A took the blue tourist")
+		t.eq(b_onboard, 1, "newer B onboard unchanged")
 
-	# --- Priority tie: equal remaining seats -> oldest parked wins ---
+	# --- SQ FIFO tie: equal remaining seats still serves oldest parked first ---
 	var tie_priority = Helpers.simple_level(
 		[
 			{"id": "A", "color": "blue", "capacity": 3},
@@ -194,15 +205,22 @@ static func run(t) -> void:
 		t.check(res_t.ok, "tie priority dispatch C accepted")
 		var first_board_t: Dictionary = {}
 		for ev in res_t.events:
-			if str(ev["type"]) == "tourist_boarded":
+			if str(ev["type"]) == "tourist_claimed":
 				first_board_t = ev
 				break
-		t.eq(str(first_board_t.get("vehicle_id", "")), "A", "equal remaining seats picks oldest A")
+		t.eq(str(first_board_t.get("vehicle_id", "")), "A", "SQ FIFO picks older A")
 		t.eq(res_t.state_after.parked.size(), 2, "both A and B still parked")
-		t.eq(int(res_t.state_after.parked[0].onboard), 2, "A now has 2 onboard")
-		t.eq(int(res_t.state_after.parked[1].onboard), 0, "B still has 0 onboard")
+		var a_t: int = -1
+		var b_t: int = -1
+		for p in res_t.state_after.parked:
+			if p.vehicle_index == 0:
+				a_t = int(p.onboard)
+			elif p.vehicle_index == 1:
+				b_t = int(p.onboard)
+		t.eq(a_t, 2, "A now has 2 onboard")
+		t.eq(b_t, 0, "B still has 0 onboard")
 
-	# --- Newly arriving vehicle is newest and has no batch shortcut ---
+	# --- Newly arriving vehicle is newest; older A unclaimed seat is served first ---
 	var newest = Helpers.simple_level(
 		[
 			{"id": "A", "color": "blue", "capacity": 2},
@@ -221,10 +239,10 @@ static func run(t) -> void:
 		t.check(res_n.ok, "newest dispatch B accepted")
 		var board_vehicle: String = ""
 		for ev in res_n.events:
-			if str(ev["type"]) == "tourist_boarded":
+			if str(ev["type"]) == "tourist_claimed":
 				board_vehicle = str(ev["vehicle_id"])
 				break
-		t.eq(board_vehicle, "A", "older A with fewer remaining boards instead of newly arrived B")
+		t.eq(board_vehicle, "A", "older A SQ seat boards before newly arrived B")
 		t.eq(res_n.state_after.parked.size(), 1, "new vehicle B remains parked")
 		t.eq(res_n.state_after.parked[0].vehicle_index, 1, "B is the remaining parked vehicle")
 		t.eq(int(res_n.state_after.parked[0].onboard), 0, "B has boarded nobody")

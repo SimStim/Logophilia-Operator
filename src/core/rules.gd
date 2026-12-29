@@ -8,6 +8,7 @@ const GameState = preload("res://src/core/game_state.gd")
 const ParkedVehicle = preload("res://src/core/parked_vehicle.gd")
 const ActionResult = preload("res://src/core/action_result.gd")
 const Geometry = preload("res://src/core/geometry.gd")
+const BoardingModel = preload("res://src/core/boarding_model.gd")
 
 
 static func initial_state(level: LevelDef) -> GameState:
@@ -163,128 +164,104 @@ static func _dispatch_core(level: LevelDef, state: GameState, vehicle_index: int
 	var reason: String = _structural_rejection_reason(level, state, vehicle_index)
 	if reason != "":
 		return {"ok": false, "reason": reason, "state": state, "events": []}
-
+	var vid: String = level.vehicles[vehicle_index].id
+	var model = BoardingModel.from_quiescent_state(level, state)
+	var dispatch_res: Dictionary = model.dispatch(vid)
+	if not bool(dispatch_res.get("ok", false)):
+		return {"ok": false, "reason": str(dispatch_res.get("reason", "rejected")), "state": state, "events": []}
+	var pending: Array = []
+	for raw_eff in (dispatch_res.get("effects", []) as Array):
+		pending.append(raw_eff)
+	# Solver/reference transition: the dispatched bus arrives immediately and
+	# all resulting events settle in deterministic FIFO order to quiescence.
+	var arrival_effects: Array = model.bus_arrived(vid)
+	for raw_eff2 in arrival_effects:
+		pending.append(raw_eff2)
 	var events: Array = []
-	var waiting: Array[String] = []
-	for slot in state.waiting_slots:
-		waiting.append(slot)
-	var parked: Array = []
-	for p in state.parked:
-		parked.append(ParkedVehicle.new(p.vehicle_index, p.onboard, p.bay))
-	var feed_cursor: int = state.feed_cursor
-	var garage_mask: int = state.garage_mask & ~(1 << vehicle_index)
-
-	# Deterministic visual bay: leftmost free bay.
-	var occupied_bays: Dictionary = {}
-	for p2 in parked:
-		occupied_bays[p2.bay] = true
-	var bay: int = -1
-	for b in range(level.parking_bays):
-		if not occupied_bays.has(b):
-			bay = b
-			break
-	if bay == -1:
-		return {"ok": false, "reason": "parking_full", "state": state, "events": []}
-
-	var dispatched_def = level.vehicles[vehicle_index]
-	parked.append(ParkedVehicle.new(vehicle_index, 0, bay))
-	if collect_events:
-		events.append({
-			"type": "vehicle_dispatched",
-			"vehicle_id": dispatched_def.id,
-			"vehicle_index": vehicle_index,
-			"bay": bay,
-		})
-
-	# Parallel-friendly boarding cycle: each cycle sweeps every waiting slot
-	# (a slot may board at most one tourist per cycle and is left empty during
-	# the sweep), then removes full buses and frees their platforms, then in a
-	# separate refill phase sweeps vacant slots left-to-right to pull feed
-	# replacements. Repeat until no waiting tourist can board any present bus.
-	# Bus choice stays deterministic: fewest remaining seats, tie -> oldest
-	# parked (parked order).
-	var cycle: int = 0
-	while true:
-		cycle += 1
-		var boarded_any: bool = false
-		for slot in range(waiting.size()):
-			var slot_color: String = waiting[slot]
-			if slot_color == "":
-				continue
-			var best_pos: int = -1
-			var best_remaining: int = 0
-			for pos in range(parked.size()):
-				var p = parked[pos]
-				var vdef = level.vehicles[p.vehicle_index]
-				if vdef.color != slot_color:
-					continue
-				var remaining: int = vdef.capacity - p.onboard
-				if remaining <= 0:
-					continue
-				if best_pos == -1 or remaining < best_remaining:
-					best_pos = pos
-					best_remaining = remaining
-			if best_pos == -1:
-				continue
-			var chosen = parked[best_pos]
-			var chosen_def = level.vehicles[chosen.vehicle_index]
-			waiting[slot] = ""
-			chosen.onboard += 1
-			boarded_any = true
-			if collect_events:
-				events.append({
-					"type": "tourist_boarded",
-					"vehicle_id": chosen_def.id,
-					"color": chosen_def.color,
-					"slot": slot,
-					"onboard": chosen.onboard,
-					"capacity": chosen_def.capacity,
-					"cycle": cycle,
-				})
-		# End of waiting-slot sweep: full buses leave, freeing their bays.
-		var pos2: int = 0
-		while pos2 < parked.size():
-			var pchk = parked[pos2]
-			var pchk_def = level.vehicles[pchk.vehicle_index]
-			if pchk.onboard >= pchk_def.capacity:
+	var guard: int = 0
+	while not pending.is_empty():
+		guard += 1
+		if guard > 100000:
+			return {"ok": false, "reason": "settle_guard", "state": state, "events": events}
+		var eff: Dictionary = pending.pop_front()
+		var etype: String = str(eff.get("type", ""))
+		match etype:
+			"bus_dispatched":
 				if collect_events:
 					events.append({
-						"type": "vehicle_departed",
-						"vehicle_id": pchk_def.id,
-						"vehicle_index": pchk.vehicle_index,
-						"bay": pchk.bay,
-						"cycle": cycle,
+						"type": "vehicle_dispatched",
+						"vehicle_id": str(eff.get("vehicle_id", "")),
+						"vehicle_index": int(eff.get("vehicle_index", -1)),
+						"bay": int(eff.get("bay", -1)),
 					})
-				parked.remove_at(pos2)
-			else:
-				pos2 += 1
-		# Separate refill phase: sweep vacant waiting slots left-to-right and
-		# pull replacement tourists from the feed before the next cycle.
-		if boarded_any:
-			for slot in range(waiting.size()):
-				if waiting[slot] != "" or feed_cursor >= level.feed_stream.size():
-					continue
-				var refill_color: String = level.feed_stream[feed_cursor]
-				feed_cursor += 1
-				waiting[slot] = refill_color
+			"bus_arrived":
+				if collect_events:
+					events.append({
+						"type": "bus_arrived",
+						"vehicle_id": str(eff.get("vehicle_id", "")),
+						"vehicle_index": int(eff.get("vehicle_index", -1)),
+						"color": str(eff.get("color", "")),
+						"capacity": int(eff.get("capacity", 0)),
+					})
+			"wa_to_bus":
+				var boarded_vid: String = str(eff.get("bus_id", ""))
+				if collect_events:
+					events.append({
+						"type": "tourist_claimed",
+						"vehicle_id": boarded_vid,
+						"vehicle_index": int(eff.get("bus_index", -1)),
+						"slot": int(eff.get("slot", -1)),
+						"color": str(eff.get("color", "")),
+						"seat_id": int(eff.get("seat_id", -1)),
+					})
+				var before_st: Dictionary = model.bus_states.get(boarded_vid, {})
+				var onboard_before: int = int(before_st.get("onboard", 0))
+				var cap: int = int(before_st.get("capacity", 0))
+				var arrived_effects: Array = model.tourist_reached_bus(boarded_vid)
+				if collect_events:
+					events.append({
+						"type": "tourist_boarded",
+						"vehicle_id": boarded_vid,
+						"vehicle_index": int(eff.get("bus_index", -1)),
+						"color": str(eff.get("color", "")),
+						"onboard": onboard_before + 1,
+						"capacity": cap,
+					})
+				for raw_eff3 in arrived_effects:
+					pending.append(raw_eff3)
+			"feed_to_wa":
+				var feed_slot: int = int(eff.get("slot", -1))
+				var feed_color: String = str(eff.get("color", ""))
+				var feed_index: int = int(eff.get("feed_index", -1))
+				if collect_events:
+					events.append({
+						"type": "feed_requested",
+						"slot": feed_slot,
+						"color": feed_color,
+						"feed_index": feed_index,
+						"source_queue": int(eff.get("source_queue", -1)),
+					})
+				var landed_effects: Array = model.tourist_reached_wa(feed_slot, feed_color, feed_index)
 				if collect_events:
 					events.append({
 						"type": "slot_refilled",
-						"slot": slot,
-						"color": refill_color,
-						"cycle": cycle,
+						"slot": feed_slot,
+						"color": feed_color,
+						"feed_index": feed_index,
 					})
-		if not boarded_any:
-			break
-
-	var next_state := GameState.new(
-		waiting,
-		feed_cursor,
-		garage_mask,
-		parked,
-		state.outcome,
-		state.action_count + 1
-	)
+				for raw_eff4 in landed_effects:
+					pending.append(raw_eff4)
+			"departure_requested":
+				if collect_events:
+					events.append({
+						"type": "vehicle_departed",
+						"vehicle_id": str(eff.get("vehicle_id", "")),
+						"vehicle_index": int(eff.get("vehicle_index", -1)),
+						"bay": int(eff.get("bay", -1)),
+					})
+			_:
+				pass
+	var next_state: GameState = model.build_state(state.outcome)
 	return {"ok": true, "reason": "", "state": next_state, "events": events}
 
 
