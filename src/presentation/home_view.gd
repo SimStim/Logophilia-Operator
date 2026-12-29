@@ -7,7 +7,7 @@ const AssetArt = preload("res://src/presentation/asset_art.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 
 const HOME_TAGLINE: String = "A publisher's nightmare"
-const HOME_PLAY_LABEL: String = "Press Play on Tape"
+const HOME_PLAY_LABEL: String = "Press > on Tape"
 
 signal play_requested
 signal levels_requested
@@ -32,6 +32,7 @@ func _draw() -> void:
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
+	_draw_flag_button(_header_flag_center(), float(m["hud_radius"]))
 	_draw_about_button(_header_about_center(), float(m["hud_radius"]))
 	_draw_settings_button(_header_settings_center(), float(m["hud_radius"]))
 
@@ -53,34 +54,48 @@ func _draw() -> void:
 	var tagline_baseline: float = title_baseline + h * 0.038
 	var tagline_font: Font = Fonts.body()
 	if tagline_font != null:
+		var tagline_text: String = I18n.t(HOME_TAGLINE)
 		var tagline_size: int = Fonts.scaled(int(clampf(w * 0.038, 20.0, 28.0)))
-		var tagline_w: float = tagline_font.get_string_size(HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size).x
+		var tagline_w: float = tagline_font.get_string_size(tagline_text, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size).x
 		draw_string(tagline_font,
 			Vector2((w - tagline_w) * 0.5, tagline_baseline),
-			HOME_TAGLINE, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size, Palette.alpha(Palette.WHITE, 0.92))
+			tagline_text, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size, Palette.alpha(Palette.WHITE, 0.92))
 
 	var play_rect: Rect2 = _home_play_rect()
 	_draw_box(play_rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(play_rect.size.y * 0.28), 2)
 	if title_font != null:
+		var play_text: String = I18n.t(HOME_PLAY_LABEL)
+		var parts: PackedStringArray = play_text.split(">", true, 1)
+		var prefix: String = parts[0].strip_edges() if parts.size() > 0 else play_text
+		var suffix: String = parts[1].strip_edges() if parts.size() > 1 else ""
 		var glyph_r: float = clampf(play_rect.size.y * 0.21, 8.0, 14.0)
 		var glyph_w: float = glyph_r * 1.3
 		var base_play_size: int = int(clampf(play_rect.size.y * 0.42, 22.0, 30.0))
-		var play_size: int = Fonts.fit_size(title_font, HOME_PLAY_LABEL, base_play_size,
-			play_rect.size.x - play_rect.size.x * 0.12 - glyph_w, 14)
+		var max_play_w: float = play_rect.size.x - play_rect.size.x * 0.12
+		var play_size: int = Fonts.fit_size(title_font, play_text, base_play_size, max_play_w, 14)
 		var gap: float = float(play_size) * 0.35
-		var label: String = HOME_PLAY_LABEL
-		var label_size: Vector2 = title_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
-		var total_w: float = glyph_w + gap + label_size.x
+		var prefix_size: Vector2 = title_font.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
+		var suffix_size: Vector2 = title_font.get_string_size(suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
+		while play_size > 14 and prefix_size.x + gap + glyph_w + gap + suffix_size.x > max_play_w:
+			play_size -= 1
+			gap = float(play_size) * 0.35
+			prefix_size = title_font.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
+			suffix_size = title_font.get_string_size(suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size)
+		var total_w: float = prefix_size.x + gap + glyph_w + gap + suffix_size.x
 		var start_x: float = play_rect.get_center().x - total_w * 0.5
-		var glyph_c := Vector2(start_x + glyph_w * 0.5, play_rect.get_center().y)
+		var baseline_y: float = play_rect.get_center().y + maxf(prefix_size.y, suffix_size.y) * 0.32
+		draw_string(title_font,
+			Vector2(start_x, baseline_y),
+			prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
+		var glyph_c := Vector2(start_x + prefix_size.x + gap + glyph_w * 0.5, play_rect.get_center().y)
 		draw_colored_polygon(PackedVector2Array([
 			glyph_c + Vector2(-glyph_r * 0.55, -glyph_r * 0.80),
 			glyph_c + Vector2(-glyph_r * 0.55, glyph_r * 0.80),
 			glyph_c + Vector2(glyph_r * 0.85, 0.0),
 		]), Palette.WHITE)
 		draw_string(title_font,
-			Vector2(start_x + glyph_w + gap, play_rect.get_center().y + label_size.y * 0.32),
-			label, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
+			Vector2(start_x + prefix_size.x + gap + glyph_w + gap, baseline_y),
+			suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
 	if exit_confirm_open:
 		_draw_exit_confirm()
 
@@ -135,14 +150,14 @@ func _draw_exit_confirm() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var font: Font = Fonts.heading()
 	if font != null:
-		var label: String = "Exit game?"
+		var label: String = I18n.t("Exit game?")
 		var font_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.11, 24.0, 34.0)))
 		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, Vector2(panel.get_center().x - ts.x * 0.5, panel.position.y + panel.size.y * 0.34),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 	var buttons: Dictionary = _exit_button_rects()
-	_draw_text_button(buttons["close"], "Close")
-	_draw_text_button(buttons["exit"], "Exit game")
+	_draw_text_button(buttons["close"], I18n.t("Close"))
+	_draw_text_button(buttons["exit"], I18n.t("Exit game"))
 
 
 func _draw_text_button(rect: Rect2, label: String) -> void:

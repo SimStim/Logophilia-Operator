@@ -20,6 +20,7 @@ const AudioService = preload("res://src/app/audio_service.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
 const SaveStore = preload("res://src/app/save_store.gd")
+const I18n = preload("res://src/app/i18n.gd")
 const BoardView = preload("res://src/presentation/board_view.gd")
 const VehicleView = preload("res://src/presentation/vehicle_view.gd")
 const OverlayView = preload("res://src/presentation/overlay_view.gd")
@@ -165,14 +166,16 @@ func _ready() -> void:
 	else:
 		save_store = SaveStore.new(save_path)
 		save_store.load_save()
+	var initial_settings: Dictionary = save_store.get_settings()
+	I18n.apply_language(str(initial_settings.get(I18n.LANGUAGE_SETTING_KEY, I18n.DEFAULT_LANGUAGE)))
 	_frank_quips = FrankQuips.new()
 	if audio_service_override != null:
 		audio_service = audio_service_override
 	else:
 		audio_service = AudioService.new()
 		add_child(audio_service)
-	Fonts.apply_from_settings(save_store.get_settings())
-	Palette.apply_settings(save_store.get_settings())
+	Fonts.apply_from_settings(initial_settings)
+	Palette.apply_settings(initial_settings)
 	_load_level()
 	set_process(true)
 	resized.connect(_on_resized)
@@ -399,6 +402,17 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 
+func _open_about_license_link_at(pos: Vector2) -> bool:
+	if overlay_view == null:
+		return false
+	var url: String = overlay_view.license_link_at(pos)
+	if url == "":
+		return false
+	if url.begins_with("https://") or url.begins_with("http://"):
+		OS.shell_open(url)
+	return true
+
+
 func _handle_about_license_input(event: InputEvent) -> bool:
 	if overlay_view == null or mode != UI.ABOUT or not overlay_view.about_license_open:
 		_license_drag_active = false
@@ -494,6 +508,8 @@ func _handle_pointer(pos: Vector2) -> void:
 			return
 	match mode:
 		UI.CONFIRM_FORFEIT, UI.CONFIRM_VAULT, UI.MENU, UI.WON, UI.DEADLOCK_LOSS, UI.DOOMED_LOSS, UI.SETTINGS, UI.ABOUT:
+			if mode == UI.ABOUT and overlay_view.about_license_open and _open_about_license_link_at(pos):
+				return
 			var button: String = overlay_view.button_at(pos)
 			if button != "":
 				_on_overlay_button(button)
@@ -573,6 +589,18 @@ func _on_overlay_button(button: String) -> void:
 	if button.begins_with("settings_theme_"):
 		_set_theme_setting(button.trim_prefix("settings_theme_"))
 		return
+	if button == "about_godot_license":
+		overlay_view.open_about_license(OverlayView.LICENSE_KIND_GODOT)
+		return
+	if button == "about_other_licenses":
+		overlay_view.open_about_license(OverlayView.LICENSE_KIND_OTHER)
+		return
+	if button == "about_license":
+		overlay_view.open_about_license(OverlayView.LICENSE_KIND_OTHER)
+		return
+	if button == "about_license_close":
+		overlay_view.close_about_license()
+		return
 	if demo_mode:
 		match button:
 			"back", "levels":
@@ -597,10 +625,6 @@ func _on_overlay_button(button: String) -> void:
 				_open_about()
 			"about_close":
 				_close_about()
-			"about_license":
-				overlay_view.open_about_license()
-			"about_license_close":
-				overlay_view.close_about_license()
 			"settings_close":
 				_close_settings()
 			"vault":
@@ -641,10 +665,6 @@ func _on_overlay_button(button: String) -> void:
 			_open_about()
 		"about_close":
 			_close_about()
-		"about_license":
-			overlay_view.open_about_license()
-		"about_license_close":
-			overlay_view.close_about_license()
 		"settings_close":
 			_close_settings()
 		"vault":

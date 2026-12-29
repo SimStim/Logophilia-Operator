@@ -94,7 +94,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 7. Persistence, lifecycle and timers
 
-- **Save:** versioned JSON at `user://save.json` (`saveVersion = 3`) with atomic `.tmp`+`.bak`, backup/clean fallback, migration. Level records keyed by canonical gameplay `contentHash` (excludes id/title/tier): clean/hinted bests separate, solved/vaulted flags, rules/score versions; removed levels remain inert orphan records; legacy ID records/migrations preserved. Settings: `soundVolume`/`musicVolume` 10% steps, `autoPlay`, `fontScale`, `theme`. No mid-level save; process death loses unfinished run.
+- **Save:** versioned JSON at `user://save.json` (`saveVersion = 3`) with atomic `.tmp`+`.bak`, backup/clean fallback, migration. Level records keyed by canonical gameplay `contentHash` (excludes id/title/tier): clean/hinted bests separate, solved/vaulted flags, rules/score versions; removed levels remain inert orphan records; legacy ID records/migrations preserved. Settings: `soundVolume`/`musicVolume` 10% steps, `autoPlay`, `fontScale`, `theme`, `language` (`en`/`de`/`es`). No mid-level save; process death loses unfinished run.
 - **Timer:** hidden during play; starts first legal dispatch; pauses in background and when idle under modal; stops on win/loss/auto-finish trigger; elapsed whole seconds, capped 10% deduction in scoring. Confirm dialogs only while run timer active/resolving; otherwise Vault/Levels/Back/title Home direct.
 - **Music sync:** background Hermes-style fetch (`/` greeting + persisted `usha` renewal, `/operator/manifest`, `/operator/download` smallest-first with size/SHA-256 validation, atomic `user://music` cache + `.hash` sidecars and sync state journal, unmetered-network gate, cooldowns, offline-tolerant fallback, play-count reset on track list change). No music bundled in exports.
 
@@ -113,7 +113,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 10. Testing and quality
 
-- `tests/run_tests.gd`: 9,244 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
+- `tests/run_tests.gd`: 9,260 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
 - `tests/run_ui_tests.gd`: 7,657 checks currently pass (state machine/input, feedback, auto-finish, losses, timer/lifecycle, save/settings, explorer/progression/Vault, Frank/scoring, top bar, audio, concurrent boarding/animation, modal idle timer, demo, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests, recursive validator, free/paid PCK dry-run exports + artifact scans. Existing level proof re-solve is required before validator/CI passes on shipped levels.
 - Manual QA checklist: fresh install/onboarding, Vault/Call Frank discoverability, demo usefulness, terminal/CRT/audio feel, themes/font scale, lifecycle/background/process death, small/large phones, physical device, signed release AAB Play Console upload.

@@ -2,6 +2,8 @@ extends RefCounted
 ## Accessibility font-size scale levels (TeX-like 20% steps around 1.0).
 ## Shared by Fonts, SaveStore and the Settings font-size slider.
 
+const I18n = preload("res://src/app/i18n.gd")
+
 const VALUES: Array[float] = [0.694, 0.83, 1.0, 1.2, 1.44]
 const LABELS: Array[String] = ["Tiny", "Small", "Normal", "Large", "Huge"]
 const DEFAULT_INDEX: int = 2
@@ -59,4 +61,4 @@ static func ratio_for_index(index: int) -> float:
 
 
 static func label_for_index(index: int) -> String:
-	return LABELS[clampi(index, 0, LABELS.size() - 1)]
+	return I18n.t(LABELS[clampi(index, 0, LABELS.size() - 1)])

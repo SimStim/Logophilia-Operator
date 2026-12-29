@@ -11,6 +11,8 @@ const AppHeader = preload("res://src/presentation/app_header.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
+const I18n = preload("res://src/app/i18n.gd")
+const FlagArt = preload("res://src/presentation/flag_art.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -67,8 +69,10 @@ func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool =
 	save_store = p_save_store
 	audio_service = p_audio_service
 	if save_store != null:
-		Fonts.apply_from_settings(save_store.get_settings())
-		Palette.apply_settings(save_store.get_settings())
+		var settings: Dictionary = save_store.get_settings()
+		I18n.apply_language(str(settings.get(I18n.LANGUAGE_SETTING_KEY, I18n.DEFAULT_LANGUAGE)))
+		Fonts.apply_from_settings(settings)
+		Palette.apply_settings(settings)
 	vault_mode = p_vault_mode
 	settings_open = false
 	_about_returns_to_settings = false
@@ -198,8 +202,12 @@ func _close_about_overlay() -> void:
 		_close_settings()
 
 
+func _settings_modal_active() -> bool:
+	return settings_open and settings_overlay != null and settings_overlay.mode == UI.SETTINGS
+
+
 func _toggle_setting(key: String) -> void:
-	if not settings_open or save_store == null:
+	if not _settings_modal_active() or save_store == null:
 		return
 	var current: Dictionary = save_store.get_settings()
 	save_store.set_setting(key, not bool(current.get(key, true)))
@@ -216,7 +224,7 @@ func _apply_settings_slider(key: String, value: int) -> void:
 
 
 func _set_font_scale_index(index: int) -> void:
-	if not settings_open or save_store == null:
+	if not _settings_modal_active() or save_store == null:
 		return
 	var safe_index: int = clampi(index, 0, FontScale.VALUES.size() - 1)
 	var scale_value: float = FontScale.value_for_index(safe_index)
@@ -231,7 +239,7 @@ func _set_font_scale_index(index: int) -> void:
 
 
 func _set_volume_setting(key: String, percent: int) -> void:
-	if not settings_open or save_store == null:
+	if not _settings_modal_active() or save_store == null:
 		return
 	var volume_key: String = "soundVolume" if key == "sound" else "musicVolume"
 	if not save_store.set_setting(volume_key, percent):
@@ -247,7 +255,7 @@ func _set_volume_setting(key: String, percent: int) -> void:
 
 
 func _set_theme_setting(theme_id: String) -> void:
-	if not settings_open or save_store == null:
+	if not _settings_modal_active() or save_store == null:
 		return
 	if not Palette.THEME_MODES.has(theme_id):
 		return
@@ -256,6 +264,31 @@ func _set_theme_setting(theme_id: String) -> void:
 	_reset_idle()
 	_sync_settings_overlay()
 	Palette.apply_settings(save_store.get_settings())
+	if is_inside_tree():
+		Palette.redraw_tree(get_tree().root)
+	queue_redraw()
+
+
+func _open_language_modal() -> void:
+	settings_open = true
+	_about_returns_to_settings = false
+	_reset_idle()
+	if settings_overlay != null:
+		settings_overlay.set_mode(UI.LANGUAGE)
+		settings_overlay.visible = true
+		settings_overlay.queue_redraw()
+	queue_redraw()
+
+
+func _set_language(language_id: String) -> void:
+	if not I18n.is_supported_language(language_id):
+		return
+	if save_store != null:
+		if not save_store.set_setting(I18n.LANGUAGE_SETTING_KEY, language_id):
+			return
+	I18n.apply_language(language_id)
+	_reset_idle()
+	_close_settings()
 	if is_inside_tree():
 		Palette.redraw_tree(get_tree().root)
 	queue_redraw()
@@ -464,6 +497,12 @@ func _header_levels_center() -> Vector2:
 	return (_header_vault_center() + center_slot) * 0.5
 
 
+func _header_flag_center() -> Vector2:
+	## Language flag centred in the top menu bar between Levels and About.
+	var m: Dictionary = _metrics()
+	return Vector2(float(m["w"]) * 0.5, _header_center_y())
+
+
 func _header_settings_center() -> Vector2:
 	## Persistent top-right Settings button (same position in every view).
 	var m: Dictionary = _metrics()
@@ -522,6 +561,8 @@ func _header_button_at(pos: Vector2) -> String:
 		return "settings"
 	if _hud_square_rect(_header_about_center(), r * 1.15).has_point(pos):
 		return "about"
+	if _hud_square_rect(_header_flag_center(), r * 1.15).has_point(pos):
+		return "language"
 	var vr: float = _header_vault_radius()
 	if _hud_square_rect(_header_vault_center(), vr * 1.15).has_point(pos):
 		return "vault"
@@ -640,6 +681,17 @@ func _notification(what: int) -> void:
 			Palette.redraw_tree(get_tree().root)
 
 
+func _open_about_license_link_at(pos: Vector2) -> bool:
+	if settings_overlay == null:
+		return false
+	var url: String = settings_overlay.license_link_at(pos)
+	if url == "":
+		return false
+	if url.begins_with("https://") or url.begins_with("http://"):
+		OS.shell_open(url)
+	return true
+
+
 func _handle_about_license_input(event: InputEvent) -> bool:
 	if not settings_open or settings_overlay == null \
 			or settings_overlay.mode != UI.ABOUT or not settings_overlay.about_license_open:
@@ -703,7 +755,7 @@ func _license_drag_update(pos: Vector2) -> void:
 
 
 func _handle_settings_slider_input(event: InputEvent) -> bool:
-	if not settings_open or settings_overlay == null:
+	if not _settings_modal_active():
 		return false
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
@@ -847,9 +899,16 @@ func _handle_pointer(pos: Vector2) -> void:
 			if slider_key != "":
 				_apply_settings_slider(slider_key, settings_overlay.settings_slider_value_at(slider_key, pos.x))
 				return
+		if settings_overlay.mode == UI.ABOUT and settings_overlay.about_license_open:
+			if _open_about_license_link_at(pos):
+				return
 		var sbtn: String = settings_overlay.button_at(pos)
 		if sbtn.begins_with("settings_theme_"):
 			_set_theme_setting(sbtn.trim_prefix("settings_theme_"))
+		elif sbtn == "language_close":
+			_close_settings()
+		elif sbtn.begins_with("language_"):
+			_set_language(sbtn.trim_prefix("language_"))
 		else:
 			match sbtn:
 				"settings_auto_play":
@@ -858,8 +917,12 @@ func _handle_pointer(pos: Vector2) -> void:
 					_show_about_overlay()
 				"about_close":
 					_close_about_overlay()
+				"about_godot_license":
+					settings_overlay.open_about_license(OverlayView.LICENSE_KIND_GODOT)
+				"about_other_licenses":
+					settings_overlay.open_about_license(OverlayView.LICENSE_KIND_OTHER)
 				"about_license":
-					settings_overlay.open_about_license()
+					settings_overlay.open_about_license(OverlayView.LICENSE_KIND_OTHER)
 				"about_license_close":
 					settings_overlay.close_about_license()
 				"settings_close":
@@ -871,6 +934,9 @@ func _handle_pointer(pos: Vector2) -> void:
 		return
 	if button == "about":
 		_open_about_direct()
+		return
+	if button == "language":
+		_open_language_modal()
 		return
 	if button.begins_with("tier:"):
 		select_tier(button.substr(5))
@@ -926,6 +992,7 @@ func _draw() -> void:
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
+	_draw_flag_button(_header_flag_center(), float(m["hud_radius"]))
 	_draw_about_button(_header_about_center(), float(m["hud_radius"]))
 	_draw_settings_button(_header_settings_center(), float(m["hud_radius"]))
 	_draw_tier_tabs(m)
@@ -980,6 +1047,15 @@ func _draw_levels_button(center: Vector2, radius: float) -> void:
 		for iy in range(-1, 2, 2):
 			var cc: Vector2 = center + Vector2(float(ix) * off, float(iy) * off)
 			draw_rect(Rect2(cc - Vector2(s, s) * 0.5, Vector2(s, s)), Palette.WHITE, true)
+
+
+func _draw_flag_button(center: Vector2, radius: float) -> void:
+	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	var flag_w: float = radius * 1.28
+	var flag_h: float = flag_w * (2.0 / 3.0)
+	var flag_rect := Rect2(center - Vector2(flag_w, flag_h) * 0.5, Vector2(flag_w, flag_h))
+	FlagArt.draw_flag(self, flag_rect, I18n.flag_name(), Palette.alpha(Palette.WHITE, 0.55))
 
 
 func _draw_about_button(center: Vector2, radius: float) -> void:

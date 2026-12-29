@@ -11,6 +11,7 @@ extends RefCounted
 
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
+const I18n = preload("res://src/app/i18n.gd")
 
 const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
@@ -21,6 +22,8 @@ const FONT_SCALE_SETTING_KEY: String = "fontScale"
 const THEME_SETTING_KEY: String = "theme"
 const THEME_VALUES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const DEFAULT_THEME: String = "system"
+const LANGUAGE_SETTING_KEY: String = I18n.LANGUAGE_SETTING_KEY
+const DEFAULT_LANGUAGE: String = I18n.DEFAULT_LANGUAGE
 
 var path: String = DEFAULT_PATH
 var timestamp_provider: Callable = Callable()
@@ -72,6 +75,7 @@ func _clean_data() -> Dictionary:
 			"autoPlay": true,
 			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
+			"language": DEFAULT_LANGUAGE,
 		},
 		"levels": {},
 		"musicPlayCounts": {},
@@ -129,6 +133,11 @@ func _migrate(raw: Dictionary) -> Dictionary:
 			out["settings"][THEME_SETTING_KEY] = str(raw_theme)
 		else:
 			out["settings"][THEME_SETTING_KEY] = DEFAULT_THEME
+		var raw_language: Variant = s.get(LANGUAGE_SETTING_KEY, DEFAULT_LANGUAGE)
+		if typeof(raw_language) == TYPE_STRING and I18n.is_supported_language(str(raw_language)):
+			out["settings"][LANGUAGE_SETTING_KEY] = str(raw_language)
+		else:
+			out["settings"][LANGUAGE_SETTING_KEY] = DEFAULT_LANGUAGE
 
 	# Keys are canonical gameplay content hashes. Legacy saveVersion 1 keys
 	# (level ids) are preserved untouched as inert orphan records: the game
@@ -279,6 +288,14 @@ func set_setting(key: String, value: Variant) -> bool:
 		if is_equal_approx(float(s.get(key, FontScale.DEFAULT_VALUE)), scale_value):
 			return true
 		s[key] = scale_value
+		return save()
+	if key == LANGUAGE_SETTING_KEY:
+		var language_value: String = str(value)
+		if not I18n.is_supported_language(language_value):
+			return false
+		if str(s.get(LANGUAGE_SETTING_KEY, DEFAULT_LANGUAGE)) == language_value:
+			return true
+		s[LANGUAGE_SETTING_KEY] = language_value
 		return save()
 	if not SETTING_KEYS.has(key):
 		return false

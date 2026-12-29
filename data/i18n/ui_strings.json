@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "default": "en",
+  "languages": ["en", "de", "es"],
+  "flags": {
+    "en": "usa",
+    "de": "germany",
+    "es": "bolivia"
+  },
+  "strings": {
+    "A publisher's nightmare": {
+      "de": "Ein Albtraum für Publisher",
+      "es": "La pesadilla de un editor"
+    },
+    "Press > on Tape": {
+      "de": "Drück > auf Tape",
+      "es": "Pulsa > en Cinta"
+    },
+    "Exit game?": {
+      "de": "Spiel beenden?",
+      "es": "¿Salir del juego?"
+    },
+    "Exit game": {
+      "de": "Spiel beenden",
+      "es": "Salir del juego"
+    },
+    "Close": {
+      "de": "Schließen",
+      "es": "Cerrar"
+    },
+    "Entering the Vault will forfeit the current level.": {
+      "de": "Der Gang in den Tresor gibt das aktuelle Level auf.",
+      "es": "Entrar en la bóveda hará que pierdas el nivel actual."
+    },
+    "Out of valid moves": {
+      "de": "Keine gültigen Züge mehr",
+      "es": "Sin movimientos válidos"
+    },
+    "Theme": {
+      "de": "Thema",
+      "es": "Tema"
+    },
+    "System": {
+      "de": "System",
+      "es": "Sistema"
+    },
+    "Light": {
+      "de": "Hell",
+      "es": "Claro"
+    },
+    "Dark": {
+      "de": "Dunkel",
+      "es": "Oscuro"
+    },
+    "Licenses": {
+      "de": "Lizenzen",
+      "es": "Licencias"
+    },
+    "Leave level?": {
+      "de": "Level verlassen?",
+      "es": "¿Salir del nivel?"
+    },
+    "Cancel": {
+      "de": "Abbrechen",
+      "es": "Cancelar"
+    },
+    "Forfeit": {
+      "de": "Aufgeben",
+      "es": "Abandonar"
+    },
+    "Enter Vault": {
+      "de": "Tresor öffnen",
+      "es": "Abrir bóveda"
+    },
+    "Target:": {
+      "de": "Ziel:",
+      "es": "Objetivo:"
+    },
+    "Timer:": {
+      "de": "Zeit:",
+      "es": "Tiempo:"
+    },
+    "Next level": {
+      "de": "Nächstes Level",
+      "es": "Siguiente nivel"
+    },
+    "Sound": {
+      "de": "Ton",
+      "es": "Sonido"
+    },
+    "Music": {
+      "de": "Musik",
+      "es": "Música"
+    },
+    "Auto Play": {
+      "de": "Automatik",
+      "es": "Automático"
+    },
+    "on Idle": {
+      "de": "bei Leerlauf",
+      "es": "en reposo"
+    },
+    "Font size": {
+      "de": "Schriftgröße",
+      "es": "Tamaño de fuente"
+    },
+    "Tiny": {
+      "de": "Winzig",
+      "es": "Diminuta"
+    },
+    "Small": {
+      "de": "Klein",
+      "es": "Pequeña"
+    },
+    "Normal": {
+      "de": "Normal",
+      "es": "Normal"
+    },
+    "Large": {
+      "de": "Groß",
+      "es": "Grande"
+    },
+    "Huge": {
+      "de": "Riesig",
+      "es": "Enorme"
+    },
+    "Made with Godot": {
+      "de": "Mit Godot erstellt",
+      "es": "Hecho con Godot"
+    },
+    "Language": {
+      "de": "Sprache",
+      "es": "Idioma"
+    },
+    "Godot License": {
+      "de": "Godot-Lizenz",
+      "es": "Licencia de Godot"
+    },
+    "Other Licenses": {
+      "de": "Weitere Lizenzen",
+      "es": "Otras licencias"
+    },
+    "ON": {
+      "de": "EIN",
+      "es": "SÍ"
+    },
+    "OFF": {
+      "de": "AUS",
+      "es": "NO"
+    },
+    "Playing now: Idoru Toei's musical version of ": {
+      "de": "Läuft jetzt: Idoru Toeis musikalische Version von ",
+      "es": "Sonando ahora: versión musical de Idoru Toei de "
+    }
+  }
+}

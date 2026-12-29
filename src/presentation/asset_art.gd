@@ -9,7 +9,6 @@ const VAULT_DOOR: Texture2D = preload("res://assets/vault-door.webp")
 const CRT_MONITOR: Texture2D = preload("res://assets/crt-monitor.webp")
 const BUS_PLATFORMS: Texture2D = preload("res://assets/bus-platforms.webp")
 const TERMINAL_INDOORS: Texture2D = preload("res://assets/terminal-indoors.webp")
-const SPLASH: Texture2D = preload("res://assets/splash.png")
 const GODOT_ICON: Texture2D = preload("res://assets/godot-icon.png")
 const LOGOPHILIA_LOGO: Texture2D = preload("res://assets/logophilia-logo.svg")
 

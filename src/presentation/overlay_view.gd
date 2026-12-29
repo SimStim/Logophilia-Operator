@@ -11,6 +11,8 @@ const AppIdentity = preload("res://src/app/app_identity.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
+const I18n = preload("res://src/app/i18n.gd")
+const FlagArt = preload("res://src/presentation/flag_art.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const VAULT_WARNING_TEXT: String = "Entering the Vault will forfeit the current level."
@@ -23,26 +25,8 @@ const THEME_LABELS: Dictionary = {
 	"c64": "C=64",
 	"zx": "ZX Spectrum",
 }
-const LICENSES_TITLE: String = "Licenses"
-const LICENSES_TEXT: String = """Idoru Toei's music used by permission.
-YouTube playlists: https://lphi.top/ytpl.
-
-The JetBrainsMono font was designed by Philipp Nurullin. Copyright 2023 JetBrains (https://www.jetbrains.com/lp/mono/).
-
-This font is licensed under the Open Font License (https://openfontlicense.org/), which allows use in any product or project - print or digital, commercial or otherwise.
-
-Godot Engine
-
-Copyright (c) 2014-present Godot Engine contributors.
-Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-The Godot Engine icon is licensed under Creative Commons Attribution 4.0 International (Godot Engine contributors)."""
+const LICENSE_KIND_GODOT: String = "godot"
+const LICENSE_KIND_OTHER: String = "other"
 
 var mode: String = UI.READY
 var elapsed_ms: int = 0
@@ -61,6 +45,7 @@ var demo_mode: bool = false
 var frank_visible: bool = false
 var frank_quip: String = ""
 var about_license_open: bool = false
+var about_license_kind: String = LICENSE_KIND_OTHER
 var _about_license_scroll: float = 0.0
 var vault_count: int = 0
 var frank_progress: float = 0.0:
@@ -86,6 +71,7 @@ func set_mode(new_mode: String) -> void:
 		return
 	mode = new_mode
 	about_license_open = false
+	about_license_kind = LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
 	queue_redraw()
 
@@ -396,15 +382,29 @@ func _about_close_center() -> Vector2:
 	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.90)
 
 
-func _about_license_center() -> Vector2:
+func _about_other_licenses_center() -> Vector2:
 	## Stacked vertically above Close with a clear gap between the buttons.
 	var close_c: Vector2 = _about_close_center()
 	var step: float = _about_button_half_h() * 2.0 + _about_button_gap()
 	return Vector2(close_c.x, close_c.y - step)
 
 
-func _about_license_rect() -> Rect2:
-	var c: Vector2 = _about_license_center()
+func _about_godot_license_center() -> Vector2:
+	## Stacked vertically above Other Licenses with a clear gap.
+	var other_c: Vector2 = _about_other_licenses_center()
+	var step: float = _about_button_half_h() * 2.0 + _about_button_gap()
+	return Vector2(other_c.x, other_c.y - step)
+
+
+func _about_other_licenses_rect() -> Rect2:
+	var c: Vector2 = _about_other_licenses_center()
+	var half_w: float = _about_button_half_w()
+	var half_h: float = _about_button_half_h()
+	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
+
+
+func _about_godot_license_rect() -> Rect2:
+	var c: Vector2 = _about_godot_license_center()
 	var half_w: float = _about_button_half_w()
 	var half_h: float = _about_button_half_h()
 	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
@@ -443,8 +443,46 @@ func _about_license_close_rect() -> Rect2:
 	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
 
 
-func open_about_license() -> void:
+func _language_panel_rect() -> Rect2:
+	var m: Dictionary = _metrics()
+	var w: float = float(m["w"])
+	var h: float = float(m["h"])
+	var panel_w: float = w * 0.74
+	var panel_h: float = h * 0.54
+	return Rect2((w - panel_w) * 0.5, (h - panel_h) * 0.5, panel_w, panel_h)
+
+
+func _language_option_rect(index: int) -> Rect2:
+	var panel: Rect2 = _language_panel_rect()
+	var side_pad: float = panel.size.x * 0.09
+	var row_h: float = panel.size.y * 0.145
+	var row_gap: float = panel.size.y * 0.032
+	var top: float = panel.position.y + panel.size.y * 0.21
+	return Rect2(panel.position.x + side_pad,
+		top + float(index) * (row_h + row_gap),
+		panel.size.x - side_pad * 2.0, row_h)
+
+
+func _language_option_center(index: int) -> Vector2:
+	return _language_option_rect(index).get_center()
+
+
+func _language_close_center() -> Vector2:
+	var panel: Rect2 = _language_panel_rect()
+	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.88)
+
+
+func _language_close_rect() -> Rect2:
+	var panel: Rect2 = _language_panel_rect()
+	var c: Vector2 = _language_close_center()
+	var half_w: float = clampf(panel.size.x * 0.17, 60.0, 130.0)
+	var half_h: float = clampf(min(panel.size.x, panel.size.y) * 0.095, 20.0, 32.0)
+	return Rect2(c - Vector2(half_w, half_h), Vector2(half_w, half_h) * 2.0)
+
+
+func open_about_license(kind: String = LICENSE_KIND_OTHER) -> void:
 	about_license_open = true
+	about_license_kind = kind if kind == LICENSE_KIND_GODOT else LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
 	queue_redraw()
 
@@ -455,12 +493,16 @@ func close_about_license() -> void:
 	queue_redraw()
 
 
+func _license_text() -> String:
+	return I18n.license_text(about_license_kind)
+
+
 func _license_wrapped_lines(width: float, font_size: int) -> Array[String]:
 	var lines: Array[String] = []
 	var font: Font = Fonts.body()
 	if font == null:
 		return lines
-	for paragraph in LICENSES_TEXT.split("\n"):
+	for paragraph in _license_text().split("\n"):
 		if paragraph.strip_edges() == "":
 			lines.append("")
 			continue
@@ -476,6 +518,115 @@ func _license_wrapped_lines(width: float, font_size: int) -> Array[String]:
 		if current != "":
 			lines.append(current)
 	return lines
+
+
+func _license_link_spans_in_line(line: String) -> Array:
+	var spans: Array = []
+	var search_from: int = 0
+	while search_from < line.length():
+		var https_idx: int = line.find("https://", search_from)
+		var http_idx: int = line.find("http://", search_from)
+		var start: int = -1
+		if https_idx >= 0 and http_idx >= 0:
+			start = mini(https_idx, http_idx)
+		elif https_idx >= 0:
+			start = https_idx
+		else:
+			start = http_idx
+		if start < 0:
+			break
+		var end: int = start
+		while end < line.length():
+			var ch: String = line.substr(end, 1)
+			if ch == " " or ch == "\t" or ch == ")" or ch == "]" or ch == "," or ch == ";":
+				break
+			end += 1
+		var url: String = line.substr(start, end - start)
+		while url.ends_with(".") and end > start:
+			url = url.substr(0, url.length() - 1)
+			end -= 1
+		if url.length() > 8:
+			spans.append({"start": start, "end": end, "url": url})
+		search_from = maxi(end, start + 1)
+	return spans
+
+
+func license_link_rects() -> Array:
+	## Visible/total clickable license link rects in screen coordinates,
+	## including the current scroll offset.
+	var out: Array = []
+	if not about_license_open:
+		return out
+	var font: Font = Fonts.body()
+	if font == null:
+		return out
+	var scroll_rect: Rect2 = _about_license_scroll_rect()
+	var font_size: int = Fonts.body_size()
+	var line_step: float = float(font_size) * 1.35
+	var lines: Array[String] = _license_wrapped_lines(scroll_rect.size.x - 16.0, font_size)
+	var content_h: float = float(lines.size()) * line_step
+	var max_scroll: float = maxf(0.0, content_h - scroll_rect.size.y)
+	var scroll: float = clampf(_about_license_scroll, 0.0, max_scroll)
+	for i in range(lines.size()):
+		var line: String = lines[i]
+		var top: float = scroll_rect.position.y - scroll + float(i) * line_step
+		if top + line_step < scroll_rect.position.y or top > scroll_rect.end.y:
+			continue
+		var spans: Array = _license_link_spans_in_line(line)
+		for span in spans:
+			var start: int = int(span["start"])
+			var end: int = int(span["end"])
+			var prefix_w: float = font.get_string_size(line.substr(0, start),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var link_w: float = font.get_string_size(line.substr(start, end - start),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			out.append({
+				"url": str(span["url"]),
+				"rect": Rect2(scroll_rect.position.x + prefix_w, top, link_w, line_step),
+			})
+	return out
+
+
+func license_link_at(pos: Vector2) -> String:
+	if not about_license_open:
+		return ""
+	var scroll_rect: Rect2 = _about_license_scroll_rect()
+	if not scroll_rect.has_point(pos):
+		return ""
+	for entry in license_link_rects():
+		var rect: Rect2 = entry["rect"]
+		if rect.grow_individual(8.0, 3.0, 8.0, 3.0).has_point(pos):
+			return str(entry["url"])
+	return ""
+
+
+func _draw_license_line(font: Font, font_size: int, line: String, pos: Vector2, color: Color) -> void:
+	var spans: Array = _license_link_spans_in_line(line)
+	if spans.is_empty():
+		draw_string(font, pos, line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+		return
+	var cursor: int = 0
+	var x: float = pos.x
+	for span in spans:
+		var start: int = int(span["start"])
+		var end: int = int(span["end"])
+		if start > cursor:
+			var segment: String = line.substr(cursor, start - cursor)
+			draw_string(font, Vector2(x, pos.y), segment,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+			x += font.get_string_size(segment, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var link_text: String = line.substr(start, end - start)
+		var link_w: float = font.get_string_size(link_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, Vector2(x, pos.y), link_text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.ACCENT)
+		var underline_y: float = pos.y + float(font_size) * 0.20
+		draw_line(Vector2(x, underline_y), Vector2(x + link_w, underline_y),
+			Palette.ACCENT, maxf(1.5, float(font_size) * 0.06), true)
+		x += link_w
+		cursor = end
+	if cursor < line.length():
+		draw_string(font, Vector2(x, pos.y), line.substr(cursor),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _about_license_max_scroll() -> float:
@@ -670,6 +821,15 @@ func button_at(pos: Vector2) -> String:
 			if not settings_panel.has_point(pos):
 				return "settings_close"
 			return ""
+		UI.LANGUAGE:
+			for i in range(I18n.LANGUAGES.size()):
+				if _language_option_rect(i).grow(2.0).has_point(pos):
+					return "language_" + I18n.LANGUAGES[i]
+			if _language_close_rect().has_point(pos):
+				return "language_close"
+			if not _language_panel_rect().has_point(pos):
+				return "language_close"
+			return ""
 		UI.ABOUT:
 			if about_license_open:
 				if _about_license_close_rect().has_point(pos):
@@ -678,8 +838,10 @@ func button_at(pos: Vector2) -> String:
 					return "about_license_close"
 				return ""
 			var about_panel: Rect2 = _about_panel_rect()
-			if _about_license_rect().has_point(pos):
-				return "about_license"
+			if _about_godot_license_rect().has_point(pos):
+				return "about_godot_license"
+			if _about_other_licenses_rect().has_point(pos):
+				return "about_other_licenses"
 			if _about_close_rect().has_point(pos):
 				return "about_close"
 			if not about_panel.has_point(pos):
@@ -720,6 +882,8 @@ func _draw() -> void:
 				_draw_hud(true)
 		UI.ABOUT:
 			_draw_about()
+		UI.LANGUAGE:
+			_draw_language()
 		UI.VAULTING:
 			_draw_vaulting()
 
@@ -753,11 +917,12 @@ func _draw_fail() -> void:
 	_draw_box(panel, Palette.alpha(Palette.PANEL, 0.97), Palette.WHITE, 16, 3)
 	var font: Font = Fonts.heading()
 	if font != null:
+		var fail_text: String = I18n.t(OUT_OF_MOVES_TEXT)
 		var text_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.115, 22.0, 34.0)))
-		var text_w: float = font.get_string_size(OUT_OF_MOVES_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+		var text_w: float = font.get_string_size(fail_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
 		draw_string(font,
 			Vector2(panel.get_center().x - text_w * 0.5, panel.position.y + panel.size.y * 0.34 + float(text_size) * 0.34),
-			OUT_OF_MOVES_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Palette.WHITE)
+			fail_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Palette.WHITE)
 	_draw_icon_button(_fail_restart_center(), _fail_restart_radius(), "restart", 1.0)
 
 
@@ -767,10 +932,10 @@ func _draw_confirm() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var icon_center := Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.27)
 	_draw_warning_icon(icon_center, min(panel.size.y * 0.12, panel.size.x * 0.07), Palette.WHITE)
-	_draw_centered_panel_text("Leave level?", Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Fonts.heading_size())
+	_draw_centered_panel_text(I18n.t("Leave level?"), Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Fonts.heading_size())
 	var layout: Dictionary = _panel_button_layout(panel)
-	_draw_text_button(layout["left_rect"], "Cancel")
-	_draw_text_button(layout["right_rect"], "Forfeit")
+	_draw_text_button(layout["left_rect"], I18n.t("Cancel"))
+	_draw_text_button(layout["right_rect"], I18n.t("Forfeit"))
 
 
 func _draw_confirm_vault() -> void:
@@ -783,13 +948,13 @@ func _draw_confirm_vault() -> void:
 	var font: Font = Fonts.body()
 	if font != null:
 		var font_size: int = Fonts.body_size()
-		var text: String = VAULT_WARNING_TEXT
+		var text: String = I18n.t(VAULT_WARNING_TEXT)
 		draw_multiline_string(font,
 			Vector2(panel.position.x + panel.size.x * 0.12, panel.position.y + panel.size.y * 0.46),
 			text, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x * 0.76, font_size, 2, Palette.WHITE)
 	var layout: Dictionary = _panel_button_layout(panel)
-	_draw_text_button(layout["left_rect"], "Cancel")
-	_draw_text_button(layout["right_rect"], "Enter Vault")
+	_draw_text_button(layout["left_rect"], I18n.t("Cancel"))
+	_draw_text_button(layout["right_rect"], I18n.t("Enter Vault"))
 
 
 func _draw_centered_panel_text(text: String, area: Rect2, y: float, font_size: int, heading: bool = true) -> void:
@@ -861,25 +1026,31 @@ func _draw_win() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, total_font, text_color)
 	# Word/number score breakdown rows (time penalty only; elapsed seconds omitted).
 	var rows: Array = [
-		{"label": "Target", "value": str(int(bd.get("baseScore", 0))), "negative": false},
-		{"label": "Timer", "value": str(int(bd.get("timeLoss", 0))), "negative": true},
+		{"label": I18n.t("Target:"), "value": str(int(bd.get("baseScore", 0))), "negative": false},
+		{"label": I18n.t("Timer:"), "value": str(int(bd.get("timeLoss", 0))), "negative": true},
 	]
 	if assisted:
 		rows.append({"label": "Frank", "value": str(int(bd.get("hintTotalPenalty", 0))), "negative": true})
-	var row_font: int = Fonts.body_size()
+	var row_font: int = Fonts.body_size() * 1.5
 	var row_start: float = panel.position.y + panel.size.y * 0.305
 	var row_step: float = panel.size.y * (0.078 if assisted else 0.092)
+	var center_gap: float = float(row_font) * 0.45
+	var label_right_x: float = cx - center_gap * 0.5
+	var value_left_x: float = cx + center_gap * 0.5
 	for i in range(rows.size()):
 		var row: Dictionary = rows[i]
 		var row_y: float = row_start + row_step * float(i)
+		var baseline: float = row_y + float(row_font) * 0.34
 		if heading_font != null:
-			draw_string(heading_font, Vector2(panel.position.x + panel.size.x * 0.18, row_y + row_font * 0.34), str(row["label"]),
+			var label_text: String = str(row["label"])
+			var label_w: float = heading_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, row_font).x
+			draw_string(heading_font, Vector2(label_right_x - label_w, baseline), label_text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, row_font, text_color)
 		if body_font != null:
 			var value_text: String = str(row["value"])
 			if bool(row.get("negative", false)):
 				value_text = "-" + value_text
-			draw_string(body_font, Vector2(panel.position.x + panel.size.x * 0.47, row_y + row_font * 0.34), value_text,
+			draw_string(body_font, Vector2(value_left_x, baseline), value_text,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, row_font, text_color)
 	if next_available:
 		_draw_win_next_button(panel)
@@ -891,7 +1062,7 @@ func _draw_win_next_button(panel: Rect2) -> void:
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var label: String = "Next level"
+	var label: String = I18n.t("Next level")
 	var font_size: int = Fonts.heading_size()
 	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var glyph_r: float = clampf(rect.size.y * 0.22, 7.0, 14.0)
@@ -902,7 +1073,7 @@ func _draw_win_next_button(panel: Rect2) -> void:
 	draw_string(font, Vector2(start_x, rect.get_center().y + ts.y * 0.32), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 	var glyph_c := Vector2(start_x + ts.x + gap + glyph_w * 0.5, rect.get_center().y)
-	_draw_next_icon(glyph_c, glyph_r, Palette.WHITE)
+	_draw_play_icon(glyph_c, glyph_r, Palette.WHITE)
 
 
 func _draw_breakdown_icon(c: Vector2, r: float, kind: String, color: Color) -> void:
@@ -930,39 +1101,124 @@ func _draw_breakdown_icon(c: Vector2, r: float, kind: String, color: Color) -> v
 			draw_circle(c, r * 0.55, color)
 
 
+func _wrap_frank_quip_lines(font: Font, text: String, font_size: int, max_width: float) -> Array[String]:
+	var lines: Array[String] = []
+	if font == null or text == "":
+		return lines
+	for paragraph in text.split("\n"):
+		var current: String = ""
+		for word in paragraph.split(" ", false):
+			var trial: String = word if current == "" else current + " " + word
+			if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
+				current = trial
+				continue
+			if current != "":
+				lines.append(current)
+			current = word
+			while font.get_string_size(current, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width and current.length() > 1:
+				var cut: int = current.length() - 1
+				while cut > 1 and font.get_string_size(current.substr(0, cut),
+						HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+					cut -= 1
+				lines.append(current.substr(0, cut))
+				current = current.substr(cut)
+		if current != "":
+			lines.append(current)
+	return lines
+
+
+func frank_quip_metrics() -> Dictionary:
+	## Computes a bubble that grows/shrinks with the wrapped quip content
+	## (width, height, portrait and text area), so longer German/Spanish quips
+	## never get clipped by a fixed two-line box.
+	var m: Dictionary = _metrics()
+	var w: float = maxf(1.0, float(m["w"]))
+	var h: float = maxf(1.0, float(m["h"]))
+	var margin: float = float(m["margin"])
+	var top_bar: float = float(m["top_bar"])
+	var font: Font = Fonts.heading()
+	var font_size: int = Fonts.scaled(int(clampf(h * 0.020, 26.0, 32.0)))
+	var line_step: float = float(font_size) * 1.25
+	var base_h: float = clampf(h * 0.085, 58.0, 126.0)
+	var pad: float = clampf(h * 0.012, 10.0, 18.0)
+	var text: String = frank_quip
+	var single_w: float = 0.0
+	if font != null and text != "":
+		single_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var init_ppad: float = base_h * 0.055
+	var init_ph: float = maxf(1.0, base_h - init_ppad * 2.0)
+	var init_pw: float = init_ph * 0.75
+	var init_overhead: float = init_ppad * 1.8 + init_pw + init_ppad * 1.6 + init_ppad * 1.6
+	var bubble_w: float = clampf(init_overhead + single_w, w * 0.66, w * 0.90)
+	var bubble_h: float = base_h
+	var lines: Array[String] = []
+	var text_w: float = maxf(40.0, bubble_w - init_overhead)
+	for _iter in range(8):
+		var portrait_pad: float = bubble_h * 0.055
+		var portrait_h: float = maxf(1.0, bubble_h - portrait_pad * 2.0)
+		var portrait_w: float = portrait_h * 0.75
+		text_w = maxf(40.0, bubble_w - (portrait_pad * 1.8 + portrait_w + portrait_pad * 1.6 + portrait_pad * 1.6))
+		lines = _wrap_frank_quip_lines(font, text, font_size, text_w)
+		var needed_h: float = maxf(base_h, float(lines.size()) * line_step * 1.08 + pad * 1.2)
+		if absf(needed_h - bubble_h) < 0.25:
+			bubble_h = needed_h
+			break
+		bubble_h = needed_h
+	var bubble := Rect2((w - bubble_w) * 0.5, top_bar + margin * 0.35, bubble_w, bubble_h)
+	var portrait_pad_final: float = bubble_h * 0.055
+	var portrait_h_final: float = maxf(1.0, bubble_h - portrait_pad_final * 2.0)
+	var portrait_w_final: float = portrait_h_final * 0.75
+	var portrait_rect := Rect2(
+		bubble.position.x + portrait_pad_final * 1.8,
+		bubble.position.y + portrait_pad_final,
+		portrait_w_final,
+		portrait_h_final
+	)
+	var text_x: float = portrait_rect.end.x + portrait_pad_final * 1.6
+	var text_rect := Rect2(
+		text_x,
+		bubble.position.y + portrait_pad_final,
+		maxf(1.0, bubble.end.x - text_x - portrait_pad_final * 1.6),
+		maxf(1.0, bubble.size.y - portrait_pad_final * 2.0)
+	)
+	lines = _wrap_frank_quip_lines(font, text, font_size, text_rect.size.x)
+	return {
+		"bubble_rect": bubble,
+		"portrait_rect": portrait_rect,
+		"text_rect": text_rect,
+		"font": font,
+		"font_size": font_size,
+		"line_step": line_step,
+		"lines": lines,
+	}
+
+
 func _draw_frank_quip() -> void:
 	if not frank_visible:
 		return
-	var m: Dictionary = _metrics()
-	var w: float = float(m["w"])
-	var h: float = float(m["h"])
-	var margin: float = float(m["margin"])
-	var top_bar: float = float(m["top_bar"])
-	var bubble_h: float = clampf(h * 0.085, 58.0, 126.0)
-	var bubble_w: float = w * 0.76
-	var bubble := Rect2((w - bubble_w) * 0.5, top_bar + margin * 0.35, bubble_w, bubble_h)
+	var metrics: Dictionary = frank_quip_metrics()
+	var bubble: Rect2 = metrics["bubble_rect"]
 	var pop: float = clampf(frank_progress, 0.0, 1.0)
 	var scale_pop: float = 0.82 + 0.18 * pop
 	var center: Vector2 = bubble.get_center()
-	var scaled := Rect2(center - bubble.size * 0.5 * scale_pop, bubble.size * scale_pop)
-	_draw_box(scaled, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(clampf(bubble_h * 0.28, 10.0, 26.0)), 2)
-	var portrait_pad: float = scaled.size.y * 0.055
-	var portrait_h: float = scaled.size.y - portrait_pad * 2.0
-	var portrait_w: float = portrait_h * 0.75
-	var portrait_rect := Rect2(
-		scaled.position.x + portrait_pad * 1.8,
-		scaled.position.y + portrait_pad,
-		portrait_w,
-		portrait_h
-	)
-	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)
-	var font: Font = Fonts.heading()
-	if font != null and frank_quip != "":
-		var text_x: float = portrait_rect.end.x + portrait_pad * 1.6
-		var text_w: float = scaled.end.x - text_x - portrait_pad * 1.6
-		var font_size: int = Fonts.scaled(int(clampf(h * 0.020, 26.0, 32.0)))
-		draw_multiline_string(font, Vector2(text_x, scaled.get_center().y + float(font_size) * 0.34), frank_quip,
-			HORIZONTAL_ALIGNMENT_CENTER, text_w, font_size, 2, Palette.WHITE)
+	draw_set_transform(center * (1.0 - scale_pop), 0.0, Vector2(scale_pop, scale_pop))
+	_draw_box(bubble, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE,
+		int(clampf(bubble.size.y * 0.28, 10.0, 26.0)), 2)
+	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, metrics["portrait_rect"])
+	var font: Font = metrics["font"]
+	var lines: Array = metrics["lines"]
+	if font != null and not lines.is_empty():
+		var font_size: int = int(metrics["font_size"])
+		var line_step: float = float(metrics["line_step"])
+		var text_rect: Rect2 = metrics["text_rect"]
+		var total_h: float = float(lines.size()) * line_step
+		var first_center: float = text_rect.get_center().y - total_h * 0.5 + line_step * 0.5
+		for i in range(lines.size()):
+			var line_center: float = first_center + float(i) * line_step
+			var baseline: float = Fonts.centered_baseline(font, font_size, line_center)
+			draw_string(font, Vector2(text_rect.position.x, baseline), str(lines[i]),
+				HORIZONTAL_ALIGNMENT_CENTER, text_rect.size.x, font_size, Palette.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_vaulting() -> void:
@@ -1024,21 +1280,21 @@ func _draw_settings() -> void:
 	var panel: Rect2 = _settings_panel_rect()
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var body: int = Fonts.heading_size()
-	_draw_centered_panel_text("Theme", _settings_theme_label_area(), _settings_theme_label_y(), body)
+	_draw_centered_panel_text(I18n.t("Theme"), _settings_theme_label_area(), _settings_theme_label_y(), body)
 	for i in range(THEME_CHOICES.size()):
 		var theme_id: String = THEME_CHOICES[i]
-		_draw_theme_button(_settings_theme_button_rect(i), str(THEME_LABELS.get(theme_id, theme_id)), theme_id == settings_theme)
-	_draw_volume_slider("sound", "Sound", settings_sound_volume)
-	_draw_volume_slider("music", "Music", settings_music_volume)
+		_draw_theme_button(_settings_theme_button_rect(i), I18n.t(str(THEME_LABELS.get(theme_id, theme_id))), theme_id == settings_theme)
+	_draw_volume_slider("sound", I18n.t("Sound"), settings_sound_volume)
+	_draw_volume_slider("music", I18n.t("Music"), settings_music_volume)
 	_draw_font_scale_slider()
 	var tr: float = _settings_toggle_radius()
 	var auto_c: Vector2 = _settings_auto_play_center()
 	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
 	var label_y: float = auto_c.y + tr + 30.0
 	var label_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
-	_draw_centered_panel_text("Auto Play", label_area, label_y, body)
-	_draw_centered_panel_text("on Idle", label_area, label_y + float(body) * 1.18, body)
-	_draw_text_button(_settings_close_rect(), "Close")
+	_draw_centered_panel_text(I18n.t("Auto Play"), label_area, label_y, body)
+	_draw_centered_panel_text(I18n.t("on Idle"), label_area, label_y + float(body) * 1.18, body)
+	_draw_text_button(_settings_close_rect(), I18n.t("Close"))
 
 
 func _draw_volume_slider(key: String, label: String, value: int) -> void:
@@ -1072,7 +1328,7 @@ func _draw_font_scale_slider() -> void:
 	var body: int = Fonts.heading_size()
 	var index: int = clampi(settings_font_scale_index, 0, FontScale.VALUES.size() - 1)
 	if font != null:
-		var label: String = "Font size"
+		var label: String = I18n.t("Font size")
 		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
 		draw_string(font, Vector2(track.position.x, label_cy + ts.y * 0.32),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
@@ -1086,7 +1342,7 @@ func _draw_font_scale_slider() -> void:
 		var tick_size: int = Fonts.scaled(13)
 		for i in range(FontScale.LABELS.size()):
 			var tx: float = track.position.x + track.size.x * FontScale.ratio_for_index(i)
-			var text: String = FontScale.LABELS[i]
+			var text: String = FontScale.label_for_index(i)
 			var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tick_size).x
 			draw_string(font,
 				Vector2(tx - tw * 0.5, track.end.y + Fonts.scaled(22)),
@@ -1135,7 +1391,7 @@ func _draw_about() -> void:
 	var panel: Rect2 = _about_panel_rect()
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 20, 3)
 	var title_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
-	var content_w: float = panel.size.x * 0.60
+	var content_w: float = panel.size.x * 0.52
 	var portrait_h: float = content_w * (4.0 / 3.0)
 	var godot_h: float = content_w * 0.50
 	var title_font: int = Fonts.scaled(34)
@@ -1144,7 +1400,7 @@ func _draw_about() -> void:
 	var total_h: float = portrait_h + 10.0 + title_h + body_h + body_h + 8.0 + godot_h
 	var button_half_h: float = _about_button_half_h()
 	var area_top: float = panel.position.y + panel.size.y * 0.035
-	var area_bottom: float = _about_license_center().y - button_half_h - panel.size.y * 0.02
+	var area_bottom: float = _about_godot_license_center().y - button_half_h - panel.size.y * 0.02
 	var cursor_y: float = area_top + maxf(0.0, (area_bottom - area_top - total_h) * 0.5)
 	var portrait_rect := Rect2(panel.get_center().x - content_w * 0.5, cursor_y, content_w, portrait_h)
 	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)
@@ -1153,12 +1409,46 @@ func _draw_about() -> void:
 	var fitted_title_font: int = Fonts.fit_size(Fonts.heading(), app_name, title_font, panel.size.x * 0.88, 18)
 	_draw_centered_panel_text(app_name, title_area, cursor_y + title_h * 0.78, fitted_title_font)
 	cursor_y += title_h + body_h
-	_draw_centered_panel_text("Made with Godot", title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
+	_draw_centered_panel_text(I18n.t("Made with Godot"), title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
 	cursor_y += body_h + 8.0
 	var godot_rect := Rect2(panel.get_center().x - godot_h * 0.5, cursor_y, godot_h, godot_h)
 	AssetArt.draw_fit(self, AssetArt.GODOT_ICON, godot_rect)
-	_draw_text_button(_about_license_rect(), "Licenses")
-	_draw_text_button(_about_close_rect(), "Close")
+	_draw_text_button(_about_godot_license_rect(), I18n.t("Godot License"))
+	_draw_text_button(_about_other_licenses_rect(), I18n.t("Other Licenses"))
+	_draw_text_button(_about_close_rect(), I18n.t("Close"))
+
+
+func _draw_language() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55), true)
+	var panel: Rect2 = _language_panel_rect()
+	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
+	var body: int = Fonts.heading_size()
+	var title_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
+	_draw_centered_panel_text(I18n.t("Language"), title_area,
+		panel.position.y + panel.size.y * 0.115, body)
+	var font: Font = Fonts.heading()
+	for i in range(I18n.LANGUAGES.size()):
+		var lang: String = I18n.LANGUAGES[i]
+		var rect: Rect2 = _language_option_rect(i)
+		var selected: bool = lang == I18n.current_language()
+		var fill: Color = Palette.PANEL_LIGHT if selected else Palette.PANEL
+		var border: Color = Palette.ACCENT if selected else Palette.BORDER
+		if not Palette.is_retro():
+			fill = Palette.alpha(Palette.ACCENT, 0.22) if selected else Palette.alpha(Palette.PANEL, 0.72)
+		_draw_box(rect, fill, border, int(clampf(rect.size.y * 0.28, 10.0, 20.0)), 3 if selected else 2)
+		var flag_h: float = rect.size.y * 0.54
+		var flag_w: float = flag_h * 1.5
+		var flag_rect := Rect2(rect.position.x + rect.size.x * 0.10, rect.get_center().y - flag_h * 0.5, flag_w, flag_h)
+		FlagArt.draw_flag(self, flag_rect, I18n.flag_name(lang), Palette.alpha(Palette.WHITE, 0.60))
+		if font != null:
+			var label: String = I18n.language_label(lang)
+			var font_size: int = Fonts.fit_size(font, label, Fonts.scaled(26),
+				rect.size.x - flag_w - rect.size.x * 0.28, 14)
+			var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+			draw_string(font,
+				Vector2(rect.position.x + rect.size.x * 0.36, rect.get_center().y + ts.y * 0.32),
+				label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+	_draw_text_button(_language_close_rect(), I18n.t("Close"))
 
 
 func _draw_about_license() -> void:
@@ -1168,10 +1458,12 @@ func _draw_about_license() -> void:
 	var heading_font: Font = Fonts.heading()
 	var body_font: Font = Fonts.body()
 	if heading_font != null:
+		var title_key: String = "Godot License" if about_license_kind == LICENSE_KIND_GODOT else "Other Licenses"
+		var license_title: String = I18n.t(title_key)
 		var title_size: int = Fonts.heading_size()
-		var title_w: float = heading_font.get_string_size(LICENSES_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+		var title_w: float = heading_font.get_string_size(license_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(heading_font, Vector2(panel.get_center().x - title_w * 0.5, panel.position.y + clampf(panel.size.y * 0.065, 32.0, 52.0)),
-			LICENSES_TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
+			license_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
 	var scroll_rect: Rect2 = _about_license_scroll_rect()
 	var line_step: float = float(Fonts.body_size()) * 1.35
 	if body_font != null:
@@ -1183,11 +1475,11 @@ func _draw_about_license() -> void:
 			var y: float = scroll_rect.position.y - _about_license_scroll + float(i) * line_step
 			if y < scroll_rect.position.y - 0.01 or y + line_step > scroll_rect.end.y + 0.01:
 				continue
-			draw_string(body_font, Vector2(scroll_rect.position.x, y + float(Fonts.body_size()) * 0.82),
-				lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.body_size(), Palette.WHITE)
+			_draw_license_line(body_font, Fonts.body_size(), lines[i],
+				Vector2(scroll_rect.position.x, y + float(Fonts.body_size()) * 0.82), Palette.WHITE)
 		# No fake scrollbar here: this canvas view scrolls by dragging the text
 		# or mouse wheel only; a drawn thumb would not be a grabbable control.
-	_draw_text_button(_about_license_close_rect(), "Close")
+	_draw_text_button(_about_license_close_rect(), I18n.t("Close"))
 
 
 func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, active: bool) -> void:
@@ -1201,7 +1493,7 @@ func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, acti
 	elif icon_name == "auto":
 		var font: Font = Fonts.heading()
 		if font != null:
-			var text: String = "ON" if active else "OFF"
+			var text: String = I18n.t("ON") if active else I18n.t("OFF")
 			var font_size: int = Fonts.heading_size()
 			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			draw_string(font, center + Vector2(-ts.x * 0.5, font_size * 0.34), text,

@@ -1,40 +1,52 @@
 {
   "schemaVersion": 1,
   "billboard": {
-    "en": "Better Call Frank"
+    "en": "Better Call Frank",
+    "de": "Ruf lieber Frank an",
+    "es": "Mejor llama a Frank"
   },
   "quips": [
     {
       "key": "frank_quip_01",
-      "en": "I'm busy"
+      "en": "I'm kinda busy.",
+      "de": "Ich bin gerade etwas beschäftigt.",
+      "es": "Estoy algo ocupado."
     },
     {
       "key": "frank_quip_02",
-      "en": "You again"
+      "en": "You again?",
+      "de": "Du schon wieder?",
+      "es": "¿Tú otra vez?"
     },
     {
       "key": "frank_quip_03",
-      "en": "Did your operator license expire?"
+      "en": "You're lucky I'm between carrots.",
+      "de": "Du hast Glück, dass ich gerade zwischen zwei Karotten stecke.",
+      "es": "Tienes suerte de que estoy entre dos zanahorias."
     },
     {
       "key": "frank_quip_04",
-      "en": "I'm on my lunch break"
+      "en": "I'm on my lunch break.",
+      "de": "Ich habe Mittagspause.",
+      "es": "Estoy en mi descanso."
     },
     {
       "key": "frank_quip_05",
-      "en": "Not now, I'm driving"
+      "en": "Not now, I'm driving.",
+      "de": "Nicht jetzt, ich fahre.",
+      "es": "Ahora no, estoy conduciendo."
     },
     {
       "key": "frank_quip_06",
-      "en": "Figure it out, rookie"
-    },
-    {
-      "key": "frank_quip_07",
-      "en": "Buzz off, I'm working"
+      "en": "Figure it out, intern.",
+      "de": "Finde es selbst heraus, Praktikant.",
+      "es": "Averígualo tú, becario."
     },
     {
       "key": "frank_quip_08",
-      "en": "You called me for this?"
+      "en": "You called me for this?",
+      "de": "Dafür hast du mich angerufen?",
+      "es": "¿Me llamaste para esto?"
     }
   ]
 }

@@ -71,6 +71,17 @@ static func run(t) -> void:
 	var missing = FrankQuips.new("res://data/i18n/does-not-exist.json")
 	t.eq(missing.count(), 0, "missing quip file yields no quips without crashing")
 	t.eq(missing.billboard_text(), "Better Call Frank", "missing quip file still has billboard fallback")
+	t.eq(quips.count(), 7, "Frank quip table has current seven quips")
+	t.eq(quips.key_at(2), "frank_quip_03", "current quip keys include 01/02/03")
+	t.eq(quips.key_at(6), "frank_quip_08", "current quip keys include 08 and omit 07")
+	var quips_de = FrankQuips.new(FrankQuips.DEFAULT_PATH, "de")
+	t.eq(quips_de.quip_at(0), "Ich bin gerade etwas beschäftigt.", "German Frank quip translation loaded")
+	t.eq(quips_de.quip_at(2), "Du hast Glück, dass ich gerade zwischen zwei Karotten stecke.", "German current between-carrots quip translation loaded")
+	t.eq(quips_de.billboard_text("de"), "Ruf lieber Frank an", "German billboard translation loaded")
+	var quips_es = FrankQuips.new(FrankQuips.DEFAULT_PATH, "es")
+	t.eq(quips_es.quip_at(0), "Estoy algo ocupado.", "Spanish Frank quip translation loaded")
+	t.eq(quips_es.quip_at(5), "Averígualo tú, becario.", "Spanish current intern quip translation loaded")
+	t.eq(quips_es.billboard_text("es"), "Mejor llama a Frank", "Spanish billboard translation loaded")
 
 	# Clean scores rank above hinted scores even if a hinted run scores higher raw.
 	var base: String = "user://test_scoring_rank_%d" % OS.get_process_id()

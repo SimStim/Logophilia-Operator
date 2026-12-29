@@ -7,6 +7,7 @@ extends Control
 ## render over it.
 
 const Fonts = preload("res://src/themes/fonts.gd")
+const I18n = preload("res://src/app/i18n.gd")
 
 const TEXT_PREFIX: String = "Playing now: Idoru Toei's musical version of "
 const SCROLL_SPEED: float = 140.0
@@ -122,7 +123,7 @@ func start_track(title: String) -> void:
 		return
 	_ensure_nodes()
 	_title = title
-	_text = TEXT_PREFIX + title
+	_text = I18n.t(TEXT_PREFIX) + title
 	active = true
 	_measure()
 	if size.x > 0.0:
@@ -150,6 +151,16 @@ func stop() -> void:
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
+
+
+func refresh_language() -> void:
+	if _title == "":
+		return
+	_text = I18n.t(TEXT_PREFIX) + _title
+	if _label != null:
+		_label.text = _text
+	_measure()
+	_layout_nodes()
 
 
 func current_text() -> String:
