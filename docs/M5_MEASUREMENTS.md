@@ -12,6 +12,8 @@
 - **Modals/timer:** Settings/About/leave-confirm/Vault-confirm keep animations/timer running during a live cascade; timer pauses only at steady idle under modal and resumes on close. Restart/Vault/forfeit abort animations cleanly.
 - **Temporary pacing:** `BoardingDirector.TOURIST_ANIMATION_SLOWDOWN = 2.0` (2× tourist token flight duration: boarding 1.44s, refill 0.64s; buses unchanged; auto-resolution 3×). Set to `1.0` to restore base 0.72s/0.32s.
 
+- **CRT now-playing ticker:** `src/presentation/crt_ticker.gd` is owned by `LevelScreen` (level board + demo only, not Home/explorer/Vault) and listens to `AudioService.music_started`. It renders a 50%-alpha dimmed strip and `Playing now: Idoru Toei's musical version of <title>` (extension omitted) into a transparent `SubViewport`, displays it inside the clipped garage-screen layer through a `canvas_item` curvature shader (parabolic downward bow at centre) and sits below `GarageFxView`/`CrtMonitorView` so scanlines/glass overlay it. It scrolls right-to-left at 140 logical px/s once and removes itself after the last glyph exits. `music_started` also fires when a prepared/zero-volume track resumes on volume raise.
+
 ## 2. Call Frank and scoring
 
 - `src/app/scoring.gd` `scoreVersion = 2`: `baseScore = 1000 + round_half_up(1000*losingStates/max(1,winningStates))`; `elapsedSeconds = floor(elapsed_ms/1000)`; `timeLoss = min(elapsedSeconds, floor(baseScore*10/100))`; `cleanScore = max(0, baseScore - timeLoss)`; `hintPenalty = floor(cleanScore*10/100)`; `finalScore = max(0, cleanScore - hintCalls*hintPenalty)`.
@@ -26,6 +28,6 @@
 
 - `data/levels/`: 200 current levels `level-0001`…`level-0200`, 40 per ARPG tier (Common/Uncommon/Rare/Epic/Legendary), listed by `data/packs/free.json` and `paid.json`. Generator is `tools/generate_levels.php` + persistent `tools/rules_bridge.gd` + `tools/generator_ranges.json`/`level_pipeline.gd`/`layout_generator.gd`; `tools/index_levels.php` redistributes tiers and updates packs. New generated levels get proofs/witnesses under current SQ/WA rules.
 - **Stale proofs:** existing 200 shipped level metadata was solved under prior sweep-cycle rules. Re-run `tools/update_level_proof.gd` on levels (then `index_levels.php`) before validator/CI passes; new generated levels are unaffected.
-- **Automated checks:** core tests 9,244 checks pass; UI tests 7,657 checks pass; validator succeeds on newly generated levels; old shipped level proofs currently fail until re-solved; PHP scripts lint clean.
+- **Automated checks:** core tests 9,244 checks pass; UI tests 7,684 checks pass; validator succeeds on newly generated levels; old shipped level proofs currently fail until re-solved; PHP scripts lint clean.
 - **Builds/QA:** signed R8-minified free/paid AABs build via `tools/build_release.sh` and scan clean/isolated; debug APK installed on `medium_phone_36` emulator; physical-device QA, Play Console testing and human playtests remain outstanding.
 - **Outstanding:** re-solve existing level proofs, expand/curate content toward 50–100+ levels, implement/assess 20–30-vehicle fallback packaging, remaining placeholder art, physical-phone QA/human playtests, paid online backend.

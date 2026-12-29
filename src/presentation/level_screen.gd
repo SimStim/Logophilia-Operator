@@ -10,6 +10,7 @@ const GameState = preload("res://src/core/game_state.gd")
 const Core = preload("res://src/core/core.gd")
 const ActionResult = preload("res://src/core/action_result.gd")
 const BoardingDirector = preload("res://src/presentation/boarding_director.gd")
+const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const Solver = preload("res://src/core/solver.gd")
 const StoredSolutions = preload("res://src/core/stored_solutions.gd")
 const RunTimer = preload("res://src/app/run_timer.gd")
@@ -124,6 +125,7 @@ var placeholder_score: int = 0
 var board_view: Control = null
 var overlay_view: Control = null
 var boarding_director: Node = null
+var crt_ticker: Control = null
 var audio_service: Node = null
 var _garage_layer: Control = null
 var _garage_fx: Control = null
@@ -247,6 +249,12 @@ func _load_level() -> void:
 		vv.footprint_size = Vector2i(v.length, v.width)
 		_garage_layer.add_child(vv)
 		_vehicle_views[v.id] = vv
+	crt_ticker = CrtTicker.new()
+	crt_ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_garage_layer.add_child(crt_ticker)
+	if audio_service != null and audio_service.has_signal("music_started"):
+		if not audio_service.is_connected("music_started", Callable(self, "_on_music_started")):
+			audio_service.connect("music_started", Callable(self, "_on_music_started"))
 
 	boarding_director = BoardingDirector.new()
 	add_child(boarding_director)
@@ -1274,6 +1282,8 @@ func _abort_runtime_animations() -> void:
 		board_view.clear_queue_visual_offsets()
 	if boarding_director != null:
 		boarding_director.reset_state()
+	if crt_ticker != null:
+		crt_ticker.stop()
 	_clear_dispatch_queue()
 	_feedback_busy = false
 
@@ -2013,6 +2023,11 @@ func _boarding_animation_finished() -> void:
 		_on_visual_jobs_settled()
 
 
+func _on_music_started(track_title: String) -> void:
+	if crt_ticker != null:
+		crt_ticker.start_track(track_title)
+
+
 func _on_bus_arrived(vehicle_id: String) -> void:
 	if boarding_director != null:
 		boarding_director.on_bus_arrived(vehicle_id)
@@ -2469,6 +2484,8 @@ func _place_vehicle_in_garage(vv: Control, vehicle_index: int) -> void:
 	if data.is_empty():
 		return
 	_move_vehicle_to_layer(vv, _garage_layer)
+	if crt_ticker != null and crt_ticker.get_parent() == _garage_layer:
+		_garage_layer.move_child(crt_ticker, _garage_layer.get_child_count() - 1)
 	var dims: Vector2 = data["size"]
 	vv.size = dims
 	vv.pivot_offset = dims * 0.5
@@ -2575,6 +2592,10 @@ func _position_vehicle_views_from_visual() -> void:
 	var screen_rect: Rect2 = board_view.garage_screen_rect()
 	_garage_layer.position = screen_rect.position
 	_garage_layer.size = screen_rect.size.max(Vector2(1.0, 1.0))
+	if crt_ticker != null:
+		crt_ticker.set_geometry(_garage_layer.size)
+		if crt_ticker.get_parent() == _garage_layer:
+			_garage_layer.move_child(crt_ticker, _garage_layer.get_child_count() - 1)
 	if _garage_fx != null:
 		_garage_fx.position = screen_rect.position
 		_garage_fx.size = screen_rect.size.max(Vector2(1.0, 1.0))

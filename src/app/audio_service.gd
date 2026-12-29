@@ -9,6 +9,8 @@ extends Node
 
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 
+signal music_started(track_title: String)
+
 const SAMPLE_RATE: int = 22050
 const SFX_PLAYERS: int = 3
 const MUSIC_GAP_SECONDS: float = 3.0
@@ -148,11 +150,14 @@ func _apply_music_state() -> void:
 		_music_zero_stopped = false
 		_music_player.play()
 		_music_start_grace = 0.5
+		music_started.emit(current_music_track_title())
 		return
 	if _music_track_index < 0:
 		_start_next_music_track()
 	elif _music_player.stream != null and not _music_player.playing and _music_start_grace <= 0.0:
 		_music_player.play()
+		_music_start_grace = 0.5
+		music_started.emit(current_music_track_title())
 
 
 func music_track_count() -> int:
@@ -169,6 +174,14 @@ func music_track_path_at(index: int) -> String:
 	if index < 0 or index >= _music_tracks.size():
 		return ""
 	return _music_tracks[index]
+
+
+func music_track_title_at(index: int) -> String:
+	return music_track_path_at(index).get_file().get_basename()
+
+
+func current_music_track_title() -> String:
+	return music_track_title_at(_music_track_index)
 
 
 func _available_bundled_tracks() -> Array[String]:
@@ -244,6 +257,7 @@ func play_track_immediately(path: String, track_id: String = "") -> bool:
 		_music_start_grace = 0.5
 		var play_id: String = track_id if track_id != "" else music_track_id_at(index)
 		_record_music_play(play_id)
+		music_started.emit(music_track_title_at(index))
 	return true
 
 
@@ -343,6 +357,7 @@ func _start_next_music_track() -> void:
 	_music_player.play()
 	_music_start_grace = 0.5
 	_record_music_play(music_track_id_at(index))
+	music_started.emit(music_track_title_at(index))
 
 
 func play_cue(cue_name: String, variation: int = 0) -> void:

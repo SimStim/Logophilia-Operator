@@ -21,6 +21,8 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
+const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
+const BoardLayout = preload("res://src/presentation/board_layout.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
@@ -1108,6 +1110,7 @@ func _test_level_select_and_progression() -> void:
 	var app = await _spawn_app(save_path)
 	var select_view = app.current_view
 	t.check(select_view != null, "app starts on level select screen")
+	t.check(app.catalog != null and app.current_view != null, "app starts with catalog and explorer view")
 	t.eq(select_view.vault_mode, false, "level select main mode")
 	t.eq(select_view.card_count(), app.catalog.count(), "level select shows all campaign cards")
 	t.eq(str(select_view.display_entry(0)["id"]), "level-0001", "first card is level-0001")
@@ -1736,6 +1739,15 @@ func _test_audio_and_coverage() -> void:
 	# CRT camera overlay/vehicle layer wiring and terminal lane.
 	t.check(screen._garage_fx != null and screen._garage_fx.get_parent() == screen.board_view, "CRT scanline overlay above garage viewport")
 	t.check(screen._garage_layer.clip_contents, "garage layer clipped to CRT viewport")
+	t.check(screen.crt_ticker != null, "level screen owns in-universe CRT ticker")
+	t.check(screen.crt_ticker.get_parent() == screen._garage_layer, "CRT ticker lives inside clipped garage layer")
+	t.check(screen._garage_layer.get_index() < screen._garage_fx.get_index(), "garage layer draws before scanline overlay")
+	t.check(screen._garage_fx.get_index() < screen._garage_monitor.get_index(), "scanlines draw before CRT bezel overlay")
+	t.check(screen.crt_ticker.active, "CRT ticker starts when music starts on level screen")
+	t.check(screen.crt_ticker.current_text().begins_with("Playing now: Idoru Toei's musical version of "), "CRT ticker uses required prefix")
+	t.check(screen.crt_ticker.strip_rect().position.y > 0.0 and screen.crt_ticker.strip_rect().end.y <= screen.crt_ticker.size.y + 0.01, "CRT ticker sits inside bottom of internal screen")
+	t.check(screen.crt_ticker.warp_material() != null and screen.crt_ticker.warp_bow_pixels() > 0.0, "CRT ticker has curvature warp shader")
+	t.check(screen.crt_ticker.display_node() != null and screen.crt_ticker.display_node().visible, "CRT ticker display visible while active")
 	# Imported Ogg Vorbis music playlist: random track starts on app/level start,
 	# 3 s gap after finish, then another least-played track.
 	t.eq(screen.audio_service.music_track_count(), 12, "12 music tracks available")
@@ -1746,6 +1758,8 @@ func _test_audio_and_coverage() -> void:
 	t.check(not screen.audio_service._music_player.stream.loop, "music track plays one-shot")
 	t.check(screen.audio_service._music_player.playing, "music plays by default at 10%")
 	t.eq(int(screen.save_store.get_music_play_counts().get(first_track_id, 0)), 1, "first track play count recorded")
+	var started_titles: Array = []
+	screen.audio_service.music_started.connect(func(track_title: String) -> void: started_titles.append(track_title))
 	screen.audio_service.music_gap_seconds = 3.0
 	screen.audio_service._on_music_finished()
 	t.check(screen.audio_service.is_between_music_tracks(), "music gap starts after track finishes")
@@ -1757,6 +1771,9 @@ func _test_audio_and_coverage() -> void:
 	var second_track_id: String = screen.audio_service.current_music_track_id()
 	t.check(second_track_id != first_track_id, "next track differs from just-finished track")
 	t.eq(int(screen.save_store.get_music_play_counts().get(second_track_id, 0)), 1, "next track play count recorded")
+	t.eq(started_titles.size(), 1, "music_started emits once when next track starts")
+	t.eq(str(started_titles[0]) if started_titles.size() > 0 else "", second_track_id, "music_started carries track title without extension")
+	t.check(second_track_id.find(".") < 0, "music title omits .ogg extension")
 	# Selection picks among tracks with the lowest persisted play count.
 	var counts_now: Dictionary = screen.save_store.get_music_play_counts()
 	var lowest_id: String = ""
@@ -1793,6 +1810,8 @@ func _test_audio_and_coverage() -> void:
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "sound", 0.0))
 	t.eq(screen.audio_service.sound_volume, 0, "sound slider 0% mutes audio cues")
 	t.eq(int(screen.save_store.get_settings().get("soundVolume", -1)), 0, "sound volume 0% saved")
+	var resume_titles: Array = []
+	screen.audio_service.music_started.connect(func(track_title: String) -> void: resume_titles.append(track_title))
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.0))
 	t.eq(screen.audio_service.music_volume, 0, "music slider 0% mutes music")
 	t.check(not screen.audio_service._music_player.playing, "music player stopped at 0%")
@@ -1800,11 +1819,40 @@ func _test_audio_and_coverage() -> void:
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.5))
 	t.eq(screen.audio_service.music_volume, 50, "music slider 50% raises volume and resumes music")
 	t.check(screen.audio_service._music_player.playing, "music player playing at 50%")
+	t.eq(resume_titles.size(), 1, "resuming muted music emits music_started for ticker")
+	t.eq(str(resume_titles[0]) if resume_titles.size() > 0 else "", screen.audio_service.current_music_track_title(), "resume event carries current track title")
 	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.5)), "music 50% modulates 0 dB down by 50%")
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.3))
 	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.3)), "music 30% modulates 0 dB down to 30%")
 	screen._handle_pointer(screen.overlay_view._settings_close_center())
 	t.eq(screen.mode, UI.READY, "settings closes after audio test")
+	var ticker = CrtTicker.new()
+	root.add_child(ticker)
+	ticker.set_geometry(Vector2(640.0, 320.0))
+	ticker.start_track("track-07")
+	t.eq(ticker.current_text(), "Playing now: Idoru Toei's musical version of track-07", "CRT ticker text format")
+	t.check(ticker.active, "CRT ticker active after song start")
+	var strip: Rect2 = ticker.strip_rect()
+	t.check(strip.position.y > 0.0 and strip.end.y <= ticker.size.y + 0.01, "CRT ticker strip inside screen bounds")
+	t.check(strip.size.x <= ticker.size.x + 0.01, "CRT ticker strip clipped to screen width")
+	t.check(is_equal_approx(ticker.background_alpha(), 0.5), "CRT ticker background dimmed to 50% alpha")
+	t.check(is_equal_approx(ticker.warp_bow_pixels(), 10.0), "CRT ticker bow curvature configured")
+	var start_x: float = ticker.scroll_x()
+	ticker._process(0.05)
+	t.check(ticker.scroll_x() < start_x, "CRT ticker scrolls right to left")
+	var after_x: float = ticker.scroll_x()
+	ticker._process(0.05)
+	t.check(ticker.scroll_x() < after_x, "CRT ticker moves leftward over time")
+	var guard: int = 0
+	while ticker.active and guard < 1000:
+		ticker._process(0.25)
+		guard += 1
+	t.check(not ticker.active, "CRT ticker disappears after last letter exits screen")
+	t.eq(ticker.current_text(), "", "CRT ticker line removed after finishing")
+	t.check(not ticker.display_node().visible, "CRT ticker display hidden after finishing")
+	ticker._process(1.0)
+	t.check(not ticker.active and ticker.current_text() == "", "CRT ticker does not replay after finishing")
+	ticker.queue_free()
 	await _free_screen(screen)
 
 
