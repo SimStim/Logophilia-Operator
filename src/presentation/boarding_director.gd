@@ -1,0 +1,234 @@
+extends Node
+## Presentation orchestrator for the event-driven boarding model.
+## Owns the FIFO event queue and transient tourist-token flights. Model
+## transitions are synchronous; only token flights are animated.
+
+const TouristToken = preload("res://src/presentation/tourist_token.gd")
+const BoardingModel = preload("res://src/core/boarding_model.gd")
+
+const BOARDING_FLIGHT_SECONDS: float = 0.72
+const REFILL_FLIGHT_SECONDS: float = 0.48 / 1.5
+## Temporary tourist-only animation slowdown (buses keep their own pacing).
+## 2.0 = half speed (duration doubled); set back to 1.0 to restore.
+const TOURIST_ANIMATION_SLOWDOWN: float = 2.0
+
+var screen: Control = null
+var board_view: Control = null
+var level: RefCounted = null
+var model: RefCounted = null
+
+var _event_queue: Array = []
+var _draining: bool = false
+var _gen: int = 0
+var _active_jobs: int = 0
+var _boarding_step: int = 0
+
+
+func setup(p_screen: Control, p_board_view: Control, p_level: RefCounted) -> void:
+	screen = p_screen
+	board_view = p_board_view
+	level = p_level
+	if model == null:
+		model = BoardingModel.new()
+	model.setup(level)
+	_gen += 1
+	_event_queue.clear()
+	_draining = false
+	_active_jobs = 0
+	_boarding_step = 0
+	if board_view != null:
+		board_view.clear_queue_visual_offsets()
+
+
+func reset_state() -> void:
+	## Full hard reset (restart/vault/forfeit): kill pending flights/shifts and
+	## return the boarding model to initial state.
+	_gen += 1
+	_event_queue.clear()
+	_draining = false
+	_active_jobs = 0
+	_boarding_step = 0
+	if model != null:
+		model.reset()
+	if board_view != null:
+		board_view.clear_queue_visual_offsets()
+
+
+func is_busy() -> bool:
+	return _draining or not _event_queue.is_empty() or _active_jobs > 0
+
+
+func post_event(ev: Dictionary) -> void:
+	_event_queue.append(ev)
+	if not _draining:
+		_drain()
+
+
+func on_bus_arrived(vehicle_id: String) -> void:
+	post_event({"type": "bus_arrived", "vehicle_id": vehicle_id})
+
+
+func _drain() -> void:
+	if _draining:
+		return
+	_draining = true
+	var gen: int = _gen
+	while not _event_queue.is_empty() and gen == _gen:
+		var ev: Dictionary = _event_queue.pop_front()
+		_handle_event(ev, gen)
+	_draining = false
+
+
+func _handle_event(ev: Dictionary, gen: int) -> void:
+	if gen != _gen or model == null:
+		return
+	var ev_type: String = str(ev.get("type", ""))
+	match ev_type:
+		"bus_arrived":
+			var effects: Array = model.bus_arrived(str(ev.get("vehicle_id", "")))
+			_apply_transition(effects)
+		"feed_landed":
+			var effects2: Array = model.tourist_reached_wa(
+				int(ev.get("slot", -1)),
+				str(ev.get("color", "")),
+				int(ev.get("feed_index", -1))
+			)
+			_apply_transition(effects2)
+		"tourist_reached_bus":
+			var effects3: Array = model.tourist_reached_bus(str(ev.get("vehicle_id", "")))
+			_apply_transition(effects3)
+
+
+func _apply_transition(effects: Array) -> void:
+	if screen != null:
+		screen._on_boarding_model_updated(effects)
+	_process_effects(effects)
+
+
+func _process_effects(effects: Array) -> void:
+	for raw_eff in effects:
+		var eff: Dictionary = raw_eff
+		var eff_type: String = str(eff.get("type", ""))
+		match eff_type:
+			"wa_to_bus":
+				_process_wa_to_bus(eff)
+			"feed_to_wa":
+				_process_feed_to_wa(eff)
+			"departure_requested":
+				if screen != null:
+					if screen.audio_service != null:
+						screen.audio_service.play_cue("departure")
+					screen._on_boarding_departure_requested(eff)
+			_:
+				pass
+
+
+func _process_wa_to_bus(eff: Dictionary) -> void:
+	if screen != null and screen.audio_service != null:
+		screen.audio_service.play_cue("boarding", _boarding_step)
+	_boarding_step += 1
+	var slot: int = int(eff.get("slot", -1))
+	var vid: String = str(eff.get("bus_id", ""))
+	var color: String = str(eff.get("color", ""))
+	var completion: Dictionary = {"type": "tourist_reached_bus", "vehicle_id": vid}
+	if screen.instant_animations:
+		_event_queue.append(completion)
+		return
+	if board_view == null or slot < 0:
+		_event_queue.append(completion)
+		return
+	var slot_rect: Rect2 = board_view.waiting_slot_rect(slot)
+	if slot_rect.size.x <= 0.0:
+		_event_queue.append(completion)
+		return
+	var d: float = min(slot_rect.size.x, slot_rect.size.y) * 0.72
+	var from: Vector2 = slot_rect.get_center() - Vector2(d, d) * 0.5
+	var target_center: Vector2 = screen._parking_target_center(vid)
+	_spawn_token_flight(from, target_center - Vector2(d, d) * 0.5, d, color, BOARDING_FLIGHT_SECONDS, completion)
+
+
+func _process_feed_to_wa(eff: Dictionary) -> void:
+	if screen != null and screen.audio_service != null:
+		screen.audio_service.play_cue("refill")
+	var slot: int = int(eff.get("slot", -1))
+	var color: String = str(eff.get("color", ""))
+	var feed_index: int = int(eff.get("feed_index", -1))
+	var source_queue: int = int(eff.get("source_queue", -1))
+	var completion: Dictionary = {
+		"type": "feed_landed",
+		"slot": slot,
+		"color": color,
+		"feed_index": feed_index,
+		"source_queue": source_queue,
+	}
+	if board_view == null or slot < 0:
+		_event_queue.append(completion)
+		return
+	var slot_rect: Rect2 = board_view.waiting_slot_rect(slot)
+	if slot_rect.size.x <= 0.0:
+		_event_queue.append(completion)
+		return
+	# Keep the displayed queues aligned with the feed request being processed,
+	# then capture the current visible front token position before shifting the
+	# queue down one place immediately (no queue animation).
+	if screen != null and feed_index >= 0 and screen._visual_feed_cursor != feed_index:
+		screen._visual_feed_cursor = feed_index
+		screen._visual_queues_remaining = screen._compute_queues_remaining(feed_index)
+		screen._apply_visuals_to_board()
+	var source_center: Vector2 = slot_rect.get_center()
+	if source_queue >= 0 and source_queue < board_view.queues_remaining.size() \
+			and (board_view.queues_remaining[source_queue] as Array).size() > 0:
+		source_center = board_view.queue_token_center(source_queue, 0)
+	if screen != null:
+		screen._visual_feed_cursor = clampi(feed_index + 1, 0, level.feed_stream.size()) \
+			if feed_index >= 0 else screen._visual_feed_cursor
+		screen._visual_queues_remaining = screen._compute_queues_remaining(screen._visual_feed_cursor)
+		screen._apply_visuals_to_board()
+	if screen.instant_animations:
+		_event_queue.append(completion)
+		return
+	var d: float = min(slot_rect.size.x, slot_rect.size.y) * 0.72
+	var from: Vector2 = source_center - Vector2(d, d) * 0.5
+	var to: Vector2 = slot_rect.get_center() - Vector2(d, d) * 0.5
+	_spawn_token_flight(from, to, d, color, REFILL_FLIGHT_SECONDS, completion)
+
+
+func _spawn_token_flight(from: Vector2, to: Vector2, diameter: float, color: String, base_seconds: float, completion_event: Dictionary) -> void:
+	var gen: int = _gen
+	_begin_animation()
+	var token: Control = TouristToken.new()
+	token.color_id = color
+	token.size = Vector2(diameter, diameter)
+	token.position = from
+	board_view.add_child(token)
+	var tscale: float = maxf(0.05, screen._anim_speed())
+	var move_time: float = base_seconds * TOURIST_ANIMATION_SLOWDOWN / tscale
+	var tw: Tween = screen._make_tween()
+	tw.set_parallel(true)
+	tw.tween_property(token, "position", to, move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(token, "modulate", Color(1, 1, 1, 0), 0.06 / tscale).set_delay(maxf(0.0, move_time - 0.05 / tscale))
+	tw.finished.connect(_on_token_tween_finished.bind(gen, token, completion_event))
+
+
+func _on_token_tween_finished(gen: int, token: Control, completion_event: Dictionary) -> void:
+	if is_instance_valid(token):
+		token.queue_free()
+	if gen != _gen:
+		return
+	if not completion_event.is_empty():
+		post_event(completion_event.duplicate())
+	_end_animation(gen)
+
+
+func _begin_animation() -> void:
+	_active_jobs += 1
+	if screen != null:
+		screen._boarding_animation_started()
+
+
+func _end_animation(gen: int) -> void:
+	if gen != _gen:
+		return
+	_active_jobs = maxi(0, _active_jobs - 1)
+	if screen != null:
+		screen._boarding_animation_finished()

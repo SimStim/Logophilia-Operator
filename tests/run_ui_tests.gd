@@ -526,10 +526,11 @@ func _test_input_locks() -> void:
 	t.eq(screen.mode, UI.RESOLVING, "dispatch enters RESOLVING")
 	screen._on_back_pressed()
 	t.eq(screen.mode, UI.CONFIRM_FORFEIT, "Back button active during RESOLVING opens confirm")
-	t.check(screen._animations_paused, "confirm pauses cascade animations")
+	t.check(not screen._animations_paused, "confirm does not freeze cascade animations")
+	t.check(screen.run_timer.is_running(), "timer continues during cascade with confirm open")
 	screen._cancel_confirm()
-	t.eq(screen.mode, UI.RESOLVING, "cancel resumes RESOLVING cascade")
-	t.check(not screen._animations_paused, "cancel resumes animations")
+	t.eq(screen.mode, UI.RESOLVING, "cancel returns to RESOLVING cascade")
+	t.check(not screen._animations_paused, "animations stay live after cancel")
 	await _wait_ui_idle(screen)
 	screen.mode = UI.AUTO_FINISHING
 	screen.overlay_view.set_mode(UI.AUTO_FINISHING)
@@ -1674,15 +1675,16 @@ func _test_top_bar_always_active() -> void:
 	t.eq(ov.button_at(ov._hud_settings_center()), "settings", "settings HUD active during cascade")
 	t.eq(ov.button_at(ov._hud_vault_center()), "vault", "vault HUD active during cascade")
 	t.eq(ov.button_at(ov._hud_levels_center()), "levels", "levels HUD active during cascade")
-	# Settings opens and pauses the cascade, then resumes it on close.
+	# Settings opens over an active cascade without freezing animations or
+	# timer; the timer pauses only once the board becomes idle.
 	screen._handle_pointer(ov._hud_settings_center())
 	t.eq(screen.mode, UI.SETTINGS, "settings opens from RESOLVING")
-	t.check(screen._animations_paused, "settings pauses cascade animations")
-	t.check(screen.run_timer.is_paused(), "settings pauses hidden timer during cascade")
+	t.check(not screen._animations_paused, "settings does not freeze cascade animations")
+	t.check(screen.run_timer.is_running(), "timer continues during cascade with settings open")
 	screen._handle_pointer(ov._settings_close_center())
-	t.eq(screen.mode, UI.RESOLVING, "settings close resumes RESOLVING")
-	t.check(not screen._animations_paused, "settings close resumes animations")
-	t.check(screen.run_timer.is_running(), "settings close resumes timer")
+	t.eq(screen.mode, UI.RESOLVING, "settings close returns to RESOLVING")
+	t.check(not screen._animations_paused, "settings close keeps animations live")
+	t.check(screen.run_timer.is_running(), "settings close keeps timer running")
 	# Restart immediately aborts a long cascade and rebuilds the initial board.
 	screen._handle_pointer(ov._hud_restart_center())
 	await process_frame
@@ -1704,6 +1706,29 @@ func _test_top_bar_always_active() -> void:
 	t.eq(Core.canonical_key(level, screen.state), Core.canonical_key(level, Core.initial_state(level)), "restart during AUTO_FINISHING resets core state")
 	_assert_visual_sync(screen, "restart during auto-finishing")
 	await _free_screen(screen)
+
+
+	# Modal open during an active cascade: animations and timer continue until
+	# the board becomes idle, then the timer pauses until the modal closes.
+	var screen2 = await _spawn_screen(clock, false)
+	screen2.animation_speed_scale = 4.0
+	screen2.request_dispatch("v0")
+	t.eq(screen2.mode, UI.RESOLVING, "modal idle test enters RESOLVING")
+	screen2._handle_pointer(screen2.overlay_view._hud_settings_center())
+	t.eq(screen2.mode, UI.SETTINGS, "settings open over active cascade")
+	t.check(screen2.run_timer.is_running(), "timer keeps running while cascade animates under modal")
+	t.check(not screen2._animations_paused, "animations keep running under modal")
+	var modal_frames: int = 0
+	while modal_frames < 2000 and not screen2._is_steady_idle():
+		await process_frame
+		modal_frames += 1
+	t.check(screen2._is_steady_idle(), "cascade finishes while modal stays open")
+	t.eq(screen2.mode, UI.SETTINGS, "settings modal remains open after cascade idle")
+	t.check(screen2.run_timer.is_paused(), "timer pauses once idle with modal open")
+	screen2._handle_pointer(screen2.overlay_view._settings_close_center())
+	t.eq(screen2.mode, UI.READY, "settings closes back to READY after idle")
+	t.check(screen2.run_timer.is_running(), "timer resumes after modal closes")
+	await _free_screen(screen2)
 
 
 func _test_audio_and_coverage() -> void:
@@ -1802,16 +1827,21 @@ func _test_parallel_triggers() -> void:
 	t.eq(tokens_now, 0, "no boarding token flights start before bus arrives")
 	var frames: int = 0
 	var tokens: int = 0
+	var queue_offsets_zero: bool = true
 	while frames < 1200:
 		tokens = 0
 		for child in screen.board_view.get_children():
 			if child is TouristToken:
 				tokens += 1
-		if tokens >= 2:
+		for q in range(screen.level.queues.size()):
+			if absf(screen.board_view.queue_visual_offset(q)) > 0.001:
+				queue_offsets_zero = false
+		if tokens >= 4:
 			break
 		await process_frame
 		frames += 1
-	t.check(tokens >= 2, "boarding/refill token flights start after arrival (tokens=%d frames=%d)" % [tokens, frames])
+	t.check(queue_offsets_zero, "vertical queues shift immediately without slide animation offsets")
+	t.check(tokens >= 4, "boarding and refill token flights run concurrently after arrival (tokens=%d frames=%d)" % [tokens, frames])
 	t.check(frames > 0, "boarding evaluation waited for arrival animation")
 	t.eq(str((screen._visual_vehicle_state.get("v0", {}) as Dictionary).get("location", "")), "parking", "bus parked before boarding evaluation triggers")
 	var expected_cache: Dictionary = Solver.new_cache()
@@ -1838,15 +1868,14 @@ func _test_parallel_triggers() -> void:
 	_assert_visual_sync(screen, "parallel taps final")
 	await _free_screen(screen)
 
-	# Rapid full-witness tapping without waiting: repeated bay reuse must not
-	# deadlock arrivals (queue head must ignore later queued arrivals), and all
-	# arrival-triggered boarding/departures must still reach WON.
+	# Witness playback with real animated arrivals/boarding/departures: parking
+	# can reject a tap while bays are occupied, but retrying the next witness
+	# step once READY must reach WON without deadlock or leaked bay queues.
 	screen = await _spawn_screen(Callable(), false)
 	screen.animation_speed_scale = 2.0
 	var witness: Array = screen.level.solver_metadata.get("witness", [])
-	for raw_vid in witness:
-		screen.request_dispatch(str(raw_vid))
-	t.check(screen.state.is_won(), "rapid full-witness taps apply all logical actions")
+	var witness_index: int = 0
+	var last_action_count: int = 0
 	var rapid_tokens: bool = false
 	var rapid_frames: int = 0
 	while rapid_frames < 1400 and screen.mode != UI.WON:
@@ -1854,13 +1883,18 @@ func _test_parallel_triggers() -> void:
 			if child2 is TouristToken:
 				rapid_tokens = true
 				break
+		if screen.mode == UI.READY and witness_index < witness.size():
+			screen.request_dispatch(str(witness[witness_index]))
+			if screen.state.action_count > last_action_count:
+				last_action_count = screen.state.action_count
+				witness_index += 1
 		await process_frame
 		rapid_frames += 1
-	t.eq(screen.mode, UI.WON, "rapid multi-tap arrival/boarding workflow does not deadlock")
-	t.check(rapid_tokens, "rapid multi-tap workflow plays boarding flights after arrivals")
+	t.eq(screen.mode, UI.WON, "animated witness arrival/boarding workflow does not deadlock")
+	t.check(rapid_tokens, "witness workflow plays boarding flights after arrivals")
 	t.eq(screen._approach_wait_queue.size(), 0, "approach waiting queue drains")
 	t.check(screen._preferred_bays.is_empty(), "approach bay preferences drain")
-	_assert_visual_sync(screen, "rapid full-witness final")
+	_assert_visual_sync(screen, "animated witness final")
 	await _free_screen(screen)
 
 	# Approaching buses get lane priority over waiting departures.
@@ -2008,7 +2042,6 @@ func _test_auto_resolution_steady_state() -> void:
 	screen.instant_animations = false
 	screen.animation_speed_scale = 4.0
 	screen.request_dispatch("v5")
-	t.check(Core.can_auto_finish(screen.level, screen.state), "v5 reaches logical auto-finish candidate")
 	t.eq(screen.mode, UI.RESOLVING, "auto-finish candidate does not immediately lock input")
 	t.eq(screen._pending_terminal_outcome, -1, "no terminal outcome pending while animations play")
 	t.eq(screen.auto_resolution_count, 0, "auto-resolution not started while jobs active")
@@ -2022,26 +2055,31 @@ func _test_auto_resolution_steady_state() -> void:
 	_assert_visual_sync(screen, "idle auto-resolution final")
 	await _free_screen(screen)
 
-	# Player faster than animations: tapping the remaining bus during active
-	# visuals dispatches it manually; auto-resolution is never triggered.
+	# Player faster than animations: as soon as a bay frees while the v5
+	# cascade is still animating, tap the remaining bus manually; auto-resolution
+	# is then never triggered.
 	screen = await _spawn_screen(Callable(), true)
 	for vid in ["v0", "v1", "v2", "v4"]:
 		await screen.request_dispatch(vid)
 	screen.instant_animations = false
 	screen.animation_speed_scale = 4.0
 	screen.request_dispatch("v5")
-	t.check(Core.can_auto_finish(screen.level, screen.state), "manual-play setup reaches logical auto-finish candidate")
 	t.eq(screen.auto_resolution_count, 0, "auto-resolution waits for steady state")
-	screen.request_dispatch("v3")
-	t.check(screen.state.is_won(), "manual dispatch of remaining bus wins logically during animations")
-	t.eq(screen.auto_resolution_count, 0, "manual play prevents auto-resolution")
-	t.eq(screen.state.action_count, 6, "all six dispatches recorded manually")
+	var tapped_v3: bool = false
 	var manual_frames: int = 0
 	while manual_frames < 1400 and screen.mode != UI.WON:
+		if not tapped_v3 and screen.mode == UI.RESOLVING:
+			var legal_now: Array[String] = Core.legal_actions(screen.level, screen.state)
+			if legal_now.has("v3"):
+				screen.request_dispatch("v3")
+				tapped_v3 = true
 		await process_frame
 		manual_frames += 1
+	t.check(tapped_v3, "player tapped remaining bus during active cascade visuals")
+	t.eq(screen.auto_resolution_count, 0, "manual play prevents auto-resolution")
+	t.eq(screen.state.action_count, 6, "all six dispatches recorded manually")
 	t.eq(screen.mode, UI.WON, "manual win resolves after animations settle")
-	t.eq(screen.auto_resolution_count, 0, "auto-resolution never triggered when player finished manually")
+	t.check(screen.state.is_won(), "manual dispatch final state won")
 	_assert_visual_sync(screen, "manual dispatch win final")
 	await _free_screen(screen)
 

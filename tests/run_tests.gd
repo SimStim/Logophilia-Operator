@@ -7,6 +7,7 @@ const TEST_SCRIPTS: Array = [
 	preload("res://tests/test_feed.gd"),
 	preload("res://tests/test_corridors.gd"),
 	preload("res://tests/test_rules.gd"),
+	preload("res://tests/test_boarding_model.gd"),
 	preload("res://tests/test_solver.gd"),
 	preload("res://tests/test_validator.gd"),
 	preload("res://tests/test_stored_solutions.gd"),
