@@ -66,12 +66,19 @@ static func load_dict(data: Dictionary) -> Dictionary:
 			levels.append(lid)
 	var raw_priority: Variant = data.get("priority", 0)
 	var priority: int = int(raw_priority) if _is_integral(raw_priority) else 0
+	var levels_dir: String = ""
+	var raw_levels_dir: Variant = data.get("levelsDir", "")
+	if typeof(raw_levels_dir) == TYPE_STRING:
+		levels_dir = str(raw_levels_dir)
+	elif data.has("levelsDir"):
+		errors.append("pack levelsDir must be a string")
 	var pack: Dictionary = {
 		"schemaVersion": SUPPORTED_SCHEMA_VERSION,
 		"id": str(pack_id) if typeof(pack_id) == TYPE_STRING else "",
 		"title": str(data.get("title", "")) if typeof(data.get("title", "")) == TYPE_STRING else "",
 		"priority": priority,
 		"paidOnly": bool(data.get("paidOnly", false)),
+		"levelsDir": levels_dir,
 		"levels": levels,
 	}
 	return {"ok": errors.is_empty(), "errors": errors, "pack": pack}

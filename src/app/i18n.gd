@@ -6,14 +6,14 @@ extends RefCounted
 
 const PATH: String = "res://data/i18n/ui_strings.json"
 const LICENSES_PATH: String = "res://data/i18n/licenses.json"
-const LANGUAGES: Array[String] = ["en", "de", "es"]
+const LANGUAGES: Array[String] = ["en", "de", "es", "pt"]
 const DEFAULT_LANGUAGE: String = "en"
 const LANGUAGE_SETTING_KEY: String = "language"
 
 static var _language: String = DEFAULT_LANGUAGE
 static var _strings: Dictionary = {}
 static var _license_texts: Dictionary = {}
-static var _flags: Dictionary = {"en": "usa", "de": "germany", "es": "bolivia"}
+static var _flags: Dictionary = {"en": "usa", "de": "germany", "es": "bolivia", "pt": "brazil"}
 static var _loaded: bool = false
 
 
@@ -89,6 +89,8 @@ static func language_label(language: String = "") -> String:
 			return "Deutsch"
 		"es":
 			return "Español"
+		"pt":
+			return "Português (Brasil)"
 		_:
 			return "English"
 

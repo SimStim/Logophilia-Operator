@@ -1,156 +1,198 @@
 {
   "schemaVersion": 1,
   "default": "en",
-  "languages": ["en", "de", "es"],
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "pt"
+  ],
   "flags": {
     "en": "usa",
     "de": "germany",
-    "es": "bolivia"
+    "es": "bolivia",
+    "pt": "brazil"
   },
   "strings": {
     "A publisher's nightmare": {
       "de": "Ein Albtraum für Publisher",
-      "es": "La pesadilla de un editor"
+      "es": "La pesadilla de un editor",
+      "pt": "Um pesadelo para editoras"
     },
     "Press > on Tape": {
       "de": "Drück > auf Tape",
-      "es": "Pulsa > en Cinta"
+      "es": "Pulsa > en Cinta",
+      "pt": "Aperte > na Fita"
     },
     "Exit game?": {
       "de": "Spiel beenden?",
-      "es": "¿Salir del juego?"
+      "es": "¿Salir del juego?",
+      "pt": "Sair do jogo?"
     },
     "Exit game": {
       "de": "Spiel beenden",
-      "es": "Salir del juego"
+      "es": "Salir del juego",
+      "pt": "Sair do jogo"
     },
     "Close": {
       "de": "Schließen",
-      "es": "Cerrar"
+      "es": "Cerrar",
+      "pt": "Fechar"
     },
     "Entering the Vault will forfeit the current level.": {
       "de": "Der Gang in den Tresor gibt das aktuelle Level auf.",
-      "es": "Entrar en la bóveda hará que pierdas el nivel actual."
+      "es": "Entrar en la bóveda hará que pierdas el nivel actual.",
+      "pt": "Entrar no Cofre fará você abandonar o nível atual."
     },
     "Out of valid moves": {
       "de": "Keine gültigen Züge mehr",
-      "es": "Sin movimientos válidos"
+      "es": "Sin movimientos válidos",
+      "pt": "Sem movimentos válidos"
     },
     "Theme": {
       "de": "Thema",
-      "es": "Tema"
+      "es": "Tema",
+      "pt": "Tema"
     },
     "System": {
       "de": "System",
-      "es": "Sistema"
+      "es": "Sistema",
+      "pt": "Sistema"
     },
     "Light": {
       "de": "Hell",
-      "es": "Claro"
+      "es": "Claro",
+      "pt": "Claro"
     },
     "Dark": {
       "de": "Dunkel",
-      "es": "Oscuro"
+      "es": "Oscuro",
+      "pt": "Escuro"
     },
     "Licenses": {
       "de": "Lizenzen",
-      "es": "Licencias"
+      "es": "Licencias",
+      "pt": "Licenças"
     },
     "Leave level?": {
       "de": "Level verlassen?",
-      "es": "¿Salir del nivel?"
+      "es": "¿Salir del nivel?",
+      "pt": "Sair do nível?"
     },
     "Cancel": {
       "de": "Abbrechen",
-      "es": "Cancelar"
+      "es": "Cancelar",
+      "pt": "Cancelar"
     },
     "Forfeit": {
       "de": "Aufgeben",
-      "es": "Abandonar"
+      "es": "Abandonar",
+      "pt": "Abandonar"
     },
     "Enter Vault": {
       "de": "Tresor öffnen",
-      "es": "Abrir bóveda"
+      "es": "Abrir bóveda",
+      "pt": "Entrar no Cofre"
     },
     "Target:": {
       "de": "Ziel:",
-      "es": "Objetivo:"
+      "es": "Objetivo:",
+      "pt": "Meta:"
     },
     "Timer:": {
       "de": "Zeit:",
-      "es": "Tiempo:"
+      "es": "Tiempo:",
+      "pt": "Tempo:"
     },
     "Next level": {
       "de": "Nächstes Level",
-      "es": "Siguiente nivel"
+      "es": "Siguiente nivel",
+      "pt": "Próximo nível"
     },
     "Sound": {
       "de": "Ton",
-      "es": "Sonido"
+      "es": "Sonido",
+      "pt": "Som"
     },
     "Music": {
       "de": "Musik",
-      "es": "Música"
+      "es": "Música",
+      "pt": "Música"
     },
     "Auto Play": {
       "de": "Automatik",
-      "es": "Automático"
+      "es": "Automático",
+      "pt": "Automático"
     },
     "on Idle": {
       "de": "bei Leerlauf",
-      "es": "en reposo"
+      "es": "en reposo",
+      "pt": "quando ocioso"
     },
     "Font size": {
       "de": "Schriftgröße",
-      "es": "Tamaño de fuente"
+      "es": "Tamaño de fuente",
+      "pt": "Tamanho da fonte"
     },
     "Tiny": {
       "de": "Winzig",
-      "es": "Diminuta"
+      "es": "Diminuta",
+      "pt": "Mínima"
     },
     "Small": {
       "de": "Klein",
-      "es": "Pequeña"
+      "es": "Pequeña",
+      "pt": "Pequena"
     },
     "Normal": {
       "de": "Normal",
-      "es": "Normal"
+      "es": "Normal",
+      "pt": "Normal"
     },
     "Large": {
       "de": "Groß",
-      "es": "Grande"
+      "es": "Grande",
+      "pt": "Grande"
     },
     "Huge": {
       "de": "Riesig",
-      "es": "Enorme"
+      "es": "Enorme",
+      "pt": "Enorme"
     },
     "Made with Godot": {
       "de": "Mit Godot erstellt",
-      "es": "Hecho con Godot"
+      "es": "Hecho con Godot",
+      "pt": "Feito com Godot"
     },
     "Language": {
       "de": "Sprache",
-      "es": "Idioma"
+      "es": "Idioma",
+      "pt": "Idioma"
     },
     "Godot License": {
       "de": "Godot-Lizenz",
-      "es": "Licencia de Godot"
+      "es": "Licencia de Godot",
+      "pt": "Licença do Godot"
     },
     "Other Licenses": {
       "de": "Weitere Lizenzen",
-      "es": "Otras licencias"
+      "es": "Otras licencias",
+      "pt": "Outras licenças"
     },
     "ON": {
       "de": "EIN",
-      "es": "SÍ"
+      "es": "SÍ",
+      "pt": "SIM"
     },
     "OFF": {
       "de": "AUS",
-      "es": "NO"
+      "es": "NO",
+      "pt": "NÃO"
     },
     "Playing now: Idoru Toei's musical version of ": {
       "de": "Läuft jetzt: Idoru Toeis musikalische Version von ",
-      "es": "Sonando ahora: versión musical de Idoru Toei de "
+      "es": "Sonando ahora: versión musical de Idoru Toei de ",
+      "pt": "Tocando agora: versão musical de Idoru Toei de "
     }
   }
 }

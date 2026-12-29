@@ -35,6 +35,12 @@ void fragment() {
 }
 """
 
+static var _shared_title: String = ""
+static var _shared_text: String = ""
+static var _shared_scroll_x: float = 0.0
+static var _shared_text_width: float = 0.0
+static var _shared_active: bool = false
+
 var active: bool = false
 var _title: String = ""
 var _text: String = ""
@@ -135,7 +141,32 @@ func start_track(title: String) -> void:
 	_display.visible = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_layout_nodes()
+	_update_shared()
 	set_process(true)
+
+
+func has_active_track(title: String) -> bool:
+	return _shared_active and _shared_title == title and _shared_text != ""
+
+
+func resume_track(title: String) -> bool:
+	## Continue an already-scrolling ticker from its previous horizontal offset.
+	if not has_active_track(title):
+		return false
+	_ensure_nodes()
+	_title = _shared_title
+	_text = _shared_text
+	active = true
+	_measure()
+	_scroll_x = _shared_scroll_x
+	_needs_start = false
+	_label.text = _text
+	_display.visible = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_layout_nodes()
+	_update_shared()
+	set_process(true)
+	return true
 
 
 func stop() -> void:
@@ -144,6 +175,9 @@ func stop() -> void:
 	active = false
 	_title = ""
 	_text = ""
+	_shared_active = false
+	_shared_title = ""
+	_shared_text = ""
 	if _label != null:
 		_label.text = ""
 	if _display != null:
@@ -161,6 +195,15 @@ func refresh_language() -> void:
 		_label.text = _text
 	_measure()
 	_layout_nodes()
+	_update_shared()
+
+
+func _update_shared() -> void:
+	_shared_active = active
+	_shared_title = _title
+	_shared_text = _text
+	_shared_scroll_x = _scroll_x
+	_shared_text_width = _text_width
 
 
 func current_text() -> String:
@@ -233,3 +276,5 @@ func _process(delta: float) -> void:
 	if _scroll_x + _text_width < 0.0:
 		# Last glyph has left the CRT screen edge: remove the line.
 		stop()
+		return
+	_update_shared()

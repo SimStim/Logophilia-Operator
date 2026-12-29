@@ -31,6 +31,7 @@ PAID_SENTINELS = [
 PAID_REQUIRED = [
     b"src/paid/",
     b"data/packs/paid.json",
+    b"data/levels/paid/",
     b"OPERATOR_PAID_SENTINEL_v1",
     b"operator-paid-sentinel-game-id",
     b"leaderboards.operator.invalid",

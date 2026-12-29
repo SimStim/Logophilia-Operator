@@ -33,7 +33,7 @@ const UI = preload("res://src/presentation/ui_state.gd")
 const Geometry = preload("res://src/core/geometry.gd")
 
 const TYPES_PATH: String = "res://data/vehicle_types.json"
-const DEFAULT_LEVEL_PATH: String = "res://data/levels/level-0001.json"
+const DEFAULT_LEVEL_PATH: String = "res://data/levels/free/level-0001.json"
 
 signal state_changed
 signal sequence_finished
@@ -65,7 +65,7 @@ const QUEUE_SHIFT_SECONDS: float = 0.20 / 1.5
 const DEMO_HIGHLIGHT_SECONDS: float = 0.65
 ## All bus motion animations run 25% faster (duration divided by 1.25).
 const BUS_ANIMATION_SPEEDUP: float = 1.25
-const AUTO_RESOLVE_SPEED_MULTIPLIER: float = 3.0
+const AUTO_RESOLVE_SPEED_MULTIPLIER: float = 2.0
 
 var _dispatch_queue: Array = []  # kept empty; actions apply immediately (non-blocking workflow)
 var _dispatch_processing: bool = false
@@ -310,7 +310,8 @@ func _load_level() -> void:
 			and audio_service.has_method("current_playing_music_title"):
 		var playing_title: String = str(audio_service.current_playing_music_title())
 		if playing_title != "":
-			_on_music_started(playing_title)
+			if not crt_ticker.resume_track(playing_title):
+				_on_music_started(playing_title)
 
 
 func _notification(what: int) -> void:

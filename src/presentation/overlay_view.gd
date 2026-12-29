@@ -448,16 +448,16 @@ func _language_panel_rect() -> Rect2:
 	var w: float = float(m["w"])
 	var h: float = float(m["h"])
 	var panel_w: float = w * 0.74
-	var panel_h: float = h * 0.54
+	var panel_h: float = h * 0.62
 	return Rect2((w - panel_w) * 0.5, (h - panel_h) * 0.5, panel_w, panel_h)
 
 
 func _language_option_rect(index: int) -> Rect2:
 	var panel: Rect2 = _language_panel_rect()
 	var side_pad: float = panel.size.x * 0.09
-	var row_h: float = panel.size.y * 0.145
-	var row_gap: float = panel.size.y * 0.032
-	var top: float = panel.position.y + panel.size.y * 0.21
+	var row_h: float = panel.size.y * 0.12
+	var row_gap: float = panel.size.y * 0.022
+	var top: float = panel.position.y + panel.size.y * 0.18
 	return Rect2(panel.position.x + side_pad,
 		top + float(index) * (row_h + row_gap),
 		panel.size.x - side_pad * 2.0, row_h)

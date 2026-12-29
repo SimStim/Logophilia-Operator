@@ -3,12 +3,18 @@
 declare(strict_types=1);
 
 /**
- * Index all existing levels and redistribute them across the five difficulty
- * tiers by scoring difficulty (baseScore = 1000 + 1000 * losing / winning).
+ * Index all existing levels and produce the two edition-specific level sets.
  *
- * Levels are sorted easiest -> hardest, split into five balanced quantile
- * buckets (common/uncommon/rare/epic/legendary), renumbered sequentially as
- * level-0001.json ..., and pack manifests are updated.
+ * The full/paid pool lives in data/levels/paid/*.json and is renumbered/tiered
+ * in place as level-0001.json ... level-NNNN.json. The free edition receives
+ * every 10th indexed level (positions 1, 11, 21, ... -> level-0001,
+ * level-0011, ...) copied into data/levels/free/*.json. Both pack manifests
+ * are updated with their ordered level lists and levelsDir paths.
+ *
+ * Levels are sorted easiest -> hardest by baseScore
+ * (1000 + 1000 * losing / winning), reachableStates, losingStates and old ID,
+ * then split into five balanced quantile tiers
+ * (common/uncommon/rare/epic/legendary).
  *
  * Renumbering changes level IDs/filenames, but local save records and future
  * leaderboard entries are keyed by canonical gameplay contentHash (excluding
@@ -20,8 +26,10 @@ declare(strict_types=1);
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const FREE_LEVEL_STRIDE = 10;
 $root = dirname(__DIR__);
-$levelsDir = $root . '/data/levels';
+$levelsDir = $root . '/data/levels/paid';
+$freeLevelsDir = $root . '/data/levels/free';
 $packPaths = [
     $root . '/data/packs/free.json',
     $root . '/data/packs/paid.json',
@@ -94,25 +102,26 @@ usort($levels, static function (array $a, array $b): int {
 
 $n = count($levels);
 $tierCount = count(TIERS);
-$oldToNew = [];
 $tierCounts = array_fill_keys(TIERS, 0);
+$freeCount = 0;
 foreach ($levels as $i => &$level) {
     $tierIndex = intdiv($i * $tierCount, $n);
     $newTier = TIERS[$tierIndex];
     $newId = sprintf('level-%04d', $i + 1);
+    $isFree = ($i % FREE_LEVEL_STRIDE) === 0;
     $level['newId'] = $newId;
     $level['newTier'] = $newTier;
+    $level['isFree'] = $isFree;
     $tierCounts[$newTier]++;
-    $oldToNew[$level['oldId']] = [
-        'newId' => $newId,
-        'newTier' => $newTier,
-    ];
+    if ($isFree) {
+        $freeCount++;
+    }
 }
 unset($level);
 
 foreach ($levels as $level) {
     printf(
-        "%-12s -> %-10s %-10s -> %-9s base=%-5d reach=%-5d lose=%-5d win=%-5d\n",
+        "%-12s -> %-10s %-10s -> %-9s base=%-5d reach=%-5d lose=%-5d win=%-5d%s\n",
         $level['oldId'],
         $level['newId'],
         $level['oldTier'],
@@ -121,20 +130,31 @@ foreach ($levels as $level) {
         $level['reachable'],
         $level['losing'],
         $level['winning'],
+        $level['isFree'] ? ' [free]' : '',
     );
 }
+$freeStride = FREE_LEVEL_STRIDE;
 echo "Distribution:";
 foreach (TIERS as $tier) {
     echo " $tier={$tierCounts[$tier]}";
 }
-echo "\n";
+echo " free={$freeCount}/{$n} (every {$freeStride}th indexed level)\n";
 
 if ($dryRun) {
     echo "Dry run: no files changed.\n";
     exit(0);
 }
 
-// Stage old files under non-.json names so renumbering cannot collide.
+$freeIds = [];
+$allIds = [];
+foreach ($levels as $level) {
+    $allIds[] = $level['newId'];
+    if ($level['isFree']) {
+        $freeIds[] = $level['newId'];
+    }
+}
+
+// Stage old paid-pool files under non-.json names so renumbering cannot collide.
 $staged = [];
 foreach ($levels as $i => &$level) {
     $tmpPath = $level['path'] . '.indexing.' . getmypid() . '.' . $i . '.tmp';
@@ -147,8 +167,9 @@ foreach ($levels as $i => &$level) {
 }
 unset($level);
 
+$writtenFree = [];
 try {
-    foreach ($levels as $level) {
+    foreach ($levels as &$level) {
         $newText = preg_replace(
             '/^(\s*"id"\s*:\s*)"[^"]*"/m',
             '$1"' . $level['newId'] . '"',
@@ -168,14 +189,38 @@ try {
         if (file_put_contents($dest, $newText) === false) {
             throw new RuntimeException('Failed writing ' . $dest);
         }
+        $level['newText'] = $newText;
+    }
+    unset($level);
+
+    if (!is_dir($freeLevelsDir) && !mkdir($freeLevelsDir, 0775, true) && !is_dir($freeLevelsDir)) {
+        throw new RuntimeException('Failed creating free level directory ' . $freeLevelsDir);
+    }
+    foreach (glob($freeLevelsDir . '/*.json') ?: [] as $staleFree) {
+        @unlink($staleFree);
+    }
+    foreach ($levels as $level) {
+        if (!$level['isFree']) {
+            continue;
+        }
+        $freeDest = $freeLevelsDir . '/' . $level['newId'] . '.json';
+        if (file_put_contents($freeDest, $level['newText']) === false) {
+            throw new RuntimeException('Failed writing ' . $freeDest);
+        }
+        $writtenFree[] = $freeDest;
     }
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
-    // Best-effort rollback.
+    // Best-effort rollback of the paid pool and any free files written.
     foreach ($levels as $level) {
         $dest = $levelsDir . '/' . $level['newId'] . '.json';
         if (is_file($dest)) {
             @unlink($dest);
+        }
+    }
+    foreach ($writtenFree as $freeFile) {
+        if (is_file($freeFile)) {
+            @unlink($freeFile);
         }
     }
     foreach ($levels as $level) {
@@ -190,40 +235,27 @@ foreach ($staged as $tmpPath) {
     @unlink($tmpPath);
 }
 
-// Update pack manifests: membership follows each level's old ID (never a new
-// ID that happens to match an old pack entry), and newly generated levels that
-// are not yet covered by any pack are added to every pack in the new order.
-$packDocs = [];
-$coveredAnyOld = [];
+// Update pack manifests: paid gets the full indexed set, free gets the
+// every-10th subset; each manifest carries its edition-specific levelsDir.
 foreach ($packPaths as $packPath) {
     if (!is_file($packPath)) {
         continue;
     }
     $pack = json_decode((string)file_get_contents($packPath), true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($pack) || !isset($pack['levels']) || !is_array($pack['levels'])) {
+    if (!is_array($pack)) {
         continue;
     }
-    $packDocs[] = ['path' => $packPath, 'data' => $pack];
-    foreach ($pack['levels'] as $packLevelId) {
-        $oldId = (string)$packLevelId;
-        if (isset($oldToNew[$oldId])) {
-            $coveredAnyOld[$oldId] = true;
-        }
+    $packId = (string)($pack['id'] ?? '');
+    if ($packId === 'free') {
+        $pack['levels'] = $freeIds;
+        $pack['levelsDir'] = 'res://data/levels/free';
+    } elseif ($packId === 'paid') {
+        $pack['levels'] = $allIds;
+        $pack['levelsDir'] = 'res://data/levels/paid';
+    } else {
+        continue;
     }
-}
-foreach ($packDocs as $packEntry) {
-    $packPath = (string)$packEntry['path'];
-    $pack = $packEntry['data'];
-    $coveredOld = array_fill_keys(array_map('strval', $pack['levels']), true);
-    $newLevels = [];
-    foreach ($levels as $level) {
-        $oldId = $level['oldId'];
-        if (isset($coveredOld[$oldId]) || !isset($coveredAnyOld[$oldId])) {
-            $newLevels[] = $level['newId'];
-        }
-    }
-    $pack['levels'] = $newLevels;
     file_put_contents($packPath, pretty_json_2($pack));
 }
 
-echo "Indexed $n level(s). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";
+echo "Indexed $n level(s): paid=$n free=$freeCount (stride {$freeStride}). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";

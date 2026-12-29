@@ -211,5 +211,6 @@
     "level-0198",
     "level-0199",
     "level-0200"
-  ]
+  ],
+  "levelsDir": "res://data/levels/paid"
 }

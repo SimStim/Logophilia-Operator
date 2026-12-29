@@ -40,7 +40,7 @@ Usage: php tools/generate_levels.php [options]
 
 Options:
   --count=N                 Number of levels to generate (default 1)
-  --out-dir=PATH            Output directory (default data/levels)
+  --out-dir=PATH            Output directory (default data/levels/paid)
   --seed=N                  Starting seed; seeds increment across attempts
   --max-solutions=N         Reject candidates with more than N winning
                             sequences (default from ranges file, usually 5000)
@@ -357,7 +357,7 @@ if (!is_array($ranges)) {
     fwrite(STDERR, "Invalid ranges config: $rangesPath\n");
     exit(1);
 }
-$outDir = $opts['out-dir'] !== null ? (string)$opts['out-dir'] : $root . '/data/levels';
+$outDir = $opts['out-dir'] !== null ? (string)$opts['out-dir'] : $root . '/data/levels/paid';
 if (!str_starts_with($outDir, '/')) {
     $outDir = $root . '/' . $outDir;
 }

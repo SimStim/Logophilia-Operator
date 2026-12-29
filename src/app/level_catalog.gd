@@ -55,6 +55,10 @@ func load_catalog(pack_id_override: String, packs_dir: String, levels_dir: Strin
 				best_priority = prio
 	pack_id = str(chosen.get("id", ""))
 	pack_title = str(chosen.get("title", ""))
+	var active_levels_dir: String = levels_dir
+	var manifest_levels_dir: String = str(chosen.get("levelsDir", ""))
+	if manifest_levels_dir != "":
+		active_levels_dir = manifest_levels_dir
 
 	var types_res: Dictionary = VehicleTypes.load_file(TYPES_PATH)
 	var capacities: Dictionary = types_res.get("capacities", {}) if bool(types_res.get("ok", false)) else {}
@@ -66,7 +70,7 @@ func load_catalog(pack_id_override: String, packs_dir: String, levels_dir: Strin
 			errors.append("duplicate level id '%s' in pack '%s'" % [lid, pack_id])
 			continue
 		seen_ids[lid] = true
-		var path: String = levels_dir.path_join(lid + ".json")
+		var path: String = active_levels_dir.path_join(lid + ".json")
 		if not FileAccess.file_exists(path):
 			errors.append("pack '%s' references missing level file: %s" % [pack_id, path])
 			continue
