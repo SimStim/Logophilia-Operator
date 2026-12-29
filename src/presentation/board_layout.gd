@@ -140,6 +140,28 @@ static func garage_screen_rect(garage_rect: Rect2) -> Rect2:
 	return Rect2(pos, Vector2(visible_ap.size.x * sx, visible_ap.size.y * sy))
 
 
+static func garage_next_song_radius(garage_rect: Rect2) -> float:
+	var short_side: float = minf(maxf(1.0, garage_rect.size.x), maxf(1.0, garage_rect.size.y))
+	return clampf(short_side * 0.04, 16.0, 28.0)
+
+
+static func garage_next_song_center(garage_rect: Rect2) -> Vector2:
+	## Next-track control: horizontally centered near the top of the CRT glass.
+	var screen_rect: Rect2 = garage_screen_rect(garage_rect)
+	var r: float = garage_next_song_radius(garage_rect)
+	var top_pad: float = clampf(screen_rect.size.y * 0.025, 8.0, 18.0)
+	return Vector2(
+		garage_rect.position.x + garage_rect.size.x * 0.5,
+		screen_rect.position.y + top_pad + r
+	)
+
+
+static func garage_next_song_rect(garage_rect: Rect2) -> Rect2:
+	var center: Vector2 = garage_next_song_center(garage_rect)
+	var hit_r: float = garage_next_song_radius(garage_rect) * 1.2
+	return Rect2(center - Vector2(hit_r, hit_r), Vector2(hit_r, hit_r) * 2.0)
+
+
 static func garage_vehicle_visual_rect(
 	pose_x: int,
 	pose_y: int,

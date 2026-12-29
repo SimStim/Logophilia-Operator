@@ -9,6 +9,8 @@ const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const FrankArt = preload("res://src/presentation/frank_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 
+const CRT_TEXT_COLOR: Color = Color("#e8e2d5")
+
 var level: RefCounted = null
 var waiting_visual: Array[String] = []
 var queues_remaining: Array = []  # one Array[String] per queue; index 0 is front
@@ -72,6 +74,11 @@ func garage_view_metrics() -> Dictionary:
 func garage_screen_rect() -> Rect2:
 	var m: Dictionary = layout_metrics()
 	return BoardLayout.garage_screen_rect(m["garage_rect"] as Rect2)
+
+
+func next_song_rect() -> Rect2:
+	var m: Dictionary = layout_metrics()
+	return BoardLayout.garage_next_song_rect(m["garage_rect"] as Rect2)
 
 
 func garage_design_scale() -> float:
@@ -322,6 +329,36 @@ func _draw_garage(garage_rect: Rect2) -> void:
 	var screen: Rect2 = BoardLayout.garage_screen_rect(garage_rect)
 	var screen_fill: Color = Palette.TERMINAL_BG if Palette.is_retro() else Color("#0f171d")
 	draw_rect(screen.grow(4.0), screen_fill, true)
+	_draw_next_song_symbol(garage_rect)
+
+
+func _draw_next_song_symbol(garage_rect: Rect2) -> void:
+	## Bare media "next track" glyph on the CRT glass, below vehicles, scanlines
+	## and monitor art so it shares the monitor's retro treatment.
+	var c: Vector2 = BoardLayout.garage_next_song_center(garage_rect)
+	var r: float = BoardLayout.garage_next_song_radius(garage_rect)
+	var s: float = r * 0.66
+	var tri_w: float = s * 0.62
+	var tri_h: float = s * 1.10
+	var tri_gap: float = s * 0.14
+	var bar_gap: float = s * 0.12
+	var bar_w: float = max(2.0, s * 0.20)
+	var total_w: float = tri_w * 2.0 + tri_gap + bar_gap + bar_w
+	var left: float = c.x - total_w * 0.5
+	var top: float = c.y - tri_h * 0.5
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(left, top),
+		Vector2(left, top + tri_h),
+		Vector2(left + tri_w, c.y),
+	]), CRT_TEXT_COLOR)
+	var left2: float = left + tri_w + tri_gap
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(left2, top),
+		Vector2(left2, top + tri_h),
+		Vector2(left2 + tri_w, c.y),
+	]), CRT_TEXT_COLOR)
+	var bar_x: float = left2 + tri_w + bar_gap + bar_w * 0.5
+	draw_line(Vector2(bar_x, top), Vector2(bar_x, top + tri_h), CRT_TEXT_COLOR, bar_w, true)
 
 
 func _apply_vault_suction(base_center: Vector2, token_index: int, base_size: float) -> Dictionary:

@@ -184,6 +184,23 @@ func current_music_track_title() -> String:
 	return music_track_title_at(_music_track_index)
 
 
+func current_playing_music_title() -> String:
+	## Title of the actively playing track, or "" while muted/in a gap/stopped.
+	if _music_player == null or not _music_player.playing:
+		return ""
+	if _music_between_tracks or music_volume <= 0 or _music_zero_stopped:
+		return ""
+	return current_music_track_title()
+
+
+func next_music_track() -> bool:
+	## Immediately start the next playlist track, skipping any inter-track gap.
+	if _music_player == null or music_volume <= 0 or _music_tracks.is_empty():
+		return false
+	_start_next_music_track()
+	return _music_player.playing
+
+
 func _available_bundled_tracks() -> Array[String]:
 	var out: Array[String] = []
 	for path in MUSIC_TRACKS:

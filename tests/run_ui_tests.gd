@@ -1923,6 +1923,7 @@ func _test_audio_and_coverage() -> void:
 	screen.audio_service.music_gap_seconds = 3.0
 	screen.audio_service._on_music_finished()
 	t.check(screen.audio_service.is_between_music_tracks(), "music gap starts after track finishes")
+	t.eq(screen.audio_service.current_playing_music_title(), "", "no playing title during music gap")
 	screen.audio_service._process(2.9)
 	t.eq(screen.audio_service.current_music_track_id(), first_track_id, "3 second gap before next track")
 	t.check(screen.audio_service.is_between_music_tracks(), "still in gap before 3 seconds")
@@ -1930,10 +1931,34 @@ func _test_audio_and_coverage() -> void:
 	t.check(not screen.audio_service.is_between_music_tracks(), "next track starts after gap")
 	var second_track_id: String = screen.audio_service.current_music_track_id()
 	t.check(second_track_id != first_track_id, "next track differs from just-finished track")
+	t.eq(screen.audio_service.current_playing_music_title(), second_track_id, "playing title reports active track")
 	t.eq(int(screen.save_store.get_music_play_counts().get(second_track_id, 0)), 1, "next track play count recorded")
 	t.eq(started_titles.size(), 1, "music_started emits once when next track starts")
 	t.eq(str(started_titles[0]) if started_titles.size() > 0 else "", second_track_id, "music_started carries track title without extension")
 	t.check(second_track_id.find(".") < 0, "music title omits .ogg extension")
+	# Next-song control on top of the CRT monitor: starts the next track
+	# immediately (skipping the gap) and refreshes the now-playing ticker.
+	var next_song_rect: Rect2 = screen.board_view.next_song_rect()
+	t.check(next_song_rect.size.x > 0.0, "next song icon has a hit area")
+	t.check(absf(next_song_rect.get_center().x - screen.size.x * 0.5) < 0.5, "next song icon horizontally centered on CRT monitor")
+	t.check(next_song_rect.get_center().y < screen.board_view.garage_screen_rect().get_center().y, "next song icon near top of CRT monitor")
+	var state_before_next: String = Core.canonical_key(screen.level, screen.state)
+	var started_before_next: int = started_titles.size()
+	screen.audio_service._music_player.stop()
+	screen.audio_service._on_music_finished()
+	t.check(screen.audio_service.is_between_music_tracks(), "music gap active before next song tap")
+	screen._handle_pointer(next_song_rect.get_center())
+	t.check(screen.audio_service._music_player.playing, "next song icon starts a song immediately")
+	t.check(not screen.audio_service.is_between_music_tracks(), "next song icon skips the inter-track gap")
+	var third_track_id: String = screen.audio_service.current_music_track_id()
+	t.check(third_track_id != second_track_id, "next song icon advances to a different track")
+	t.eq(started_titles.size(), started_before_next + 1, "next song icon emits music_started once")
+	t.eq(str(started_titles[started_before_next]) if started_titles.size() > started_before_next else "", third_track_id, "next song event carries new title")
+	t.check(screen.crt_ticker.active, "ticker active after next song icon")
+	t.check(screen.crt_ticker.current_text().ends_with(third_track_id), "ticker shows new song after next song icon")
+	t.eq(Core.canonical_key(screen.level, screen.state), state_before_next, "next song icon leaves board state unchanged")
+	t.eq(screen.mode, UI.READY, "next song icon leaves UI mode unchanged")
+	t.check(not screen.run_timer.is_started(), "next song icon does not start run timer")
 	# Selection picks among tracks with the lowest persisted play count.
 	var counts_now: Dictionary = screen.save_store.get_music_play_counts()
 	var lowest_id: String = ""
@@ -1975,6 +2000,7 @@ func _test_audio_and_coverage() -> void:
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.0))
 	t.eq(screen.audio_service.music_volume, 0, "music slider 0% mutes music")
 	t.check(not screen.audio_service._music_player.playing, "music player stopped at 0%")
+	t.eq(screen.audio_service.current_playing_music_title(), "", "no playing title while muted")
 	t.eq(int(screen.save_store.get_settings().get("musicVolume", -1)), 0, "music volume 0% saved")
 	screen._handle_pointer(_settings_slider_point(screen.overlay_view, "music", 0.5))
 	t.eq(screen.audio_service.music_volume, 50, "music slider 50% raises volume and resumes music")
@@ -1986,6 +2012,18 @@ func _test_audio_and_coverage() -> void:
 	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.3)), "music 30% modulates 0 dB down to 30%")
 	screen._handle_pointer(screen.overlay_view._settings_close_center())
 	t.eq(screen.mode, UI.READY, "settings closes after audio test")
+	var playing_title: String = screen.audio_service.current_playing_music_title()
+	t.check(playing_title != "", "audio service reports playing track title")
+	var next_screen: Control = load(SCENE_PATH).instantiate()
+	next_screen.level_path = "res://tests/fixtures/ui-flow-level.json"
+	next_screen.instant_animations = true
+	next_screen.save_store_override = screen.save_store
+	next_screen.audio_service_override = screen.audio_service
+	root.add_child(next_screen)
+	await process_frame
+	t.check(next_screen.crt_ticker.active, "new level screen ticker resumes for currently playing track")
+	t.check(next_screen.crt_ticker.current_text().ends_with(playing_title), "new level screen ticker shows current song title")
+	await _free_screen(next_screen, false)
 	var ticker = CrtTicker.new()
 	root.add_child(ticker)
 	ticker.set_geometry(Vector2(640.0, 320.0))
@@ -2013,6 +2051,18 @@ func _test_audio_and_coverage() -> void:
 	ticker._process(1.0)
 	t.check(not ticker.active and ticker.current_text() == "", "CRT ticker does not replay after finishing")
 	ticker.queue_free()
+	# Bus taps take priority over the next-song symbol when their hit areas overlap.
+	var icon_center: Vector2 = screen.board_view.next_song_rect().get_center()
+	var v0_view: Control = screen._vehicle_views["v0"]
+	var v0_pos_before: Vector2 = v0_view.position
+	var icon_in_layer: Vector2 = screen._garage_layer.get_global_transform_with_canvas().affine_inverse() * icon_center
+	v0_view.position = icon_in_layer - v0_view.size * 0.5
+	t.check(not screen._next_song_hit(icon_center), "bus covering next song icon takes tap priority")
+	var track_before_bus: String = screen.audio_service.current_music_track_id()
+	screen._handle_pointer(icon_center)
+	t.eq(screen.state.action_count, 1, "tap on bus over next song icon dispatches the bus")
+	t.eq(screen.audio_service.current_music_track_id(), track_before_bus, "next song icon does not consume tap over a bus")
+	v0_view.position = v0_pos_before
 	await _free_screen(screen)
 
 

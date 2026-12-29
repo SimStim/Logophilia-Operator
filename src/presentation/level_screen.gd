@@ -301,6 +301,13 @@ func _load_level() -> void:
 	_clear_result()
 	overlay_view.set_mode(mode)
 	_on_resized()
+	# Entering a new level screen while a song is already playing must resume
+	# the now-playing ticker even though music_started fired on the prior screen.
+	if crt_ticker != null and not crt_ticker.active and audio_service != null \
+			and audio_service.has_method("current_playing_music_title"):
+		var playing_title: String = str(audio_service.current_playing_music_title())
+		if playing_title != "":
+			_on_music_started(playing_title)
 
 
 func _notification(what: int) -> void:
@@ -499,6 +506,9 @@ func _handle_pointer(pos: Vector2) -> void:
 			_stop_auto_play()
 		var demo_button: String = overlay_view.button_at(pos)
 		if demo_button == "":
+			if _next_song_hit(pos):
+				_request_next_song()
+				return
 			# Board tap: take over the level for normal play from its start.
 			_convert_demo_to_playable()
 		elif demo_button == "restart":
@@ -518,6 +528,9 @@ func _handle_pointer(pos: Vector2) -> void:
 				return
 			if (mode == UI.WON or mode == UI.DEADLOCK_LOSS or mode == UI.DOOMED_LOSS) and _vault_door_at(pos):
 				_on_overlay_button("vault_door")
+				return
+			if _next_song_hit(pos):
+				_request_next_song()
 		UI.RESOLVING:
 			# Top-bar menu buttons always remain active; bus taps apply
 			# immediately against the latest logical state (no queue wait).
@@ -534,6 +547,9 @@ func _handle_pointer(pos: Vector2) -> void:
 			var queued_tapped: String = _vehicle_at(pos)
 			if queued_tapped != "":
 				request_dispatch(queued_tapped)
+				return
+			if _next_song_hit(pos):
+				_request_next_song()
 			return
 		UI.AUTO_FINISHING:
 			var auto_hud: String = overlay_view.button_at(pos)
@@ -542,6 +558,9 @@ func _handle_pointer(pos: Vector2) -> void:
 				return
 			if _vault_door_at(pos):
 				_on_overlay_button("vault_door")
+				return
+			if _next_song_hit(pos):
+				_request_next_song()
 			return
 		UI.VAULTING:
 			return
@@ -559,6 +578,33 @@ func _handle_pointer(pos: Vector2) -> void:
 			var tapped: String = _vehicle_at(pos)
 			if tapped != "":
 				request_dispatch(tapped)
+				return
+			if _next_song_hit(pos):
+				_request_next_song()
+
+
+func _next_song_control_active() -> bool:
+	return mode == UI.READY or mode == UI.RESOLVING or mode == UI.AUTO_FINISHING \
+		or mode == UI.DEADLOCK_LOSS or mode == UI.DOOMED_LOSS
+
+
+func _next_song_at(pos: Vector2) -> bool:
+	if board_view == null:
+		return false
+	return board_view.next_song_rect().has_point(pos)
+
+
+func _next_song_hit(pos: Vector2) -> bool:
+	if not _next_song_control_active():
+		return false
+	if _vehicle_at(pos) != "":
+		return false
+	return _next_song_at(pos)
+
+
+func _request_next_song() -> void:
+	if audio_service != null and audio_service.has_method("next_music_track"):
+		audio_service.next_music_track()
 
 
 func _frank_billboard_at(pos: Vector2) -> bool:
