@@ -21,6 +21,7 @@ var waiting_slots: Array[String] = []
 var feed_cursor: int = 0
 var garage_mask: int = 0
 var parked: Array = []  # Array of ParkedVehicle, oldest first
+var approach: Array = []  # FIFO vehicle indices waiting for a parking bay
 var outcome: int = OUTCOME_ONGOING
 var action_count: int = 0
 
@@ -31,7 +32,8 @@ func _init(
 	p_garage_mask: int = 0,
 	p_parked: Array = [],
 	p_outcome: int = OUTCOME_ONGOING,
-	p_action_count: int = 0
+	p_action_count: int = 0,
+	p_approach: Array = []
 ) -> void:
 	waiting_slots = []
 	for slot in p_waiting_slots:
@@ -41,13 +43,16 @@ func _init(
 	parked = []
 	for p in p_parked:
 		parked.append(p)
+	approach = []
+	for a in p_approach:
+		approach.append(int(a))
 	outcome = p_outcome
 	action_count = p_action_count
 
 
 func is_won() -> bool:
-	# Every vehicle has departed iff the garage and parked set are both empty.
-	return garage_mask == 0 and parked.is_empty()
+	# Every vehicle has departed iff garage, parked set and approach FIFO are empty.
+	return garage_mask == 0 and parked.is_empty() and approach.is_empty()
 
 
 func parked_mask() -> int:
@@ -57,8 +62,15 @@ func parked_mask() -> int:
 	return mask
 
 
+func approach_mask() -> int:
+	var mask: int = 0
+	for idx in approach:
+		mask |= 1 << int(idx)
+	return mask
+
+
 func departed_mask(all_vehicles_mask: int) -> int:
-	return all_vehicles_mask & ~(garage_mask | parked_mask())
+	return all_vehicles_mask & ~(garage_mask | parked_mask() | approach_mask())
 
 
 func parked_vehicle_position(vehicle_index: int) -> int:

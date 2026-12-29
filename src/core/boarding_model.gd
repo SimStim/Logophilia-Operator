@@ -12,6 +12,7 @@ var waiting_slots: Array[String] = []
 var feed_cursor: int = 0
 var garage_mask: int = 0
 var parked: Array = []  # Array[ParkedVehicle], oldest dispatch first
+var approach: Array = []  # FIFO vehicle indices waiting for a parking bay
 var action_count: int = 0
 var seats: Array = []  # flat SQ: {seat_id,color,bus_id,bus_index,claimed}
 var next_seat_id: int = 0
@@ -33,6 +34,7 @@ func reset() -> void:
 	feed_cursor = 0
 	garage_mask = 0
 	parked = []
+	approach = []
 	action_count = 0
 	seats = []
 	next_seat_id = 0
@@ -63,39 +65,61 @@ func reset() -> void:
 
 func dispatch(vehicle_id: String) -> Dictionary:
 	## Removes a garage vehicle into the approach/parking pipeline. Seats are
-	## only announced when the bus actually arrives at its platform.
+	## only announced when the bus actually arrives at its platform. If no bay
+	## is free the vehicle joins the FIFO approach lane without changing the
+	## terminal/boarding state.
 	var idx: int = level.vehicle_index(vehicle_id)
 	if idx < 0 or (garage_mask & (1 << idx)) == 0:
 		return {"ok": false, "reason": "not_in_garage", "effects": []}
-	if parked.size() >= level.parking_bays:
-		return {"ok": false, "reason": "parking_full", "effects": []}
 	garage_mask &= ~(1 << idx)
 	action_count += 1
+	var st: Dictionary = bus_states[vehicle_id]
+	st["dispatched"] = true
+	approach.append(idx)
+	var effects: Array = [{
+		"type": "bus_dispatched",
+		"vehicle_id": vehicle_id,
+		"vehicle_index": idx,
+		"bay": -1,
+	}]
+	_promote_approach(effects)
+	effects[0]["bay"] = int(st.get("bay", -1))
+	return {"ok": true, "reason": "", "effects": effects}
+
+
+func _free_parking_bay() -> int:
 	var occupied: Dictionary = {}
 	for p in parked:
 		if p.bay >= 0:
 			occupied[p.bay] = true
-	var bay: int = -1
 	for b in range(level.parking_bays):
 		if not occupied.has(b):
-			bay = b
-			break
-	if bay < 0:
-		return {"ok": false, "reason": "parking_full", "effects": []}
-	var st: Dictionary = bus_states[vehicle_id]
-	st["dispatched"] = true
-	st["bay"] = bay
-	parked.append(ParkedVehicle.new(idx, 0, bay))
-	return {
-		"ok": true,
-		"reason": "",
-		"effects": [{
-			"type": "bus_dispatched",
-			"vehicle_id": vehicle_id,
+			return b
+	return -1
+
+
+func _promote_approach(effects: Array) -> void:
+	## FIFO: waiting approach buses take newly available bays one by one.
+	## Promotion only assigns a bay and marks the bus dispatched; seat
+	## announcement (bus_arrived) is still driven by actual arrival.
+	while not approach.is_empty():
+		var bay: int = _free_parking_bay()
+		if bay < 0:
+			return
+		var idx: int = int(approach.pop_front())
+		var vid: String = level.vehicles[idx].id
+		var st: Dictionary = bus_states[vid]
+		st["dispatched"] = true
+		st["arrived"] = false
+		st["departed"] = false
+		st["bay"] = bay
+		parked.append(ParkedVehicle.new(idx, 0, bay))
+		effects.append({
+			"type": "approach_promoted",
+			"vehicle_id": vid,
 			"vehicle_index": idx,
 			"bay": bay,
-		}],
-	}
+		})
 
 
 func set_bus_bay(vehicle_id: String, bay: int) -> void:
@@ -116,6 +140,8 @@ func bus_arrived(vehicle_id: String) -> Array:
 	var effects: Array = []
 	var st: Dictionary = bus_states.get(vehicle_id, {})
 	if st.is_empty() or bool(st.get("arrived", false)):
+		return effects
+	if approach.has(int(st.get("index", -1))):
 		return effects
 	st["arrived"] = true
 	var color: String = str(st.get("color", ""))
@@ -193,6 +219,7 @@ func tourist_reached_bus(vehicle_id: String) -> Array:
 			"vehicle_index": idx,
 			"bay": bay,
 		})
+		_promote_approach(effects)
 	return effects
 
 
@@ -258,6 +285,7 @@ static func from_quiescent_state(p_level: RefCounted, p_state: RefCounted) -> Re
 	m.garage_mask = int(p_state.garage_mask)
 	m.action_count = int(p_state.action_count)
 	m.parked = []
+	m.approach = []
 	m.seats = []
 	m.next_seat_id = 0
 	m.bus_states = {}
@@ -294,8 +322,19 @@ static func from_quiescent_state(p_level: RefCounted, p_state: RefCounted) -> Re
 				"claimed": false,
 			})
 			m.next_seat_id += 1
+	var approach_indices: Dictionary = {}
+	for raw_a in p_state.approach:
+		var aidx: int = int(raw_a)
+		m.approach.append(aidx)
+		approach_indices[aidx] = true
+		var vid_a: String = p_level.vehicles[aidx].id
+		var st_a: Dictionary = m.bus_states[vid_a]
+		st_a["dispatched"] = true
+		st_a["arrived"] = false
+		st_a["departed"] = false
+		st_a["bay"] = -1
 	for i2 in range(p_level.vehicles.size()):
-		if (m.garage_mask & (1 << i2)) != 0 or parked_indices.has(i2):
+		if (m.garage_mask & (1 << i2)) != 0 or parked_indices.has(i2) or approach_indices.has(i2):
 			continue
 		var vid2: String = p_level.vehicles[i2].id
 		var st2: Dictionary = m.bus_states[vid2]
@@ -309,4 +348,4 @@ func build_state(outcome: int = GameState.OUTCOME_ONGOING) -> RefCounted:
 	var parked_copy: Array = []
 	for p in parked:
 		parked_copy.append(ParkedVehicle.new(p.vehicle_index, p.onboard, p.bay))
-	return GameState.new(waiting_slots, feed_cursor, garage_mask, parked_copy, outcome, action_count)
+	return GameState.new(waiting_slots, feed_cursor, garage_mask, parked_copy, outcome, action_count, approach)

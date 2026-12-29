@@ -203,6 +203,9 @@ func _assert_visual_sync(screen: Control, label: String) -> void:
 	var parked_by_idx: Dictionary = {}
 	for p in state.parked:
 		parked_by_idx[p.vehicle_index] = p
+	var approach_set: Dictionary = {}
+	for raw_ai in state.approach:
+		approach_set[int(raw_ai)] = true
 	for i in range(level.vehicles.size()):
 		var v = level.vehicles[i]
 		var vv: Control = screen._vehicle_views[v.id]
@@ -234,6 +237,9 @@ func _assert_visual_sync(screen: Control, label: String) -> void:
 			t.check(vv.size.distance_to(p_vis["size"]) < 0.05, "%s: %s bay size" % [label, v.id])
 			t.check(abs(vv.rotation - deg_to_rad(float(p_vis["angle"]))) < 0.001, "%s: %s parked on 45-degree platform" % [label, v.id])
 			t.check(not vv.hint_active, "%s: %s parked no hint highlight" % [label, v.id])
+		elif approach_set.has(i):
+			t.eq(str(vs.get("location", "")), "transit", "%s: %s visual approach transit" % [label, v.id])
+			t.eq(int(vs.get("bay", -1)), -1, "%s: %s approach has no locked bay" % [label, v.id])
 		else:
 			t.eq(str(vs.get("location", "")), "departed", "%s: %s visual departed" % [label, v.id])
 			t.check(not vv.visible, "%s: %s departed hidden" % [label, v.id])
@@ -408,56 +414,35 @@ func _test_rejected_feedback() -> void:
 	t.eq(Core.canonical_key(level, screen.state), Core.canonical_key(level, after_v0), "tapping parked vehicle no-op")
 	await _free_screen(screen)
 
-	# Parking-full rejection cue is distinct and does not change state/timer.
-	screen = await _spawn_screen()
+	# Full parking queues a tapped unblocked bus in the FIFO approach lane
+	# without parking_full feedback; the bus leaves the garage immediately and
+	# does not occupy a bay until one frees.
+	screen = await _spawn_screen(Callable(), false, "", "res://tests/fixtures/ui-approach-level.json")
 	level = screen.level
-	var parked: Array = [
-		ParkedVehicle.new(1, 0, 0),
-		ParkedVehicle.new(2, 0, 1),
-		ParkedVehicle.new(3, 0, 2),
-		ParkedVehicle.new(4, 0, 3),
-	]
-	var full_state = GameState.new(
-		screen.state.waiting_slots, screen.state.feed_cursor,
-		1 << 0, parked, GameState.OUTCOME_ONGOING, 4
-	)
-	screen.mode = UI.READY
-	screen._apply_state_to_view(full_state)
-	screen.run_timer.reset()
-	var full_key: String = Core.canonical_key(level, full_state)
-	await screen.request_dispatch("v0")
-	t.eq(screen.last_feedback_kind, "parking_full", "parking-full tap uses distinct feedback path")
-	t.eq(Core.canonical_key(level, screen.state), full_key, "parking-full tap leaves state unchanged")
-	t.check(not screen.run_timer.is_started(), "parking-full tap does not start timer")
-	t.eq(screen.mode, UI.READY, "parking-full tap returns READY")
-	_assert_visual_sync(screen, "after parking full")
-	await _free_screen(screen)
-
-	# Animated parking-full cue executes tweens and restores presentation state.
-	screen = await _spawn_screen(Callable(), false)
-	level = screen.level
-	var parked2: Array = [
-		ParkedVehicle.new(1, 0, 0),
-		ParkedVehicle.new(2, 0, 1),
-		ParkedVehicle.new(3, 0, 2),
-		ParkedVehicle.new(4, 0, 3),
-	]
-	var full_state2 = GameState.new(
-		screen.state.waiting_slots, screen.state.feed_cursor,
-		1 << 0, parked2, GameState.OUTCOME_ONGOING, 4
-	)
-	screen.mode = UI.READY
-	screen._apply_state_to_view(full_state2)
-	var full_key2: String = Core.canonical_key(level, full_state2)
-	await screen.request_dispatch("v0")
-	t.eq(screen.last_feedback_kind, "parking_full", "animated parking-full feedback path")
-	t.eq(Core.canonical_key(level, screen.state), full_key2, "animated parking-full state unchanged")
-	t.check(screen._feedback_busy, "animated parking-full starts non-blocking feedback")
-	await _wait_ui_idle(screen, 1200)
-	t.check(not screen._feedback_busy, "animated parking-full releases feedback flag")
-	t.check(not screen.run_timer.is_started(), "animated parking-full does not start timer")
-	t.eq(screen.board_view.parking_shake_offset, Vector2.ZERO, "animated parking shake resets")
-	t.eq(screen.board_view.parking_warning, 0.0, "animated parking warning resets")
+	screen.animation_speed_scale = 4.0
+	for di in range(4):
+		screen.request_dispatch("v%d" % di)
+	t.eq(screen.state.parked.size(), 4, "four dispatches fill logical parking")
+	t.eq(screen.state.approach.size(), 0, "no approach queue while parking has room")
+	screen.request_dispatch("v4")
+	t.eq(screen.last_feedback_kind, "", "full-parking tap accepted without rejection feedback")
+	t.eq(screen.state.garage_mask, 0, "queued bus leaves garage immediately")
+	t.arr_eq(screen.state.approach, [4], "queued bus enters FIFO approach lane")
+	t.eq(screen.state.parked.size(), 4, "approach bus does not occupy parking yet")
+	t.check(screen.run_timer.is_started(), "queued dispatch starts run timer")
+	t.eq(screen.board_view.parking_warning, 0.0, "no parking-full warning on queued dispatch")
+	t.check(screen._approach_wait_queue.has("v4"), "visual approach queue tracks queued bus")
+	t.eq(str((screen._visual_vehicle_state.get("v4", {}) as Dictionary).get("location", "transit")), "transit", "queued bus starts in visual transit")
+	var approach_frames: int = 0
+	while approach_frames < 1600 and screen.mode != UI.WON:
+		await process_frame
+		approach_frames += 1
+	t.eq(screen.mode, UI.WON, "approach queue drains FIFO to a manual win")
+	t.eq(screen.state.action_count, 5, "all five dispatches recorded")
+	t.eq(screen.state.approach.size(), 0, "approach FIFO empty at win")
+	t.eq(screen._approach_wait_queue.size(), 0, "visual approach queue empty at win")
+	t.check(screen.state.is_won(), "approach lane final state won")
+	_assert_visual_sync(screen, "after approach lane win")
 	await _free_screen(screen)
 
 
@@ -685,10 +670,18 @@ func _test_early_doom_fail_overlay() -> void:
 
 
 func _test_deadlock_fail_overlay() -> void:
-	var screen = await _spawn_screen()
+	# Dispatch all five buses quickly during the initial cascade: the last red
+	# bus queues in the approach lane behind four unmatched blue parked buses,
+	# leaving no legal move at idle -> immediate deadlock loss.
+	var screen = await _spawn_screen(Callable(), false, "", "res://tests/fixtures/ui-deadlock-level.json")
 	var level = screen.level
-	for vid in ["v0", "v1", "v2", "v3"]:
-		await screen.request_dispatch(vid)
+	screen.animation_speed_scale = 4.0
+	for vid in ["v0", "v1", "v2", "v3", "v4"]:
+		screen.request_dispatch(vid)
+	var deadlock_frames: int = 0
+	while deadlock_frames < 800 and screen.mode != UI.DEADLOCK_LOSS and screen.mode != UI.DOOMED_LOSS:
+		await process_frame
+		deadlock_frames += 1
 	t.eq(screen.mode, UI.DEADLOCK_LOSS, "parking jam reaches immediate deadlock fail mode")
 	t.eq(screen.run_outcome, GameState.OUTCOME_DEADLOCK_LOSS, "deadlock run outcome")
 	t.eq(screen.overlay_view.mode, UI.DEADLOCK_LOSS, "deadlock overlay mode")

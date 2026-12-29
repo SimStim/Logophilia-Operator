@@ -45,11 +45,9 @@ static func is_unblocked_index(level: LevelDef, state: GameState, vehicle_index:
 
 
 static func legal_vehicle_indices_structural(level: LevelDef, state: GameState) -> Array[int]:
-	## Legality purely from garage geometry and a free parking bay. Ignores
-	## state.outcome (used by the exact solver over raw rules states).
+	## Legality purely from garage geometry. Parking-full buses may still be
+	## dispatched into the FIFO approach lane. Ignores state.outcome.
 	var out: Array[int] = []
-	if is_parking_full(level, state):
-		return out
 	for idx in range(level.vehicles.size()):
 		if (state.garage_mask & (1 << idx)) == 0:
 			continue
@@ -79,8 +77,6 @@ static func _structural_rejection_reason(level: LevelDef, state: GameState, vehi
 		return "not_in_garage"
 	if not Geometry.is_unblocked_in_mask(level, state.garage_mask, vehicle_index):
 		return "blocked"
-	if is_parking_full(level, state):
-		return "parking_full"
 	return ""
 
 
@@ -138,6 +134,8 @@ static func can_auto_finish(level: LevelDef, state: GameState) -> bool:
 		return false
 	if state.garage_mask == 0:
 		return false
+	if not state.approach.is_empty():
+		return false
 	var free_bays: int = level.parking_bays - state.parked.size()
 	if free_bays < 0:
 		return false
@@ -172,11 +170,6 @@ static func _dispatch_core(level: LevelDef, state: GameState, vehicle_index: int
 	var pending: Array = []
 	for raw_eff in (dispatch_res.get("effects", []) as Array):
 		pending.append(raw_eff)
-	# Solver/reference transition: the dispatched bus arrives immediately and
-	# all resulting events settle in deterministic FIFO order to quiescence.
-	var arrival_effects: Array = model.bus_arrived(vid)
-	for raw_eff2 in arrival_effects:
-		pending.append(raw_eff2)
 	var events: Array = []
 	var guard: int = 0
 	while not pending.is_empty():
@@ -194,6 +187,10 @@ static func _dispatch_core(level: LevelDef, state: GameState, vehicle_index: int
 						"vehicle_index": int(eff.get("vehicle_index", -1)),
 						"bay": int(eff.get("bay", -1)),
 					})
+			"approach_promoted":
+				var promoted_effects: Array = model.bus_arrived(str(eff.get("vehicle_id", "")))
+				for raw_promoted in promoted_effects:
+					pending.append(raw_promoted)
 			"bus_arrived":
 				if collect_events:
 					events.append({
@@ -356,4 +353,7 @@ static func canonical_key(level: LevelDef, state: GameState) -> String:
 	key += "|p"
 	for p in state.parked:
 		key += str(p.vehicle_index) + ":" + str(p.onboard) + ";"
+	key += "|a"
+	for a in state.approach:
+		key += str(int(a)) + ";"
 	return key

@@ -308,10 +308,17 @@ static func run(t) -> void:
 	if jam != null:
 		var r_jam = Core.apply_action(jam, Rules.initial_state(jam), "red0", {"early_doom": false})
 		t.check(r_jam.ok, "red dispatch accepted")
-		t.eq(r_jam.outcome, GameState.OUTCOME_DEADLOCK_LOSS, "full parking at rest causes deadlock loss")
+		t.eq(r_jam.outcome, GameState.OUTCOME_ONGOING, "full parking with unblocked garage bus remains ongoing")
 		t.eq(r_jam.state_after.parked.size(), 1, "parked red remains")
 		t.eq(r_jam.state_after.garage_mask, 1 << 1, "blue remains in garage")
-		t.eq(_event_types(r_jam.events)[-1], "outcome_changed", "deadlock emits outcome_changed")
+		var r_queue = Core.apply_action(jam, r_jam.state_after, "blue0", NO_SHORTCUTS)
+		t.check(r_queue.ok, "unblocked garage bus can dispatch into approach while parking full")
+		t.arr_eq(r_queue.state_after.approach, [1], "blue queued in FIFO approach lane")
+		t.eq(r_queue.state_after.garage_mask, 0, "queued bus left garage")
+		t.eq(r_queue.state_after.parked.size(), 1, "queued bus does not occupy parking")
+		t.check(not r_queue.state_after.is_won(), "approach bus is not treated as departed")
+		t.eq(r_queue.outcome, GameState.OUTCOME_DEADLOCK_LOSS, "stuck approach queue is deadlock at rest")
+		t.eq(_event_types(r_queue.events)[-1], "outcome_changed", "deadlock emits outcome_changed")
 
 	# --- Garage empty with unfinished parked vehicle -> immediate deadlock loss ---
 	var unfinished = Helpers.simple_level(
@@ -362,13 +369,13 @@ static func run(t) -> void:
 		var jam_state = GameState.new(
 			["blue"], 1, 1 << 1, [ParkedVehicle.new(0, 0, 0)], GameState.OUTCOME_ONGOING, 1
 		)
-		t.eq(Rules.rejection_reason(jam, jam_state, "blue0"), "parking_full", "unblocked vehicle with full parking reports parking_full")
+		t.eq(Rules.rejection_reason(jam, jam_state, "blue0"), "", "unblocked vehicle with full parking is dispatchable")
 		var full_res = Core.apply_action(jam, jam_state, "blue0", NO_SHORTCUTS)
-		t.check(not full_res.ok, "parking-full dispatch rejected")
-		t.eq(full_res.reason, "parking_full", "parking-full reason distinct from blocked")
-		t.eq(full_res.events.size(), 0, "parking-full rejection no events")
-		t.eq(Rules.canonical_key(jam, full_res.state_after), Rules.canonical_key(jam, jam_state), "parking-full state unchanged")
-		# A blocked vehicle in a full parking state still reports blocked.
+		t.check(full_res.ok, "parking-full dispatch accepted into approach")
+		t.arr_eq(full_res.state_after.approach, [1], "full-parking dispatch queues in approach")
+		t.check(full_res.events.size() > 0, "parking-full dispatch emits dispatch event")
+		t.check(Rules.canonical_key(jam, full_res.state_after) != Rules.canonical_key(jam, jam_state), "queued dispatch changes state")
+		# A blocked vehicle still reports blocked.
 		t.eq(Rules.rejection_reason(example if example != null else jam, Rules.initial_state(example) if example != null else jam_state, "v3"), "blocked", "blocked takes precedence for blocked-tap feedback")
 
 	# --- Empty feed / exhausted slots ---

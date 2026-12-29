@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 2,
+  "rulesVersion": 2,
+  "id": "ui-deadlock-level",
+  "title": "UI Deadlock Level",
+  "tier": "common",
+  "colors": [
+    "red",
+    "blue"
+  ],
+  "garage": {
+    "width": 400,
+    "height": 200
+  },
+  "feed": {
+    "pattern": [
+      0
+    ],
+    "queues": [
+      [
+        "red",
+        "red",
+        "red",
+        "red",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue",
+        "blue"
+      ]
+    ]
+  },
+  "waitingSlots": 2,
+  "parkingBays": 4,
+  "vehicles": [
+    {
+      "id": "v0",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 40,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    },
+    {
+      "id": "v1",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 110,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    },
+    {
+      "id": "v2",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 180,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    },
+    {
+      "id": "v3",
+      "type": "car",
+      "color": "blue",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 250,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    },
+    {
+      "id": "v4",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 320,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    }
+  ]
+}

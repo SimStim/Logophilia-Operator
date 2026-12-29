@@ -86,6 +86,7 @@ var _early_auto_resolve_check_pending_gen: int = -1
 var _completion_speedup_active: bool = false
 var _vehicle_jobs: Dictionary = {}  # vid -> Array[Dictionary{job, gen}]
 var _vehicle_job_active: Dictionary = {}  # vid -> true while worker coroutine runs
+var _bay_wait_jobs: Dictionary = {}  # vid -> true while dispatch job waits for a vacant bay
 var _approach_wait_queue: Array = []  # approaching vids waiting to be assigned a vacant bay (FIFO)
 var _preferred_bays: Dictionary = {}  # vid -> core bay preference while waiting for assignment
 var _lane_owner_vid: String = ""  # single bus currently using the terminal drive lane
@@ -1345,6 +1346,7 @@ func _abort_runtime_animations() -> void:
 	_completion_speedup_active = false
 	_vehicle_jobs.clear()
 	_vehicle_job_active.clear()
+	_bay_wait_jobs.clear()
 	_approach_wait_queue.clear()
 	_preferred_bays.clear()
 	_lane_owner_vid = ""
@@ -1385,15 +1387,23 @@ func _cancel_all_departures() -> void:
 	_preferred_bays.clear()
 
 
+func _active_visual_jobs() -> int:
+	## Dispatch jobs waiting for a bay are paused in presentation terms; they
+	## should not keep the board from evaluating idle/loss/mode transitions.
+	return maxi(0, _visual_jobs - _bay_wait_jobs.size())
+
+
 func _finish_visual_job_count(gen: int) -> void:
 	if gen != _animation_generation:
 		return
 	_visual_jobs = max(0, _visual_jobs - 1)
-	if _visual_jobs == 0:
+	if _active_visual_jobs() == 0:
 		_on_visual_jobs_settled()
 
 
 func _on_visual_jobs_settled() -> void:
+	if not _is_steady_idle():
+		return
 	if _is_modal_mode():
 		_maybe_pause_modal_idle_timer()
 		return
@@ -1420,12 +1430,12 @@ func _on_visual_jobs_settled() -> void:
 func _is_steady_idle() -> bool:
 	if level == null or state == null:
 		return false
-	if _visual_jobs != 0 or _feedback_busy:
+	if _active_visual_jobs() != 0 or _feedback_busy:
 		return false
 	if boarding_director != null and boarding_director.is_busy():
 		return false
 	if _lane_owner_vid != "" or not _lane_arrival_queue.is_empty() \
-			or not _lane_departure_queue.is_empty() or not _approach_wait_queue.is_empty():
+			or not _lane_departure_queue.is_empty():
 		return false
 	return true
 
@@ -1530,7 +1540,7 @@ func _run_vehicle_worker(vid: String, gen: int) -> void:
 		if gen != _animation_generation:
 			return
 		_visual_jobs = max(0, _visual_jobs - 1)
-		if _visual_jobs == 0:
+		if _active_visual_jobs() == 0:
 			_on_visual_jobs_settled()
 	if gen != _animation_generation:
 		return
@@ -1597,23 +1607,48 @@ func _assign_waiting_approaches() -> void:
 		var idx: int = level.vehicle_index(vid)
 		if idx >= 0:
 			_reassign_state_parked_bay(idx, picked)
+		if instant_animations:
+			_complete_instant_approach_parking(vid, picked)
+
+
+func _complete_instant_approach_parking(vid: String, bay: int) -> void:
+	## Instant-animation path: a waiting approach bus takes its bay immediately
+	## without a lane tween, then triggers the normal arrival/boarding event.
+	var idx: int = level.vehicle_index(vid)
+	_visual_vehicle_state[vid] = {"location": "parking", "bay": bay, "onboard": 0}
+	var vv: Control = _vehicle_views.get(vid)
+	if vv != null and idx >= 0:
+		_place_vehicle_in_parking(vv, bay, Vector2i(level.vehicles[idx].length, level.vehicles[idx].width))
+	_on_bus_arrived(vid)
 
 
 func _wait_for_bay_assignment(vid: String, gen: int) -> bool:
+	var waiting_marked: bool = false
 	while is_inside_tree() and gen == _animation_generation:
 		if _animations_paused:
 			await get_tree().process_frame
 			continue
 		var vs: Dictionary = _visual_vehicle_state.get(vid, {})
 		if str(vs.get("location", "")) == "transit" and int(vs.get("bay", -1)) >= 0:
+			if waiting_marked:
+				_bay_wait_jobs.erase(vid)
 			return true
 		if not _approach_wait_queue.has(vid):
 			_approach_wait_queue.append(vid)
+		if not waiting_marked:
+			waiting_marked = true
+			_bay_wait_jobs[vid] = true
+			if _active_visual_jobs() == 0:
+				_on_visual_jobs_settled()
 		_assign_waiting_approaches()
 		var vs2: Dictionary = _visual_vehicle_state.get(vid, {})
 		if str(vs2.get("location", "")) == "transit" and int(vs2.get("bay", -1)) >= 0:
+			if waiting_marked:
+				_bay_wait_jobs.erase(vid)
 			return true
 		await get_tree().process_frame
+	if waiting_marked:
+		_bay_wait_jobs.erase(vid)
 	return false
 
 
@@ -1654,19 +1689,32 @@ func _trigger_vehicle_dispatched(ev: Dictionary) -> void:
 	var vid: String = str(ev.get("vehicle_id", ""))
 	var core_bay: int = int(ev.get("bay", -1))
 	var idx: int = level.vehicle_index(vid)
-	var bay: int = _choose_visual_bay(core_bay, vid)
+	var queued_in_core: bool = idx >= 0 and boarding_director != null \
+		and boarding_director.model != null and boarding_director.model.approach.has(idx)
+	var bay: int = -1 if queued_in_core else _choose_visual_bay(core_bay, vid)
 	if bay >= 0 and bay != core_bay and idx >= 0:
 		_reassign_state_parked_bay(idx, bay)
 	var vv: Control = _vehicle_views.get(vid)
 	_visual_vehicle_state[vid] = {"location": "transit", "bay": bay, "onboard": 0}
 	if vv == null or idx < 0:
 		if bay < 0:
+			if queued_in_core:
+				_preferred_bays[vid] = core_bay
+				if not _approach_wait_queue.has(vid):
+					_approach_wait_queue.append(vid)
+				return
 			bay = 0
 		_visual_vehicle_state[vid] = {"location": "parking", "bay": bay, "onboard": 0}
 		_on_bus_arrived(vid)
 		return
 	if instant_animations:
 		if bay < 0:
+			if queued_in_core:
+				_preferred_bays[vid] = core_bay
+				if not _approach_wait_queue.has(vid):
+					_approach_wait_queue.append(vid)
+				vv.visible = false
+				return
 			bay = core_bay
 			if bay < 0:
 				for b in range(level.parking_bays):
@@ -1686,7 +1734,8 @@ func _trigger_vehicle_dispatched(ev: Dictionary) -> void:
 		return
 	if bay < 0:
 		_preferred_bays[vid] = core_bay
-		_approach_wait_queue.append(vid)
+		if not _approach_wait_queue.has(vid):
+			_approach_wait_queue.append(vid)
 	vv.set_hint_highlight(false)
 	_queue_vehicle_job(vid, Callable(self, "_run_vehicle_dispatch_job").bind(vid, idx))
 
@@ -2128,7 +2177,7 @@ func _boarding_animation_started() -> void:
 
 func _boarding_animation_finished() -> void:
 	_visual_jobs = max(0, _visual_jobs - 1)
-	if _visual_jobs == 0:
+	if _active_visual_jobs() == 0:
 		_on_visual_jobs_settled()
 
 
@@ -2144,7 +2193,7 @@ func _on_bus_arrived(vehicle_id: String) -> void:
 
 
 func _all_buses_parked_or_departed() -> bool:
-	if state == null or state.garage_mask != 0:
+	if state == null or state.garage_mask != 0 or not state.approach.is_empty():
 		return false
 	for vid in _visual_vehicle_state.keys():
 		var loc: String = str((_visual_vehicle_state[vid] as Dictionary).get("location", ""))
@@ -2221,7 +2270,7 @@ func _settle_or_resolve_after_action() -> void:
 	if _try_start_auto_resolution():
 		return
 	if _pending_terminal_outcome != -1:
-		if _visual_jobs == 0 and (boarding_director == null or not boarding_director.is_busy()):
+		if _active_visual_jobs() == 0 and (boarding_director == null or not boarding_director.is_busy()):
 			var outcome: int = _pending_terminal_outcome
 			_pending_terminal_outcome = -1
 			_finish_run(outcome)
@@ -2229,7 +2278,7 @@ func _settle_or_resolve_after_action() -> void:
 		mode = UI.RESOLVING
 		overlay_view.set_mode(mode)
 		return
-	if _visual_jobs != 0 or (boarding_director != null and boarding_director.is_busy()):
+	if _active_visual_jobs() != 0 or (boarding_director != null and boarding_director.is_busy()):
 		if mode != UI.AUTO_FINISHING:
 			mode = UI.RESOLVING
 			overlay_view.set_mode(mode)

@@ -249,7 +249,7 @@ static func run(t) -> void:
 		var jam_initial = Rules.initial_state(jam)
 		var bad_red = Core.apply_action(jam, jam_initial, "red0", {"early_doom": false})
 		t.check(bad_red.ok, "jam red move accepted")
-		t.eq(bad_red.outcome, GameState.OUTCOME_DEADLOCK_LOSS, "jam red move immediate deadlock")
+		t.eq(bad_red.outcome, GameState.OUTCOME_ONGOING, "jam red move still allows approach-queue dispatch")
 		t.check(not Solver.is_winnable(jam, bad_red.state_after), "jam state not winnable")
 		var jam_next: Dictionary = Solver.next_winning_action(jam, bad_red.state_after)
 		t.check(not bool(jam_next.get("ok", true)), "jam state no next winning action")

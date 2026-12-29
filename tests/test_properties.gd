@@ -188,7 +188,15 @@ static func _check_state_invariants(t, level, state, label: String) -> void:
 		var vdef = level.vehicles[p.vehicle_index]
 		t.check(p.onboard >= 0 and p.onboard < vdef.capacity, "%s: parked vehicle has free seat" % label)
 	t.check((state.garage_mask & parked_mask) == 0, "%s: garage and parked sets disjoint" % label)
-	var union_mask: int = state.garage_mask | parked_mask
+	var approach_mask: int = 0
+	for raw_ai in state.approach:
+		var ai: int = int(raw_ai)
+		var abit: int = 1 << ai
+		t.check((state.garage_mask & abit) == 0, "%s: approach vehicle not still in garage" % label)
+		t.check((parked_mask & abit) == 0, "%s: approach vehicle not also parked" % label)
+		t.check((approach_mask & abit) == 0, "%s: no duplicate approach vehicle" % label)
+		approach_mask |= abit
+	var union_mask: int = state.garage_mask | parked_mask | approach_mask
 	t.check((union_mask & ~level.all_vehicles_mask) == 0, "%s: no unknown vehicle bits" % label)
 	if state.garage_mask != 0:
 		var any_unblocked: bool = false
@@ -213,6 +221,9 @@ static func _check_state_invariants(t, level, state, label: String) -> void:
 	for p2 in state.parked:
 		var v2 = level.vehicles[p2.vehicle_index]
 		seat_counts[v2.color] = int(seat_counts.get(v2.color, 0)) + (v2.capacity - p2.onboard)
+	for raw_a in state.approach:
+		var va = level.vehicles[int(raw_a)]
+		seat_counts[va.color] = int(seat_counts.get(va.color, 0)) + va.capacity
 	for color in level.colors:
 		t.eq(
 			int(tourist_counts.get(color, 0)),
