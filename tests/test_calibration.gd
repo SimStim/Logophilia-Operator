@@ -206,9 +206,10 @@ static func run(t) -> void:
 	t.check(not free_pack.is_empty() and not bool(free_pack.get("paidOnly", false)), "free pack not marked paidOnly")
 	t.check(not paid_pack.is_empty() and bool(paid_pack.get("paidOnly", false)), "paid pack marked paidOnly")
 	if not free_pack.is_empty() and not paid_pack.is_empty():
+		var free_levels_dir: String = str(free_pack.get("levelsDir", "res://data/levels"))
 		for lid in free_pack["levels"]:
 			t.check((paid_pack["levels"] as Array).has(lid), "paid pack includes free level %s" % str(lid))
-			t.check(FileAccess.file_exists("res://data/levels/%s.json" % str(lid)), "pack level file exists: %s" % str(lid))
+			t.check(FileAccess.file_exists(free_levels_dir.path_join(str(lid) + ".json")), "pack level file exists: %s" % str(lid))
 	var bad_pack: Dictionary = LevelPack.load_dict({"schemaVersion": 1, "id": "x", "levels": ["a", "a"]})
 	t.check(not bool(bad_pack["ok"]), "pack loader rejects duplicate levels")
 	var bad_pack_schema: Dictionary = LevelPack.load_dict({"schemaVersion": 2, "id": "x", "levels": []})

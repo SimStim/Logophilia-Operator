@@ -310,7 +310,8 @@ func _load_level() -> void:
 			and audio_service.has_method("current_playing_music_title"):
 		var playing_title: String = str(audio_service.current_playing_music_title())
 		if playing_title != "":
-			if not crt_ticker.resume_track(playing_title):
+			if not crt_ticker.resume_track(playing_title) \
+					and not crt_ticker.was_track_finished(playing_title):
 				_on_music_started(playing_title)
 
 

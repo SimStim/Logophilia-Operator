@@ -137,7 +137,7 @@ static func run(t) -> void:
 		t.check(not bool(bad_geom.get("ok", true)), "out-of-bounds/corrupted level rejected")
 		_cleanup(tmp_path)
 
-	# Pack manifests cover every shipped level exactly once and paid supersets free.
+	# Pack manifests expose edition-specific indexed level sets (paid superset free).
 	var packs_res: Dictionary = LevelPack.load_all()
 	t.check(bool(packs_res.get("ok", false)), "pack manifests load")
 	var free_pack: Dictionary = {}
@@ -147,13 +147,11 @@ static func run(t) -> void:
 			free_pack = p
 		elif str(p["id"]) == "paid":
 			paid_pack = p
-	var level_file_count: int = 0
-	for fname in DirAccess.get_files_at("res://data/levels"):
-		if fname.ends_with(".json"):
-			level_file_count += 1
-	t.check(level_file_count > 0, "level directory has shipped level files")
-	t.check(not free_pack.is_empty() and (free_pack["levels"] as Array).size() == level_file_count, "free manifest lists every level file")
-	t.check(not paid_pack.is_empty() and (paid_pack["levels"] as Array).size() == level_file_count, "paid manifest lists every level file")
+	t.check(not free_pack.is_empty() and not (free_pack["levels"] as Array).is_empty(), "free manifest has indexed levels")
+	t.check(not paid_pack.is_empty() and not (paid_pack["levels"] as Array).is_empty(), "paid manifest has indexed levels")
+	t.check(not free_pack.is_empty() and not paid_pack.is_empty() \
+		and (free_pack["levels"] as Array).size() < (paid_pack["levels"] as Array).size(),
+		"free manifest is a subset of the paid level set")
 	t.check(int(paid_pack.get("priority", 0)) > int(free_pack.get("priority", 0)), "paid manifest has higher active priority than free")
 	if not free_pack.is_empty() and not paid_pack.is_empty():
 		for lid in free_pack["levels"]:

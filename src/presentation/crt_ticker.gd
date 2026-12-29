@@ -40,6 +40,7 @@ static var _shared_text: String = ""
 static var _shared_scroll_x: float = 0.0
 static var _shared_text_width: float = 0.0
 static var _shared_active: bool = false
+static var _shared_finished: bool = false
 
 var active: bool = false
 var _title: String = ""
@@ -128,6 +129,7 @@ func start_track(title: String) -> void:
 	if title == "":
 		return
 	_ensure_nodes()
+	_shared_finished = false
 	_title = title
 	_text = I18n.t(TEXT_PREFIX) + title
 	active = true
@@ -149,6 +151,10 @@ func has_active_track(title: String) -> bool:
 	return _shared_active and _shared_title == title and _shared_text != ""
 
 
+func was_track_finished(title: String) -> bool:
+	return _shared_finished and _shared_title == title and _shared_text != ""
+
+
 func resume_track(title: String) -> bool:
 	## Continue an already-scrolling ticker from its previous horizontal offset.
 	if not has_active_track(title):
@@ -157,6 +163,7 @@ func resume_track(title: String) -> bool:
 	_title = _shared_title
 	_text = _shared_text
 	active = true
+	_shared_finished = false
 	_measure()
 	_scroll_x = _shared_scroll_x
 	_needs_start = false
@@ -172,12 +179,16 @@ func resume_track(title: String) -> bool:
 func stop() -> void:
 	if not active and _text == "":
 		return
+	if active and _title != "":
+		_shared_finished = true
+		_shared_title = _title
+		_shared_text = _text
+		_shared_scroll_x = _scroll_x
+		_shared_text_width = _text_width
 	active = false
 	_title = ""
 	_text = ""
 	_shared_active = false
-	_shared_title = ""
-	_shared_text = ""
 	if _label != null:
 		_label.text = ""
 	if _display != null:

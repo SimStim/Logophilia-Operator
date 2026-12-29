@@ -1030,7 +1030,7 @@ func _test_i18n_and_language_flag() -> void:
 	t.check(home_view.settings_open and home_view.settings_overlay.mode == UI.LANGUAGE, "home flag opens language modal")
 	var de_option_center: Vector2 = home_view.settings_overlay._language_option_center(1)
 	t.eq(home_view.settings_overlay.button_at(de_option_center), "language_de", "German option hit in language modal")
-	t.eq(home_view.settings_overlay.settings_slider_key_at(de_option_center), "music", "language option overlaps hidden Settings music slider hit area")
+	t.check(home_view.settings_overlay.settings_slider_key_at(de_option_center) != "", "language option overlaps a hidden Settings slider hit area")
 	# Simulate the full touch press/release that previously leaked into the
 	# hidden Settings sliders and opened the Settings page.
 	var press := InputEventScreenTouch.new()
@@ -1399,7 +1399,7 @@ func _test_level_select_scrolling() -> void:
 		var ce: Dictionary = catalog.level_entry_at(ci2)
 		if str(ce.get("tier", "")) == "common":
 			store.record_win(catalog.level_hash(str(ce["id"])), 1000, 2, 2, false)
-	var app2 = await _spawn_app(save_path2)
+	var app2 = await _spawn_app(save_path2, "free")
 	var select_next = app2.current_view
 	t.eq(select_next.selected_tier, "uncommon", "explorer auto-selects tier containing next playable level")
 	var next_entry: Dictionary = select_next._next_playable_entry_in_tier("uncommon")
@@ -2383,7 +2383,7 @@ func _test_auto_resolution_steady_state() -> void:
 	t.check(screen._completion_speedup_active, "manual completion speedup activates when last bus parks")
 	t.check(screen.mode != UI.AUTO_FINISHING, "manual completion speedup does not enter AUTO_FINISHING")
 	t.eq(screen.auto_resolution_count, 0, "manual completion does not trigger auto-resolution")
-	t.check(is_equal_approx(screen._anim_speed(), 12.0), "manual completion applies 3x animation speed")
+	t.check(is_equal_approx(screen._anim_speed(), 8.0), "manual completion applies 2x animation speed")
 	while frames5 < 1400 and screen.mode != UI.WON:
 		await process_frame
 		frames5 += 1

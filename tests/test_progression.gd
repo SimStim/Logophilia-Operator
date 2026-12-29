@@ -105,7 +105,7 @@ static func run(t) -> void:
 	var free_cat = LevelCatalog.new("free")
 	t.check(free_cat.ok, "free pack catalog loads")
 	t.eq(free_cat.pack_id, "free", "free override selects free manifest")
-	t.eq(free_cat.count(), catalog_count, "free pack has all catalog levels")
+	t.check(free_cat.count() > 0 and free_cat.count() < catalog_count, "free pack has an indexed subset of catalog levels")
 	var bad_cat = LevelCatalog.new("does-not-exist")
 	t.check(not bad_cat.ok, "unknown pack override fails cleanly")
 
@@ -197,7 +197,7 @@ static func run(t) -> void:
 
 	# Renaming/retitling/re-tiering a level keeps its contentHash, so existing
 	# progress and scores survive a catalog re-index.
-	var raw_level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/level-0001.json"))
+	var raw_level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/free/level-0001.json"))
 	raw_level["id"] = "renamed-level"
 	raw_level["title"] = "Renamed Level"
 	raw_level["tier"] = "legendary"
