@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 2,
+  "rulesVersion": 2,
+  "id": "ui-early-auto-level",
+  "title": "UI Early Auto Level",
+  "tier": "common",
+  "colors": [
+    "red"
+  ],
+  "garage": {
+    "width": 240,
+    "height": 260
+  },
+  "feed": {
+    "pattern": [
+      0,
+      1
+    ],
+    "queues": [
+      [
+        "red",
+        "red",
+        "red",
+        "red"
+      ],
+      [
+        "red",
+        "red",
+        "red",
+        "red"
+      ]
+    ]
+  },
+  "waitingSlots": 2,
+  "parkingBays": 4,
+  "vehicles": [
+    {
+      "id": "a",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [],
+      "pose": {
+        "x": 100,
+        "y": 100,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    },
+    {
+      "id": "b",
+      "type": "car",
+      "color": "red",
+      "capacity": 4,
+      "exitPaths": [
+        "a"
+      ],
+      "pose": {
+        "x": 100,
+        "y": 180,
+        "angle": 270,
+        "length": 60,
+        "width": 30
+      }
+    }
+  ]
+}

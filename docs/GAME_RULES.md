@@ -126,7 +126,7 @@ All model transitions are synchronous and atomic; animation completion is report
 
 Matching order is deterministic by array order: SQ entries are served FIFO (oldest bus arrivals first), and WA slots are scanned left-to-right.
 
-A cycle/cascade ends when there are no occupied WA slots that can match an unclaimed SQ seat, no feed tokens in flight and no passengers in flight; the board is then steady idle for outcomes/auto-resolution. Newly arriving vehicles still have no batch shortcut: their seats enter the queue like any other seats.
+A cycle/cascade ends when there are no occupied WA slots that can match an unclaimed SQ seat, no feed tokens in flight and no passengers in flight; the board is then steady idle for structural outcomes. Auto-resolution is evaluated immediately on dispatch/departure as well as at steady idle. Newly arriving vehicles still have no batch shortcut: their seats enter the queue like any other seats.
 
 ### 4.2 Consequences and example
 
@@ -148,7 +148,7 @@ Example: bus A (red, 4 seats) arrives with waiting slots `[red, blue]`. A announ
 - **Arrival trigger:** boarding starts only when a dispatched bus finishes parking; a bus with no vacant bay waits unassigned in the approach queue before entering the lane. Dynamic bay handoff after departures is unchanged.
 - **Modal/timer behavior:** opening Settings, About, leave-confirm or Vault-confirm no longer freezes animations or the timer. An active cascade continues animating and the timer keeps running while the modal is open; once the board is steady idle under a modal the timer pauses, and resumes when the modal closes.
 - Taps during animations/feedback apply immediately against the latest model snapshot; duplicate/already-dispatched, blocked or parking-full taps are rejected with presentation-only feedback.
-- Terminal outcomes: win is recognized when the last bus queues departure (timer stops then); deadlock/early-doom are evaluated at steady idle after animations settle; overlays appear only after active visual jobs finish. Auto-resolution starts only at steady idle when `can_auto_finish` holds.
+- Terminal outcomes: win is recognized when the last bus queues departure (timer stops then); deadlock/early-doom are evaluated at steady idle after animations settle; overlays appear only after active visual jobs finish. Auto-resolution starts as soon as `can_auto_finish` holds (checked on dispatch and bay-freeing departure, with steady-idle fallback; deferred by modals/demo/feedback).
 - Tourist token flight timings: base boarding 0.72s, refill flight 0.32s; currently temporarily slowed 2× (`TOURIST_ANIMATION_SLOWDOWN = 2.0`: 1.44s/0.64s) for inspection. Vertical feed queues have no animation (immediate one-step shift on request). Buses keep their existing pacing; auto-resolution 3×.
 
 ### 4.4 Blocked-tap and rejection feedback
@@ -205,9 +205,10 @@ Why it is guaranteed to win: all remaining vehicles can be dispatched immediatel
 
 Behaviour:
 
-- **Steady-state auto-resolution:** reaching an auto-finish-candidate logical state does not immediately lock input. The player may keep tapping remaining garage buses manually while arrivals/boarding/departures animate; the auto-resolution tool only starts in an **idle/stable** state (no buses approaching or queued for platforms, no tourists boarding/refilling, no active departure/feedback visuals, no pending taps). Identification/trigger is hooked after boarding-cycle work settles; if the player finishes manually faster than animations, auto-resolution never triggers.
-- When auto-resolution starts in that idle state, the timer stops; time spent watching the auto-finish animation does not count.
-- The game automatically sends every remaining garage vehicle to parking at the same time (overlapped animation), lets the boarding cascade play out, and declares a **Win**. No further player input is required once auto-resolution starts (AUTO_FINISHING locks gameplay input). Auto-resolution uses a dedicated 3× animation speed multiplier for all its tweens/waits so the process remains followable but brisk; this does not change the score (timer already stopped at trigger).
+- **Immediate auto-resolution:** when a manual dispatch or a bay-freeing departure makes `can_auto_finish` true, auto-resolution starts immediately even while previous arrivals/boarding/departures are still animating (subject to blocked-feedback, modal and demo guards; a modal close or feedback end re-checks). Steady-idle evaluation remains as a fallback.
+- When auto-resolution starts, the timer stops immediately; time spent watching the auto-finish animation does not count.
+- The game automatically sends every remaining garage vehicle to parking at the same time (overlapped animation), lets the boarding cascade play out, and declares a **Win**. No further player input is required once auto-resolution starts (AUTO_FINISHING locks gameplay input). Auto-resolution uses a dedicated 3× animation speed multiplier for all its tweens/waits (including active tweens at trigger) so the process remains followable but brisk; this does not change the score (timer already stopped at trigger).
+- **Manual completion speedup:** if the player manually sends every garage vehicle (possible, for example, while blocked-feedback suppresses auto-resolution), then as soon as the last vehicle parks and nothing remains in the garage or on approach, the remaining cascade animations run at 3× speed without entering AUTO_FINISHING or changing the timer rule; the run resolves normally (win/loss) when the cascade finishes.
 - Auto-finish is a presentation/automation shortcut over legal dispatches, not a new player action or a different win condition.
 - An initial level state must not satisfy the auto-finish condition (section 2.2); levels must require at least one player decision.
 - The solver still treats the game with normal single dispatches; auto-finish only skips moves whose outcome is already forced. A solver witness may still list the full dispatch order for validation.
@@ -253,7 +254,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 - Only a win can produce a score.
 - A failed run (deadlock or early doom) produces no score and stops the timer.
 - The timer does not stop when the player merely pauses to think.
-- Auto-resolution stops the timer when it starts in the steady idle state, before its animation; the auto-play animation never reduces the score. While the auto-finish candidate state is still animating or the player keeps dispatching manually, the timer continues (manual win/loss stops it at that outcome).
+- Auto-resolution stops the timer when it starts (immediately when the auto-finish condition becomes true), before its animation; the auto-finish animation never reduces the score. A manually dispatched complete garage uses the 3× animation speedup while the timer keeps running until win/loss (manual win/loss stops it at that outcome).
 
 ---
 
@@ -275,7 +276,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 ### 8.1 Timer
 
 - Starts on the first legal dispatch (not on level load, setup animations or invalid taps).
-- Stops on win, auto-resolution start in steady idle state, immediate deadlock loss or early doom loss. A logical auto-finish-candidate state that is still animating or being played manually does not stop the timer until auto-resolution actually starts or the player wins/loses manually.
+- Stops on win, auto-resolution start, immediate deadlock loss or early doom loss. Auto-resolution starts as soon as the auto-finish condition becomes true (dispatch or bay-freeing departure), stopping the timer then; if the player manually empties the garage without auto-resolution, the 3× animation speedup applies while the timer continues until the normal win/loss stopping point.
 - Pauses while the app is backgrounded and while the back-button confirmation dialog is open.
 - Is never displayed as a countdown or running clock during play. Elapsed time is not shown on the result screen; only the time-loss penalty is displayed.
 - Auto-finish animation time is not counted.

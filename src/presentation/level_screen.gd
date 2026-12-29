@@ -82,6 +82,8 @@ var _animations_paused: bool = false
 var _animation_generation: int = 0
 var _visual_jobs: int = 0
 var _pending_terminal_outcome: int = -1
+var _early_auto_resolve_check_pending_gen: int = -1
+var _completion_speedup_active: bool = false
 var _vehicle_jobs: Dictionary = {}  # vid -> Array[Dictionary{job, gen}]
 var _vehicle_job_active: Dictionary = {}  # vid -> true while worker coroutine runs
 var _approach_wait_queue: Array = []  # approaching vids waiting to be assigned a vacant bay (FIFO)
@@ -1339,6 +1341,8 @@ func _abort_runtime_animations() -> void:
 	_cleanup_transient_tokens()
 	_visual_jobs = 0
 	_pending_terminal_outcome = -1
+	_early_auto_resolve_check_pending_gen = -1
+	_completion_speedup_active = false
 	_vehicle_jobs.clear()
 	_vehicle_job_active.clear()
 	_approach_wait_queue.clear()
@@ -1427,23 +1431,52 @@ func _is_steady_idle() -> bool:
 
 
 func _maybe_start_auto_resolution() -> void:
-	## Auto-resolution is only triggered in a steady idle state, after all
-	## arrival-triggered boarding cycles/animations have settled. While buses
-	## are still approaching or the player keeps tapping, it must not start.
-	if mode != UI.READY:
+	_try_start_auto_resolution()
+
+
+func _try_start_auto_resolution() -> bool:
+	## Auto-resolution is identified as soon as the auto-finish condition holds
+	## (on manual dispatch or a bay-freeing departure), even while a cascade is
+	## still animating. The steady-idle check remains a fallback for cases such
+	## as closing a modal after the condition became true under it.
+	if mode != UI.READY and mode != UI.RESOLVING:
+		return false
+	if demo_mode or _is_modal_mode():
+		return false
+	if _pending_terminal_outcome != -1 or run_outcome != GameState.OUTCOME_ONGOING:
+		return false
+	if state == null or state.outcome != GameState.OUTCOME_ONGOING:
+		return false
+	if _feedback_busy:
+		return false
+	if level == null or not Core.can_auto_finish(level, state):
+		return false
+	_start_auto_resolution()
+	return true
+
+
+func _schedule_early_auto_resolve_check() -> void:
+	if mode != UI.READY and mode != UI.RESOLVING:
 		return
-	# Demo plays the witness one bus at a time so each move can be highlighted.
-	if demo_mode:
+	if demo_mode or _is_modal_mode():
 		return
 	if _pending_terminal_outcome != -1 or run_outcome != GameState.OUTCOME_ONGOING:
 		return
-	if state == null or state.outcome != GameState.OUTCOME_ONGOING:
+	var gen: int = _animation_generation
+	if _early_auto_resolve_check_pending_gen == gen:
 		return
-	if not _is_steady_idle():
+	_early_auto_resolve_check_pending_gen = gen
+	call_deferred("_run_early_auto_resolve_check", gen)
+
+
+func _run_early_auto_resolve_check(gen: int) -> void:
+	if _early_auto_resolve_check_pending_gen == gen:
+		_early_auto_resolve_check_pending_gen = -1
+	if gen != _animation_generation or not is_inside_tree():
 		return
-	if not Core.can_auto_finish(level, state):
+	if _is_modal_mode():
 		return
-	_start_auto_resolution()
+	_try_start_auto_resolution()
 
 
 func _start_auto_resolution() -> void:
@@ -1451,6 +1484,7 @@ func _start_auto_resolution() -> void:
 	run_timer.stop()
 	mode = UI.AUTO_FINISHING
 	overlay_view.set_mode(mode)
+	_scale_active_tweens_for_speedup()
 	var remaining_ids: Array[String] = []
 	for idx in range(level.vehicles.size()):
 		if (boarding_director.model.garage_mask & (1 << idx)) != 0:
@@ -2066,9 +2100,14 @@ func _sync_state_from_boarding_model(outcome: int = GameState.OUTCOME_ONGOING) -
 	_apply_visuals_to_board()
 
 
-func _on_boarding_model_updated(_effects: Array) -> void:
+func _on_boarding_model_updated(effects: Array) -> void:
 	if boarding_director == null or boarding_director.model == null:
 		return
+	var freed_bay: bool = false
+	for raw_eff in effects:
+		if str((raw_eff as Dictionary).get("type", "")) == "departure_requested":
+			freed_bay = true
+			break
 	var outcome: int = GameState.OUTCOME_ONGOING
 	if state != null and state.outcome != GameState.OUTCOME_ONGOING and _pending_terminal_outcome != -1:
 		outcome = state.outcome
@@ -2079,6 +2118,8 @@ func _on_boarding_model_updated(_effects: Array) -> void:
 		state.outcome = GameState.OUTCOME_WIN
 		run_timer.stop()
 		_pending_terminal_outcome = GameState.OUTCOME_WIN
+	if freed_bay:
+		_schedule_early_auto_resolve_check()
 
 
 func _boarding_animation_started() -> void:
@@ -2097,8 +2138,41 @@ func _on_music_started(track_title: String) -> void:
 
 
 func _on_bus_arrived(vehicle_id: String) -> void:
+	_maybe_activate_completion_speedup()
 	if boarding_director != null:
 		boarding_director.on_bus_arrived(vehicle_id)
+
+
+func _all_buses_parked_or_departed() -> bool:
+	if state == null or state.garage_mask != 0:
+		return false
+	for vid in _visual_vehicle_state.keys():
+		var loc: String = str((_visual_vehicle_state[vid] as Dictionary).get("location", ""))
+		if loc == "garage" or loc == "transit":
+			return false
+	return true
+
+
+func _maybe_activate_completion_speedup() -> void:
+	## Player dispatched every bus manually: once the last one parks (nothing
+	## left in garage or on approach), speed up the remaining cascade so the
+	## still-running run timer is not penalized by animation time.
+	if _completion_speedup_active or demo_mode:
+		return
+	if mode == UI.AUTO_FINISHING or mode == UI.MENU or mode == UI.VAULTING:
+		return
+	if level == null or state == null or run_outcome != GameState.OUTCOME_ONGOING:
+		return
+	if not _all_buses_parked_or_departed():
+		return
+	_completion_speedup_active = true
+	_scale_active_tweens_for_speedup()
+
+
+func _scale_active_tweens_for_speedup() -> void:
+	for tw in _active_tweens:
+		if tw != null and tw.is_valid() and tw.is_running():
+			tw.set_speed_scale(AUTO_RESOLVE_SPEED_MULTIPLIER)
 
 
 func _on_boarding_departure_requested(eff: Dictionary) -> void:
@@ -2143,6 +2217,8 @@ func _evaluate_loss_at_idle() -> int:
 func _settle_or_resolve_after_action() -> void:
 	if _is_modal_mode():
 		_maybe_pause_modal_idle_timer()
+		return
+	if _try_start_auto_resolution():
 		return
 	if _pending_terminal_outcome != -1:
 		if _visual_jobs == 0 and (boarding_director == null or not boarding_director.is_busy()):
@@ -2568,7 +2644,7 @@ func _place_vehicle_in_garage(vv: Control, vehicle_index: int) -> void:
 
 func _anim_speed() -> float:
 	var speed: float = animation_speed_scale
-	if mode == UI.AUTO_FINISHING:
+	if mode == UI.AUTO_FINISHING or _completion_speedup_active:
 		speed *= AUTO_RESOLVE_SPEED_MULTIPLIER
 	return maxf(0.05, speed)
 

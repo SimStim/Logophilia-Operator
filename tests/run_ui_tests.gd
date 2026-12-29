@@ -45,9 +45,9 @@ func _cleanup_save_file(path: String) -> void:
 			DirAccess.remove_absolute(p)
 
 
-func _spawn_screen(clock: Callable = Callable(), instant: bool = true, save_path_override: String = "") -> Control:
+func _spawn_screen(clock: Callable = Callable(), instant: bool = true, save_path_override: String = "", level_path_override: String = "") -> Control:
 	var scene: Control = load(SCENE_PATH).instantiate()
-	scene.level_path = "res://tests/fixtures/ui-flow-level.json"
+	scene.level_path = level_path_override if level_path_override != "" else "res://tests/fixtures/ui-flow-level.json"
 	scene.instant_animations = instant
 	scene.animation_speed_scale = 1.0 if instant else 120.0
 	_save_counter += 1
@@ -2291,54 +2291,112 @@ func _test_continuous_boarding_and_road_clear() -> void:
 
 
 func _test_auto_resolution_steady_state() -> void:
-	# Idle steady-state trigger: reaching an auto-finish candidate while visuals
-	# are active does NOT lock input; auto-resolution starts only after all
-	# arrival/boarding/departure jobs have settled.
-	var screen = await _spawn_screen(Callable(), true)
-	for vid in ["v0", "v1", "v2", "v4"]:
-		await screen.request_dispatch(vid)
-	screen.instant_animations = false
-	screen.animation_speed_scale = 4.0
-	screen.request_dispatch("v5")
-	t.eq(screen.mode, UI.RESOLVING, "auto-finish candidate does not immediately lock input")
-	t.eq(screen._pending_terminal_outcome, -1, "no terminal outcome pending while animations play")
-	t.eq(screen.auto_resolution_count, 0, "auto-resolution not started while jobs active")
+	# Tap-time early trigger: tapping the blocker leaves only an unblocked bus
+	# with enough free parking, so auto-resolution starts immediately even
+	# though the first bus is still animating toward the terminal.
+	var early_path: String = "res://tests/fixtures/ui-early-auto-level.json"
+	var screen = await _spawn_screen(Callable(), false, "", early_path)
+	screen.animation_speed_scale = 120.0
+	screen.request_dispatch("a")
+	t.eq(screen.mode, UI.AUTO_FINISHING, "tap-time auto-resolution locks input immediately")
+	t.eq(screen.auto_resolution_count, 1, "tap-time auto-resolution starts immediately")
+	t.eq(screen.state.action_count, 2, "remaining garage bus dispatched automatically")
+	t.eq(screen.state.garage_mask, 0, "garage empty after tap-time auto dispatch")
+	t.check(not screen.run_timer.is_running(), "timer stops at tap-time auto-resolution trigger")
 	var frames: int = 0
-	while frames < 1400 and screen.mode != UI.WON:
+	while frames < 1200 and screen.mode != UI.WON:
 		await process_frame
 		frames += 1
-	t.eq(screen.mode, UI.WON, "idle state triggers auto-resolution to WON")
-	t.eq(screen.auto_resolution_count, 1, "auto-resolution started exactly once when idle")
-	t.check(screen.state.is_won(), "auto-resolution final state won")
-	_assert_visual_sync(screen, "idle auto-resolution final")
+	t.eq(screen.mode, UI.WON, "tap-time auto-resolution resolves to WON")
+	t.check(screen.state.is_won(), "tap-time auto-resolution final state won")
+	_assert_visual_sync(screen, "tap-time auto-resolution final")
 	await _free_screen(screen)
 
-	# Player faster than animations: as soon as a bay frees while the v5
-	# cascade is still animating, tap the remaining bus manually; auto-resolution
-	# is then never triggered.
+	# Departure-time early trigger: after the manual dispatch the auto-finish
+	# condition is still false (parking full), then a full bus departs mid-
+	# cascade; the freed bay triggers auto-resolution before steady idle.
 	screen = await _spawn_screen(Callable(), true)
 	for vid in ["v0", "v1", "v2", "v4"]:
 		await screen.request_dispatch(vid)
 	screen.instant_animations = false
 	screen.animation_speed_scale = 4.0
 	screen.request_dispatch("v5")
-	t.eq(screen.auto_resolution_count, 0, "auto-resolution waits for steady state")
-	var tapped_v3: bool = false
-	var manual_frames: int = 0
-	while manual_frames < 1400 and screen.mode != UI.WON:
-		if not tapped_v3 and screen.mode == UI.RESOLVING:
-			var legal_now: Array[String] = Core.legal_actions(screen.level, screen.state)
-			if legal_now.has("v3"):
-				screen.request_dispatch("v3")
-				tapped_v3 = true
+	t.eq(screen.mode, UI.RESOLVING, "v5 tap resolves without premature auto-resolution")
+	t.eq(screen.auto_resolution_count, 0, "auto-resolution not triggered before a bay frees")
+	var auto_started_mid_cascade: bool = false
+	var frames2: int = 0
+	while frames2 < 1400 and screen.mode != UI.WON:
+		if screen.auto_resolution_count == 1 and not auto_started_mid_cascade:
+			auto_started_mid_cascade = true
+			t.check(not screen._is_steady_idle(), "departure-triggered auto-resolution starts before steady idle")
 		await process_frame
-		manual_frames += 1
-	t.check(tapped_v3, "player tapped remaining bus during active cascade visuals")
-	t.eq(screen.auto_resolution_count, 0, "manual play prevents auto-resolution")
-	t.eq(screen.state.action_count, 6, "all six dispatches recorded manually")
-	t.eq(screen.mode, UI.WON, "manual win resolves after animations settle")
-	t.check(screen.state.is_won(), "manual dispatch final state won")
-	_assert_visual_sync(screen, "manual dispatch win final")
+		frames2 += 1
+	t.check(auto_started_mid_cascade, "departure bay release triggers auto-resolution")
+	t.eq(screen.mode, UI.WON, "departure-triggered auto-resolution resolves to WON")
+	t.eq(screen.auto_resolution_count, 1, "departure-triggered auto-resolution runs once")
+	t.eq(screen.state.action_count, 6, "remaining bus dispatched by auto-resolution")
+	t.check(screen.state.is_won(), "departure-triggered auto-resolution final state won")
+	_assert_visual_sync(screen, "departure-triggered auto-resolution final")
+	await _free_screen(screen)
+
+	# Modal deferral: a departure that satisfies auto-finish while Settings is
+	# open waits; closing Settings triggers auto-resolution promptly.
+	screen = await _spawn_screen(Callable(), true)
+	for vid2 in ["v0", "v1", "v2", "v4"]:
+		await screen.request_dispatch(vid2)
+	screen.instant_animations = false
+	screen.animation_speed_scale = 4.0
+	screen.request_dispatch("v5")
+	screen._handle_pointer(screen.overlay_view._hud_settings_center())
+	t.eq(screen.mode, UI.SETTINGS, "settings opens over active cascade")
+	var frames3: int = 0
+	while frames3 < 1400 and screen.mode == UI.SETTINGS and not Core.can_auto_finish(screen.level, screen.state):
+		await process_frame
+		frames3 += 1
+	t.check(Core.can_auto_finish(screen.level, screen.state), "auto-finish condition becomes true under modal")
+	for i in range(3):
+		await process_frame
+	t.eq(screen.mode, UI.SETTINGS, "modal remains open while auto-resolution is deferred")
+	t.eq(screen.auto_resolution_count, 0, "auto-resolution waits while modal is open")
+	screen._handle_pointer(screen.overlay_view._settings_close_center())
+	t.eq(screen.auto_resolution_count, 1, "closing modal triggers pending auto-resolution")
+	var frames4: int = 0
+	while frames4 < 1400 and screen.mode != UI.WON:
+		await process_frame
+		frames4 += 1
+	t.eq(screen.mode, UI.WON, "deferred modal auto-resolution resolves to WON")
+	_assert_visual_sync(screen, "deferred modal auto-resolution final")
+	await _free_screen(screen)
+
+	# Manual completion speedup: while blocked-feedback is active the player
+	# can manually dispatch every garage bus; when the last one parks (nothing
+	# left in garage or on approach), 3x animation speed activates without
+	# entering AUTO_FINISHING or incrementing auto_resolution_count.
+	screen = await _spawn_screen(Callable(), false, "", early_path)
+	screen.animation_speed_scale = 4.0
+	screen.request_dispatch("b")
+	t.check(screen._feedback_busy, "blocked tap starts feedback animation")
+	screen.request_dispatch("a")
+	t.eq(screen.auto_resolution_count, 0, "auto-resolution waits while blocked feedback is active")
+	t.eq(screen.state.action_count, 1, "first manual dispatch recorded")
+	screen.request_dispatch("b")
+	t.eq(screen.state.action_count, 2, "second manual dispatch recorded")
+	t.eq(screen.state.garage_mask, 0, "garage emptied manually")
+	t.check(not screen._completion_speedup_active, "completion speedup waits for last bus to park")
+	var frames5: int = 0
+	while frames5 < 1200 and not screen._completion_speedup_active and screen.mode != UI.WON:
+		await process_frame
+		frames5 += 1
+	t.check(screen._completion_speedup_active, "manual completion speedup activates when last bus parks")
+	t.check(screen.mode != UI.AUTO_FINISHING, "manual completion speedup does not enter AUTO_FINISHING")
+	t.eq(screen.auto_resolution_count, 0, "manual completion does not trigger auto-resolution")
+	t.check(is_equal_approx(screen._anim_speed(), 12.0), "manual completion applies 3x animation speed")
+	while frames5 < 1400 and screen.mode != UI.WON:
+		await process_frame
+		frames5 += 1
+	t.eq(screen.mode, UI.WON, "manual completion path reaches WON")
+	t.eq(screen.auto_resolution_count, 0, "manual win remains non-auto-resolved")
+	_assert_visual_sync(screen, "manual completion speedup final")
 	await _free_screen(screen)
 
 
