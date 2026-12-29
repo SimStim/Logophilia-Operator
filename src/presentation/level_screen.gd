@@ -63,6 +63,8 @@ const BOARDING_FLIGHT_SECONDS: float = 0.72
 const REFILL_FLIGHT_SECONDS: float = 0.48 / 1.5
 const QUEUE_SHIFT_SECONDS: float = 0.20 / 1.5
 const DEMO_HIGHLIGHT_SECONDS: float = 0.65
+## All bus motion animations run 25% faster (duration divided by 1.25).
+const BUS_ANIMATION_SPEEDUP: float = 1.25
 const AUTO_RESOLVE_SPEED_MULTIPLIER: float = 3.0
 
 var _dispatch_queue: Array = []  # kept empty; actions apply immediately (non-blocking workflow)
@@ -1660,7 +1662,7 @@ func _run_vehicle_dispatch_job(vid: String, idx: int) -> void:
 		var exit_distance: float = _garage_exit_travel_distance(vv, vec)
 		var out_pos: Vector2 = vv.position + vec * exit_distance
 		var exit_tween: Tween = _make_tween()
-		exit_tween.tween_property(vv, "position", out_pos, _garage_exit_duration(vv, vec, _anim_speed())).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		exit_tween.tween_property(vv, "position", out_pos, _garage_exit_duration(vv, vec, _bus_anim_speed())).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		await exit_tween.finished
 		if gen != _animation_generation:
 			return
@@ -1702,7 +1704,7 @@ func _run_vehicle_dispatch_job(vid: String, idx: int) -> void:
 	if not await _wait_for_lane_arrival(vid, gen):
 		return
 	_arrivals_in_flight += 1
-	var tscale: float = _anim_speed()
+	var tscale: float = _bus_anim_speed()
 	var lane_dist: float = max(1.0, start_center.distance_to(approach_center))
 	var lane_time: float = clampf(lane_dist / 1040.0, 0.09, 0.36) / tscale
 	var lane_tween: Tween = _make_tween()
@@ -1770,7 +1772,7 @@ func _run_vehicle_departure_job(vid: String, _cycle: int) -> void:
 	var back_dir := Vector2(cos(deg_to_rad(45.0)), sin(deg_to_rad(45.0)))
 	var reverse_dist: float = max(0.0, (lane_y - center.y) / max(0.001, back_dir.y))
 	var lane_center: Vector2 = center + back_dir * reverse_dist
-	var tscale: float = _anim_speed()
+	var tscale: float = _bus_anim_speed()
 	var rev_time: float = clampf(reverse_dist / 840.0, 0.08, 0.25) / tscale
 	var turn_time: float = 0.09 / tscale
 	var out_center := Vector2(-vv.size.x * 0.85 - 40.0, lane_center.y)
@@ -2376,7 +2378,7 @@ func _play_blocked_bump(vehicle_id: String) -> void:
 	if instant_animations:
 		_feedback_busy = false
 		return
-	var tscale: float = _anim_speed()
+	var tscale: float = _bus_anim_speed()
 	var move_time: float = clampf(bump_dist / 420.0, 0.08, 0.35) / tscale
 	# Phase 1: the tapped bus drives forward to exact contact. The blocker must
 	# stay still until it is actually bumped.
@@ -2428,7 +2430,7 @@ func _play_parking_full(vehicle_id: String) -> void:
 		return
 	var base_pos: Vector2 = vv.position
 	var nudge: Vector2 = Vector2(0.0, -22.0)
-	var tscale2: float = _anim_speed()
+	var tscale2: float = _bus_anim_speed()
 	var tween: Tween = _make_tween()
 	tween.tween_property(vv, "position", base_pos + nudge, 0.08 / tscale2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(vv, "position", base_pos, 0.12 / tscale2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -2523,6 +2525,10 @@ func _anim_speed() -> float:
 	if mode == UI.AUTO_FINISHING:
 		speed *= AUTO_RESOLVE_SPEED_MULTIPLIER
 	return maxf(0.05, speed)
+
+
+func _bus_anim_speed() -> float:
+	return _anim_speed() * BUS_ANIMATION_SPEEDUP
 
 
 func _wait(seconds: float) -> void:

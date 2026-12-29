@@ -11,6 +11,11 @@ const REFILL_FLIGHT_SECONDS: float = 0.48 / 1.5
 ## Temporary tourist-only animation slowdown (buses keep their own pacing).
 ## 2.0 = half speed (duration doubled); set back to 1.0 to restore.
 const TOURIST_ANIMATION_SLOWDOWN: float = 2.0
+## Tourist token flights run 25% faster (duration divided by 1.25).
+const TOURIST_ANIMATION_SPEEDUP: float = 1.25
+## Temporary visual pacing pause after a WA slot is emptied; event execution
+## waits briefly while animations/rendering keep running. Set to 0.0 to restore.
+const WA_SLOT_EMPTY_PAUSE_SECONDS: float = 0.08
 
 var screen: Control = null
 var board_view: Control = null
@@ -75,8 +80,11 @@ func _drain() -> void:
 	var gen: int = _gen
 	while not _event_queue.is_empty() and gen == _gen:
 		var ev: Dictionary = _event_queue.pop_front()
-		_handle_event(ev, gen)
-	_draining = false
+		await _handle_event(ev, gen)
+		if gen != _gen:
+			return
+	if gen == _gen:
+		_draining = false
 
 
 func _handle_event(ev: Dictionary, gen: int) -> void:
@@ -86,32 +94,41 @@ func _handle_event(ev: Dictionary, gen: int) -> void:
 	match ev_type:
 		"bus_arrived":
 			var effects: Array = model.bus_arrived(str(ev.get("vehicle_id", "")))
-			_apply_transition(effects)
+			await _apply_transition(effects, gen)
 		"feed_landed":
 			var effects2: Array = model.tourist_reached_wa(
 				int(ev.get("slot", -1)),
 				str(ev.get("color", "")),
 				int(ev.get("feed_index", -1))
 			)
-			_apply_transition(effects2)
+			await _apply_transition(effects2, gen)
 		"tourist_reached_bus":
 			var effects3: Array = model.tourist_reached_bus(str(ev.get("vehicle_id", "")))
-			_apply_transition(effects3)
+			await _apply_transition(effects3, gen)
 
 
-func _apply_transition(effects: Array) -> void:
+func _apply_transition(effects: Array, gen: int) -> void:
+	if gen != _gen:
+		return
 	if screen != null:
 		screen._on_boarding_model_updated(effects)
-	_process_effects(effects)
+	await _process_effects(effects, gen)
 
 
-func _process_effects(effects: Array) -> void:
+func _process_effects(effects: Array, gen: int) -> void:
 	for raw_eff in effects:
+		if gen != _gen:
+			return
 		var eff: Dictionary = raw_eff
 		var eff_type: String = str(eff.get("type", ""))
 		match eff_type:
 			"wa_to_bus":
 				_process_wa_to_bus(eff)
+				var pause: float = _wa_slot_empty_pause()
+				if pause > 0.0 and is_inside_tree():
+					await get_tree().create_timer(pause).timeout
+					if gen != _gen:
+						return
 			"feed_to_wa":
 				_process_feed_to_wa(eff)
 			"departure_requested":
@@ -121,6 +138,17 @@ func _process_effects(effects: Array) -> void:
 					screen._on_boarding_departure_requested(eff)
 			_:
 				pass
+
+
+func _wa_slot_empty_pause() -> float:
+	if WA_SLOT_EMPTY_PAUSE_SECONDS <= 0.0:
+		return 0.0
+	if screen != null and screen.instant_animations:
+		return 0.0
+	var tscale: float = 1.0
+	if screen != null:
+		tscale = maxf(0.05, screen._anim_speed())
+	return WA_SLOT_EMPTY_PAUSE_SECONDS / tscale
 
 
 func _process_wa_to_bus(eff: Dictionary) -> void:
@@ -201,7 +229,7 @@ func _spawn_token_flight(from: Vector2, to: Vector2, diameter: float, color: Str
 	token.size = Vector2(diameter, diameter)
 	token.position = from
 	board_view.add_child(token)
-	var tscale: float = maxf(0.05, screen._anim_speed())
+	var tscale: float = maxf(0.05, screen._anim_speed()) * TOURIST_ANIMATION_SPEEDUP
 	var move_time: float = base_seconds * TOURIST_ANIMATION_SLOWDOWN / tscale
 	var tw: Tween = screen._make_tween()
 	tw.set_parallel(true)
