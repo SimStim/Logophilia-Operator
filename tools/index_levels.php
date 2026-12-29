@@ -8,30 +8,20 @@ declare(strict_types=1);
  *
  * Levels are sorted easiest -> hardest, split into five balanced quantile
  * buckets (common/uncommon/rare/epic/legendary), renumbered sequentially as
- * level-0001.json ..., and pack manifests + campaign specs are updated.
+ * level-0001.json ..., and pack manifests are updated.
  *
  * Renumbering changes level IDs/filenames, but local save records and future
  * leaderboard entries are keyed by canonical gameplay contentHash (excluding
  * id/title/tier), so surviving levels keep their progress/scores. Deleted
  * levels' records stay in saves/leaderboards as inert frozen entries.
- * Note: campaign specs for deleted levels must be pruned manually.
  *
  * Usage:
  *   php tools/index_levels.php [--dry-run]
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const TIER_WAITING_SLOT_RANGES = [
-    'common' => [10, 14],
-    'uncommon' => [12, 18],
-    'rare' => [16, 22],
-    'epic' => [20, 26],
-    'legendary' => [24, 30],
-];
-
 $root = dirname(__DIR__);
 $levelsDir = $root . '/data/levels';
-$specsPath = $root . '/tools/campaign_specs.json';
 $packPaths = [
     $root . '/data/packs/free.json',
     $root . '/data/packs/paid.json',
@@ -234,29 +224,6 @@ foreach ($packDocs as $packEntry) {
     }
     $pack['levels'] = $newLevels;
     file_put_contents($packPath, pretty_json_2($pack));
-}
-
-// Keep campaign spec pointers aligned with the renumbered level ids/tiers.
-if (is_file($specsPath)) {
-    $specsDoc = json_decode((string)file_get_contents($specsPath), true, 512, JSON_THROW_ON_ERROR);
-    if (is_array($specsDoc) && isset($specsDoc['levels']) && is_array($specsDoc['levels'])) {
-        foreach ($specsDoc['levels'] as &$spec) {
-            if (!is_array($spec)) {
-                continue;
-            }
-            $specId = (string)($spec['id'] ?? '');
-            if (isset($oldToNew[$specId])) {
-                $newTier = $oldToNew[$specId]['newTier'];
-                $spec['id'] = $oldToNew[$specId]['newId'];
-                $spec['tier'] = $newTier;
-                if (isset(TIER_WAITING_SLOT_RANGES[$newTier])) {
-                    $spec['waitingSlots'] = TIER_WAITING_SLOT_RANGES[$newTier];
-                }
-            }
-        }
-        unset($spec);
-        file_put_contents($specsPath, pretty_json_2($specsDoc));
-    }
 }
 
 echo "Indexed $n level(s). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";

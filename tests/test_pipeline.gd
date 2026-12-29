@@ -1,6 +1,6 @@
 extends RefCounted
-## M4 pipeline/verification tests: generator budget/target rejection, proof
-## writing, corrupt/missing witness or hash rejection, campaign spec coverage.
+## Offline pipeline/verification tests: generator budget/target rejection,
+## proof writing, corrupt/missing witness or hash rejection, pack coverage.
 
 const LevelPipeline = preload("res://tools/level_pipeline.gd")
 const Validator = preload("res://src/core/validator.gd")
@@ -8,14 +8,39 @@ const LevelPack = preload("res://src/app/level_pack.gd")
 const ContentBounds = preload("res://src/core/content_bounds.gd")
 const BoardingModel = preload("res://src/core/boarding_model.gd")
 
-const SPECS_PATH: String = "res://tools/campaign_specs.json"
-
-
-static func _load_campaign_specs() -> Array:
-	var parser := JSON.new()
-	if parser.parse(FileAccess.get_file_as_string(SPECS_PATH)) != OK:
-		return []
-	return (parser.data as Dictionary).get("levels", [])
+const TEST_SPEC: Dictionary = {
+	"id": "pipeline-test",
+	"title": "Pipeline Test",
+	"tier": "uncommon",
+	"colors": ["red", "blue"],
+	"vehicles": [
+		{"type": "car", "color": "red"},
+		{"type": "car", "color": "blue"},
+		{"type": "car", "color": "red"},
+		{"type": "car", "color": "blue"},
+		{"type": "car", "color": "red"},
+		{"type": "car", "color": "blue"},
+		{"type": "car", "color": "red"},
+		{"type": "car", "color": "blue"},
+	],
+	"feed": {"strategy": "round_robin", "queues": 1, "split": "chunks", "pattern": [0]},
+	"waitingSlots": [12, 18],
+	"parkingBays": 4,
+	"garage": {"width": 1000, "height": 700},
+	"layout": {"max_attempts": 40, "placement_attempts": 220},
+	"seed": 11,
+	"max_seeds": 1,
+	"target": {
+		"maxInitialUnblocked": 4,
+		"minDistinctAngles": 5,
+		"minDispatchesBeforeAllUnblocked": 4,
+		"maxReachableStates": 500,
+		"maxLosingStates": 0,
+		"maxTrapStates": 0,
+		"maxSolutions": 2000,
+		"minSolutions": 1,
+	},
+}
 
 
 static func _cleanup(path: String) -> void:
@@ -42,11 +67,10 @@ static func run(t) -> void:
 	t.begin("pipeline")
 	var caps: Dictionary = LevelPipeline.load_capacities()
 	t.check(not caps.is_empty(), "pipeline loads frozen vehicle types")
-	var specs: Array = _load_campaign_specs()
-	t.check(specs.size() >= 1, "campaign spec file has generator specs")
+	var specs: Array = [TEST_SPEC]
 	for raw_spec in specs:
 		var spec: Dictionary = raw_spec
-		t.check(str(spec.get("id", "")) != "", "campaign spec has an id")
+		t.check(str(spec.get("id", "")) != "", "generator test spec has an id")
 		t.check(not spec.has("geometry"), "level spec uses individual placement (no grouped geometry): %s" % str(spec.get("id", "")))
 
 	# Over-budget candidate rejected before full solving.
@@ -76,7 +100,7 @@ static func run(t) -> void:
 
 	# Generate one candidate and write/verify a temporary proof file, then corrupt it.
 	var cand: Dictionary = LevelPipeline.generate_candidate(first_spec, {"capacities": caps, "max_seeds": 2})
-	t.check(bool(cand.get("ok", false)), "first campaign spec candidate generates")
+	t.check(bool(cand.get("ok", false)), "pipeline test spec candidate generates")
 	if bool(cand.get("ok", false)):
 		var tmp_path: String = "user://test_pipeline_%d.json" % OS.get_process_id()
 		_cleanup(tmp_path)

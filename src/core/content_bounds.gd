@@ -14,7 +14,7 @@ const PARKING_BAYS_MAX: int = 7
 ## Per-tier exact-solver search budget (reachable canonical states). Generator
 ## rejects over-budget candidates before solving; validator enforces it on
 ## shipped levels. Larger 20-30 vehicle candidates need the fallback strategy
-## documented in docs/M4_MEASUREMENTS.md rather than these on-device budgets.
+## documented in docs/M5_MEASUREMENTS.md rather than these on-device budgets.
 const TIER_MAX_REACHABLE_STATES: Dictionary = {
 	"common": 500,
 	"uncommon": 3000,

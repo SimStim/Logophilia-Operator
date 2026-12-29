@@ -1,5 +1,5 @@
 extends RefCounted
-## Milestone 3 calibration/app-meta tests: phone aspect layouts, two-row
+## Calibration/app-meta tests: phone aspect layouts, terminal
 ## parking, dense garage readability, frozen vehicle types/content bounds and
 ## pack manifests.
 

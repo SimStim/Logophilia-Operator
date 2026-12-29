@@ -1,6 +1,6 @@
 # Operator — Level Data Format v2
 
-**Status:** `schemaVersion = 2` tied to `rulesVersion = 2` (2026-12-25 oriented arbitrary-angle revision; format frozen in Milestone 3 on 2026-12-25; unchanged through Milestone 5; post-M5 parallel sweep-cycle workflow regenerated solver proofs/metrics/witnesses without changing gameplay fields or the schema; post-M5 wrap-up 2026-12-26 renumbered/redistributed the campaign to 25 verified levels `level-0001.json`…`level-0025.json` and raised the waiting-slot content bound; subsequent 2026-12-26 template iteration raised the global bound to W 2–30 and switched campaign template specs to overlapping per-tier `waitingSlots` ranges across 10–30 sampled deterministically per seed; post-M5 polish session clarified the core boarding cycle phases (waiting sweep → departures → separate refill sweep; final states/schema unchanged), added Light/Dark/C=64/ZX Spectrum themes, accessibility font sizing, JetBrains Mono Latin-1 font, and final CRT/terminal assets; runtime event-driven boarding overhaul 2026-12-28 changes runtime matching to the SQ/WA model without changing the level schema, contentHash fields or stored solver metadata). Shipped levels are immutable data files; the game never generates or edits levels at runtime. Validated levels live under `data/levels/`, indexed by `data/packs/free.json` and `data/packs/paid.json` in five balanced ARPG difficulty tiers — Common, Uncommon, Rare, Epic, Legendary (5 levels each, assigned by sorting `baseScore` via `tools/index_levels.php`). Two added playtest levels use 10 and 16 waiting slots. Content bands: `waitingSlots` 2–30 (UI splits >14 into two rows inside the same row height; new template ranges are common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30), `parkingBays` 4–7; vehicle capacities: car 4, minibus 8, coaster 12, long bus 16, double-decker 24. M5's single-row 45° terminal is presentation-only (`parkingBays` remains abstract interchangeable bays with no schema change); its approach lane height is 137.5 logical px (widest bus width 110 + 25%) with platform zone unchanged and a compact 5.5%-height waiting row.
+**Status:** `schemaVersion = 2`, `rulesVersion = 2` (provisional for the event-driven boarding revision). Format unchanged; runtime/core boarding uses the event-driven SQ/WA transition (`BoardingModel`), and existing shipped solver proofs are stale pending re-solving. Levels live under `data/levels/`, indexed by `data/packs/free.json` and `paid.json` in five balanced ARPG tiers Common/Uncommon/Rare/Epic/Legendary; current campaign has 200 levels (`level-0001`…`level-0200`, 40 per tier). Content bands: `waitingSlots` 2–30 (UI splits >14 into two rows inside the same height; generator ranges common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30), `parkingBays` 4–7; capacities car 4, minibus 8, coaster 12, long bus 16, double-decker 24. Single-row 45° terminal/lane/waiting row are presentation-only.
 
 ---
 
@@ -18,12 +18,12 @@
 ## 2. File locations and naming
 
 - Levels live under `data/levels/<id>.json`.
-- IDs are lowercase kebab-case and stable; the current campaign uses sequential generic IDs `level-0001`…`level-0025` (difficulty is stored in `tier`, not encoded in filenames).
-- Level packs are ordered manifests under `data/packs/<pack>.json`: currently `free.json` (base pack) and `paid.json` (marked `paidOnly`, superset of free levels). Free and paid editions use different pack manifests, not different level formats. Shared `src/app/level_pack.gd` discovers manifests dynamically; free exports physically omit the paid manifest and future `data/levels/paid/**` files.
-- Vehicle type definitions live in `data/vehicle_types.json` (art + capacity class: frozen M3 trial types car, minibus, coaster, long bus and double-decker).
+- IDs are lowercase kebab-case and stable; the current campaign uses sequential generic IDs `level-0001`…`level-0200` (difficulty is stored in `tier`, not encoded in filenames).
+- Level packs are ordered manifests under `data/packs/<pack>.json`: currently `free.json` (base pack) and `paid.json` (marked `paidOnly`, superset of free levels). Free and paid editions use different pack manifests, not different level formats. Shared `src/app/level_pack.gd` discovers manifests dynamically; free exports physically omit the paid manifest and any paid-only level files.
+- Vehicle type definitions live in `data/vehicle_types.json` (art + capacity class: frozen types car, minibus, coaster, long bus and double-decker).
 - Offline placement helper: `tools/layout_generator.gd` procedurally places vehicle footprints at arbitrary integer angles, checks non-overlap/bounds, derives `exitPaths` and filters for the peeling invariant. Generated or manually edited poses still pass the normal validator and solver.
-- Content tooling: `tools/generate_levels.gd`/`tools/level_pipeline.gd` + `tools/campaign_specs.json` generate and solve campaign candidates; PHP `tools/create_levels.php` wraps the Godot generator/solver to create unique solver-verified `level-XXXX.json` files (rejecting duplicate `contentHash`), and `tools/index_levels.php` re-indexes all levels by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renames IDs/files and updates pack manifests/campaign specs (saves/leaderboards follow `contentHash`, so surviving levels keep records; removed levels' records stay frozen/inert).
-- Active theme tokens live in `src/themes/default_palette.gd` (Light Pearled Ivory / Dark Bright Cobalt / System; default System) and map logical colour IDs to display colours/shapes without changing level data. `data/themes/<theme-id>/` remains reserved for future full alternate themes (post-v1).
+- Content tooling: `tools/generate_levels.php` + persistent `tools/rules_bridge.gd` sample candidates from `tools/generator_ranges.json`, build/solve them with `tools/level_pipeline.gd`/`layout_generator.gd` and the canonical core rules/solver; `tools/index_levels.php` re-indexes all levels by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renames IDs/files and updates pack manifests (saves/leaderboards follow `contentHash`, so surviving levels keep records; removed levels' records stay frozen/inert).
+- Active theme tokens live in `src/themes/default_palette.gd` (System, Light Pearled Ivory, Dark Bright Cobalt, C=64 exact Pepto, ZX Spectrum exact palette; default System) and map logical colour IDs to display colours/shapes without changing level data.
 
 ---
 
@@ -113,9 +113,9 @@ Metrics keys (written by tooling; the validator requires every key below to be p
 
 `metrics` may grow in later schema versions; unknown extra keys are allowed.
 
-### 3.4 `data/vehicle_types.json` (frozen in Milestone 3)
+### 3.4 `data/vehicle_types.json` (frozen)
 
-Milestone 3 froze the trial capacity table (schema unchanged):
+Frozen capacity table (schema unchanged):
 
 ```json
 {
@@ -145,7 +145,7 @@ The validator loads this table and requires each vehicle's `type` to exist and i
 | `paidOnly` | bool | Optional; true only on paid-edition manifests. |
 | `levels` | string[] | Ordered level IDs; each must resolve to `data/levels/<id>.json`. |
 
-Free artifacts bundle only `data/packs/free.json`; paid artifacts also bundle `data/packs/paid.json`. Both currently index the same 25 verified levels (`level-0001`…`level-0025`) as the shared campaign base; later paid-only packs can be added under `data/levels/paid/**`. Paid build-isolation placeholder fields live only in the paid manifest/isolated `src/paid/**` tree and are scanned out of free artifacts by `tools/scan_artifact.py`.
+Free artifacts bundle only `data/packs/free.json`; paid artifacts also bundle `data/packs/paid.json`. Both currently index the same 200 levels (`level-0001`…`level-0200`) as the shared campaign base; later paid-only level files can be added under a paid pack. Paid build-isolation placeholder fields live only in the paid manifest/isolated `src/paid/**` tree and are scanned out of free artifacts by `tools/scan_artifact.py`.
 
 ### 3.6 `contentHash` canonicalisation
 
@@ -164,7 +164,7 @@ Free artifacts bundle only `data/packs/free.json`; paid artifacts also bundle `d
 
 ## 4. Illustrative example
 
-This tiny hand-checked example is an illustrative schema/rules v2 level (the original M1/M2 laned prototype files were removed from the shipping set in M4 finalization; this JSON remains only as a format illustration), generated with `tools/update_level_proof.gd` and checked by `tools/validate_levels.gd`.
+This tiny hand-checked example is an illustrative schema/rules v2 level, generated with `tools/update_level_proof.gd` and checked by `tools/validate_levels.gd`.
 
 ```json
 {
@@ -313,12 +313,12 @@ Feed produced by the example: `red, red, blue, blue, red, red, green, green, red
 - Totals: 16 seats, 16 tourists; red 8/8, blue 4/4, green 4/4.
 - Garage: four cars in a vertical lane at angle `270°` (up), centers `y = 130, 360, 590, 820`, length `200`, width `80`, in a `1000×1000` garage. `v0`'s forward corridor is clear; `v1` is blocked by `v0`, `v2` by `v0` and `v1`, and `v3` by `v0`, `v1` and `v2`. Only `v0` is initially unblocked, so the only legal dispatch order is `v0, v1, v2, v3`. Once dispatched, a car leaves the garage set and no longer blocks remaining garage vehicles even while parked.
 - Initial waiting row: `red, red, blue`.
-- The stored example witness/proof was authored under the prior binding-priority rules; current core/solver/runtime use the event-driven SQ/WA model and may pair same-colour tourists differently, so existing shipped proofs need re-solving (schema/data unchanged):
+- The example witness/proof is illustrative of the event-driven SQ/WA transition (existing shipped level proofs still need re-solving; schema/data unchanged):
   - During `v2`'s dispatch, `v1` (blue, older) boards a blue tourist produced by a refill, fills and departs before the cascade ends.
-  - During `v3`'s dispatch (historical prior-rule replay), `v3` and the already-parked `v2` were both eligible with 2 remaining seats; the old tie went to older `v2`, then fewest-remaining finished `v2`. Under the current SQ FIFO model, older `v2` seats are served first as well in this example; see GAME_RULES §4 and IMPLEMENTATION_PLAN D-075/D-076.
+  - During `v3`'s dispatch, `v3` and the already-parked `v2` are both eligible; SQ FIFO serves older `v2` seats first, `v2` fills/departs, then `v3` finishes and departs. See GAME_RULES §4.
 - **Auto-finish in real UI play:** after `v2`'s cascade completes, `v0` and `v1` are gone from the garage and only unblocked `v3` remains with free parking space. The game stops the timer and automatically sends `v3` (overlapped exit animation), then plays the final cascade to a win. The stored witness remains the full four-dispatch sequence for solver validation.
 - The initial state does **not** satisfy auto-finish (three of four vehicles are blocked), so the example is valid.
-- The original M2 laned prototype levels were removed from shipping in M4 finalization; test fixtures under `tests/fixtures/` retain the old gameplay graphs for unit/UI coverage using individually placed rotated poses.
+- Unit/UI test fixtures under `tests/fixtures/` cover synthetic gameplay layouts using individually placed rotated poses.
 
 ---
 
@@ -332,7 +332,7 @@ Feed produced by the example: `red, red, blue, blue, red, red, green, green, red
 - `colors` has no duplicates; every colour used by a tourist or vehicle is listed and used at least once on both sides.
 - `feed.pattern` is non-empty; every index is in range; all queues are non-empty; feed stream length `N >= waitingSlots`.
 - `waitingSlots` in content band 2–30; `parkingBays` in content band 4–7. The validator enforces these content bounds by default; synthetic unit-test fixtures may pass `{"enforce_content_bounds": false}`. Per-tier template guidance in `src/core/content_bounds.gd` uses the ARPG tier keys common/uncommon/rare/epic/legendary with overlapping `waitingSlots` ranges across 10–30 (common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30); the validator enforces the global bands while the pipeline samples the template range deterministically per seed.
-- Tier reachable-state solver budgets are enforced by the validator/generator (`ContentBounds.TIER_MAX_REACHABLE_STATES`): common 500, uncommon 3,000, rare 12,000, epic 40,000, legendary 60,000. Over-budget levels are rejected offline and in CI; see `docs/M4_MEASUREMENTS.md` for scale ceilings.
+- Tier reachable-state solver budgets are enforced by the validator/generator (`ContentBounds.TIER_MAX_REACHABLE_STATES`): common 500, uncommon 3,000, rare 12,000, epic 40,000, legendary 60,000. Over-budget levels are rejected offline and in CI.
 - Vehicle IDs are unique; capacities are positive and match the type table.
 - Every vehicle has a `pose` with integer `x`, `y`, `angle` in `0..359`, and positive integer `length`/`width`.
 - Each rotated footprint lies inside the garage rectangle; distinct footprints do not overlap or touch (separating-axis test on oriented rectangles).

@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless presentation flow tests for Milestone 2.
+## Headless presentation flow tests.
 ## Usage: godot --headless --path . --script res://tests/run_ui_tests.gd
 ## Verifies UI state machine, input lock, feedback, auto-finish, loss overlay,
 ## timer pause/resume, Back confirm, restart and visual/core consistency over
