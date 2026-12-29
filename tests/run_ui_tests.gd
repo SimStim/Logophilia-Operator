@@ -1017,6 +1017,15 @@ func _test_i18n_and_language_flag() -> void:
 	t.check(I18n.license_text("godot").contains("Permission is hereby granted"), "Spanish Godot license keeps official MIT text")
 	t.eq(FrankQuips.new(FrankQuips.DEFAULT_PATH, "de").quip_at(0), "Ich bin gerade etwas beschäftigt.", "German Frank quip loaded")
 	t.eq(FrankQuips.new(FrankQuips.DEFAULT_PATH, "es").quip_at(0), "Estoy algo ocupado.", "Spanish Frank quip loaded")
+	I18n.apply_language("pt")
+	t.eq(I18n.t("Theme"), "Tema", "Portuguese Theme translation")
+	t.eq(I18n.t("Close"), "Fechar", "Portuguese Close translation")
+	t.eq(I18n.t("Next level"), "Próximo nível", "Portuguese Next level translation")
+	t.eq(I18n.flag_name("pt"), "brazil", "Portuguese flag is Brazil")
+	t.eq(I18n.language_label("pt"), "Português (Brasil)", "Portuguese language label")
+	t.check(I18n.license_text("other").contains("A música de Idoru Toei é usada com permissão."), "Portuguese music license translated")
+	t.check(I18n.license_text("godot").contains("Permission is hereby granted"), "Portuguese Godot license keeps official MIT text")
+	t.eq(FrankQuips.new(FrankQuips.DEFAULT_PATH, "pt").quip_at(0), "Estou meio ocupado.", "Portuguese Frank quip loaded")
 	I18n.apply_language("en")
 
 	var save_path: String = "user://operator_ui_i18n_%d.json" % OS.get_process_id()
@@ -2043,7 +2052,21 @@ func _test_audio_and_coverage() -> void:
 	t.check(not ticker.display_node().visible, "CRT ticker display hidden after finishing")
 	ticker._process(1.0)
 	t.check(not ticker.active and ticker.current_text() == "", "CRT ticker does not replay after finishing")
+	# New level resumes an active ticker at its previous horizontal position;
+	# a finished ticker does not restart for the same song.
+	ticker.start_track("track-09")
+	ticker._process(0.05)
+	var continued_x: float = ticker.scroll_x()
+	var ticker_next = CrtTicker.new()
+	root.add_child(ticker_next)
+	ticker_next.set_geometry(Vector2(640.0, 320.0))
+	t.check(ticker_next.resume_track("track-09"), "new level resumes active ticker track")
+	t.check(is_equal_approx(ticker_next.scroll_x(), continued_x), "new level ticker continues from previous horizontal position")
+	ticker_next.stop()
+	t.check(not ticker_next.resume_track("track-09"), "finished ticker does not resume on next level")
+	t.check(ticker_next.was_track_finished("track-09"), "finished ticker state recorded per song")
 	ticker.queue_free()
+	ticker_next.queue_free()
 	# Bus taps take priority over the next-song symbol when their hit areas overlap.
 	var icon_center: Vector2 = screen.board_view.next_song_rect().get_center()
 	var v0_view: Control = screen._vehicle_views["v0"]

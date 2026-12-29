@@ -8,7 +8,7 @@ Offline level-generation pipeline, validation/reporting tools and release script
 
 ```sh
 GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
-  php tools/generate_levels.php --count=10 --out-dir=data/levels --attempts=100
+  php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/paid
 ```
 
 Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
@@ -23,38 +23,38 @@ Generated levels use schema/rules v2 and solver metadata: `witness` (vehicle IDs
 php tools/index_levels.php [--dry-run]
 ```
 
-`index_levels.php` reads every `data/levels/*.json`, requires `solver.winnable = true`, computes:
+`index_levels.php` reads every paid-pool level in `data/levels/paid/*.json`, requires `solver.winnable = true`, computes:
 
 ```text
 baseScore = 1000 + floor((2000 * losingStates + winningStates) / (2 * winningStates))
 ```
 
-It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers sequentially as `level-0001.json`…. Without `--dry-run` it rewrites each level's `id`/`tier` and updates `data/packs/free.json` + `data/packs/paid.json` (newly generated levels not yet covered are added in new order). `--dry-run` prints mapping/tier distribution without changes.
+It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. It writes the free edition set (every 10th indexed level starting at `level-0001`: `level-0001`, `level-0011`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). `--dry-run` prints mapping/tier/free selection without changes.
 
 **Caution:** renumbering changes IDs/filenames; saves/leaderboard records follow canonical gameplay `contentHash` (excludes id/title/tier), so surviving levels retain progress/scores and removed levels remain frozen orphans. Run `--dry-run` first.
 
 ## Validation, solving and reports
 
 ```sh
-# Validate all data/levels/**/*.json + pack manifests (structure, geometry, peeling, bounds, hash, proof replay, solver checks)
+# Validate levels/pack manifests (final campaign content; temporary dev levels are not CI-gated)
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd
-"$GODOT" --headless --path . --script res://tools/validate_levels.gd -- data/levels/level-0001.json
+"$GODOT" --headless --path . --script res://tools/validate_levels.gd -- data/levels/paid/level-0001.json
 
 # Recompute and store contentHash + solver proof for a level (does not edit gameplay fields)
-"$GODOT" --headless --path . --script res://tools/update_level_proof.gd -- data/levels/level-0001.json
+"$GODOT" --headless --path . --script res://tools/update_level_proof.gd -- data/levels/paid/level-0001.json
 
 # Solve a level and print proof/metrics/next winning action
-"$GODOT" --headless --path . --script res://tools/solve_level.gd -- data/levels/level-0006.json
+"$GODOT" --headless --path . --script res://tools/solve_level.gd -- data/levels/paid/level-0006.json
 
 # Replay a stored witness through runtime Core.apply_action
-"$GODOT" --headless --path . --script res://tools/replay_witness.gd -- data/levels/level-0006.json
+"$GODOT" --headless --path . --script res://tools/replay_witness.gd -- data/levels/paid/level-0006.json
 
 # Layout calibration / difficulty reports
 "$GODOT" --headless --path . --script res://tools/layout_calibration.gd
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Current proof state:** runtime/core boarding is the event-driven SQ/WA model; `Rules`/solver/validator/generator use the same transition. Existing shipped level proofs/solutions were produced under the earlier sweep-cycle rules and are stale — run `update_level_proof.gd` across levels and `index_levels.php` after re-solving. Newly generated levels with `generate_levels.php` have current-rule proofs.
+**Current proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. All current `data/levels/` files are temporary development content (free every 10th / paid all) to be replaced when the generator is locked down; their stored proofs are not re-solved or CI-gated. Newly generated levels with `generate_levels.php` include current-rule proofs.
 
 ## Remote music API config
 
@@ -62,7 +62,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 
 ## Release/build scripts
 
-- `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing.
-- `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports, scans artifact isolation, copies R8 mapping beside AAB.
-- `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free isolation and forbidden packaged music.
-- `tools/ci_checks.sh` — full gate: core/UI tests, recursive validator, free/paid PCK dry-run exports + scans (no Android templates required).
+- `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing. Free presets select `data/packs/free.json` + `data/levels/free/**` (excluding paid), paid presets select `data/packs/paid.json` + `data/levels/paid/**` (excluding free).
+- `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports the flavor's selected level set, scans artifact isolation, copies R8 mapping beside AAB.
+- `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free level-set/code isolation (free forbids `data/levels/paid/`, paid requires it) and forbidden packaged music.
+- `tools/ci_checks.sh` — CI gate: core/UI tests, free/paid PCK dry-run exports + scans (no temporary-level validator gate, no Android templates required).

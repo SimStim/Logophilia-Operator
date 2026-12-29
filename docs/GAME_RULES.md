@@ -1,8 +1,8 @@
 # Operator — Game Rules v2
 
-**Status:** `rulesVersion = 2`, `schemaVersion = 2` (provisional for the event-driven boarding model). Runtime/core boarding uses the SQ/WA/feed model described in §4; `Rules`, solver, validator and generator share that transition. Existing shipped level proofs were generated under earlier boarding rules and must be re-solved before validator verification; all other rules (feed, outcomes, auto-finish, loss handling, Vault/Frank, scoring) are current.
+**Status:** `rulesVersion = 2`, `schemaVersion = 2` (provisional for the event-driven boarding model and FIFO approach lane). Runtime/core boarding uses the SQ/WA/feed model and approach FIFO described in §3–§4; `Rules`, solver, validator and generator share that transition. The current `data/levels/` files are temporary development content; their stored proofs are not a CI gate, and the final campaign will be generated and proven under the locked rules/generator before release.
 
-These rules are the single source of truth for the game, the solver, the level validator and the level generator. Any change to a rule after implementation starts requires a new `rulesVersion` and a full re-solve and re-verification of every level. The runtime event-driven `BoardingModel` is the current game and core implementation: `Rules` reconstructs a quiescent model from `GameState`, solver/validator/generator use the same transition, and presentation replays the resulting events. Existing shipped level proofs must be re-solved/re-verified after this rule revision (provisionally still `rulesVersion = 2`).
+These rules are the single source of truth for the game, the solver, the level validator and the level generator. Any change to a rule locks a new `rulesVersion`; final campaign levels are generated and proven under the locked version (temporary development levels are replaced rather than re-solved). The runtime event-driven `BoardingModel` is the current game and core implementation: `Rules` reconstructs a quiescent model from `GameState`, solver/validator/generator use the same transition, and presentation replays the resulting events.
 
 ---
 
@@ -25,12 +25,13 @@ These rules are the single source of truth for the game, the solver, the level v
 | **Blocker** | A remaining garage vehicle whose oriented footprint intersects another vehicle's forward swept corridor, making that corridor impassable. Arbitrarily many blockers may lie in one corridor. |
 | **Unblocked** | A garage vehicle whose forward corridor contains no remaining blocker. |
 | **Parking bay** | One space in the parking area. It can hold one parked vehicle of any size. |
-| **Parked vehicle** | A dispatched vehicle that has not yet filled. |
+| **Parked vehicle** | A dispatched vehicle occupying a parking bay that has not yet filled. |
+| **Approach lane / approach FIFO** | Ordered queue of dispatched vehicles that have left the garage but are waiting for a parking bay. Approach vehicles occupy no bay, announce no seats and have no boarding state. |
 | **Departed vehicle** | A full vehicle that has permanently left the game. |
-| **Dispatch** | The player's only action: sending one unblocked vehicle from the garage to a free parking bay. |
-| **Cascade** | The complete automatic boarding/refill/departure resolution triggered by a dispatch. |
+| **Dispatch** | The player's only action: sending one unblocked vehicle out of the garage. If a parking bay is free it is assigned/parks immediately; otherwise it joins the FIFO approach lane. |
+| **Cascade** | The complete automatic boarding/refill/departure resolution triggered by a dispatch or parking arrival. |
 | **Remaining seats** | `capacity - onboard` for a parked vehicle. |
-| **Auto-finish** | A shortcut triggered when every remaining move is guaranteed to win: all remaining garage vehicles are unblocked and fit in free parking bays. The game sends them all itself. |
+| **Auto-finish** | A shortcut triggered when every remaining move is guaranteed to win: all remaining garage vehicles are unblocked and fit in free parking bays (with the approach lane empty). The game sends them all itself. |
 
 ---
 
@@ -85,22 +86,20 @@ Every valid level must satisfy all of the following:
 
 ## 3. The player action: dispatch
 
-The player may dispatch a garage vehicle if and only if:
-
-1. The vehicle is **unblocked** (its forward exit corridor has no remaining blockers), and
-2. At least one parking bay is free.
+The player may dispatch a garage vehicle if and only if it is **unblocked** (its forward exit corridor has no remaining blockers). A free parking bay is **not** required to dispatch.
 
 A legal dispatch does the following:
 
-1. The vehicle leaves the garage along its clear forward corridor, driving straight ahead at its facing angle out of the garage camera viewport. The garage is a separate location/viewport from the tourist waiting and parking area; there is no fixed exit gate or target spot in the garage. The route after leaving the camera view is not shown; the vehicle reappears in orderly fashion in the parking area (presentation uses a fixed side, e.g. entering from the right, then parking neatly).
-2. It enters the active parking set as the newest dispatched vehicle (zero tourists onboard, counting against parking capacity). It occupies any free bay; bays are interchangeable. Visually a free bay is selected deterministically; if no bay is currently vacant, the approaching bus waits without a locked bay before entering the lane; whenever any platform becomes vacant, waiting approaches are re-evaluated FIFO and the first bus in line is assigned that newly vacant slot.
-3. Only when the bus actually arrives at its parking platform does it announce all vacant seats to the seat queue and begin boarding (section 4).
-4. Boarding proceeds through synchronous atomic event transitions; animation completions feed events back to the model.
-5. The next state/outcome (section 6) is evaluated when the board settles; terminal overlays wait for active visual animations to finish.
+1. The vehicle leaves the garage immediately along its clear forward corridor, driving straight ahead at its facing angle out of the garage camera viewport. It is removed from the garage mask and therefore immediately stops blocking vehicles behind it. The garage is a separate location/viewport from the tourist waiting and parking area; there is no fixed exit gate or target spot in the garage. The route after leaving the camera view is not shown.
+2. If a parking bay is free, the vehicle is assigned a bay and becomes parked (bays are interchangeable; presentation drives it from a fixed side/right lane onto the platform). If no bay is free, the vehicle joins the **FIFO approach lane** with no locked bay. Approach vehicles are undeparted but do not occupy a parking bay, are not in the parked set, announce no seats and do not change boarding/feed state.
+3. Whenever a bay becomes free (a full parked bus requests departure), the first vehicle in the approach FIFO is promoted to that bay, occupies parking, and begins its visual arrival. Presentation drives queued buses in FIFO order through the single-occupancy lane; an approaching bus with a bay has lane priority over departures.
+4. Only when a bus actually arrives at its parking platform does it announce all vacant seats to the seat queue and begin boarding (section 4). Until then it has zero onboard/seat effects.
+5. Boarding proceeds through synchronous atomic event transitions; animation completions feed events back to the model.
+6. The next state/outcome (section 6) is evaluated when the board settles; terminal overlays wait for active visual animations to finish. Approach-queue waiting is checked at idle once other animations/boarding settle.
 
-A blocked vehicle or a dispatch when parking is full is not a legal action and does not change game state or start the timer. It still produces short presentation-only feedback (section 4.4).
+A blocked vehicle is not a legal action and does not change game state or start the timer. It still produces short presentation-only feedback (section 4.4). Dispatching an unblocked vehicle when parking is full is legal and queues it in the approach lane; there is no parking-full rejection.
 
-The first legal dispatch starts the level timer. The timer runs until the level reaches a terminal outcome (win, auto-finish trigger, immediate deadlock loss or early doom loss).
+The first legal dispatch (including a dispatch into the approach lane) starts the level timer. The timer runs until the level reaches a terminal outcome (win, auto-finish trigger, immediate deadlock loss or early doom loss).
 
 There is no separate core "load", "unload", recall or undo action. The optional Frank hint meta feature (section 12) does not change this: it only highlights a legal garage vehicle for the player to tap; it never dispatches or auto-plays.
 
@@ -108,11 +107,12 @@ There is no separate core "load", "unload", recall or undo action. The optional 
 
 ## 4. Boarding cascade
 
-Runtime boarding is event-driven and concurrent. A pure deterministic state model (`src/core/boarding_model.gd`) owns three structures:
+Runtime boarding is event-driven and concurrent. A pure deterministic state model (`src/core/boarding_model.gd`) owns four structures:
 
 - **Waiting area (WA):** the fixed array of waiting slots.
 - **Seat queue (SQ):** a flat FIFO array of seats announced by arrived buses. Each SQ entry has a colour, a stable bus id (never a bay number) and a `claimed` flag. An unclaimed entry is vacant.
 - **Feed (F):** the fixed feed stream plus cursor.
+- **Approach FIFO:** ordered list of dispatched vehicles waiting for a bay; they have no onboard/seat/feed state until promoted and arrived.
 
 All model transitions are synchronous and atomic; animation completion is reported back as an event (no matching decision depends on frame timing or float durations). The presentation director queues events FIFO and starts animations; it never chooses matches.
 
@@ -122,7 +122,7 @@ All model transitions are synchronous and atomic; animation completion is report
 2. **Slot send → feed request:** when a WA slot is emptied by either a SQ match or a landed feed tourist that immediately matched, atomically request the next feed tourist: advance the feed cursor and reserve the next tourist/queue source; the slot stays visibly empty until the feed token animation lands. If no feed tourist remains, the slot stays empty. A slot only requests feed on an occupied→empty transition.
 3. **Feed landing:** when a feed→WA animation completes, fill the WA slot with that tourist and immediately check the SQ for the first unclaimed matching seat (left-to-right). If found: claim it, empty the WA slot, start the tourist→bus animation, and request the next feed tourist for the slot in the same transition. Otherwise the tourist stays in the WA slot.
 4. **Tourist reaches bus:** when a tourist→bus animation completes, remove any claimed SQ entry belonging to that bus (order among claimed seats of the same bus is irrelevant), increment the bus's onboard count and forget the tourist. If no SQ entries for that bus remain (bus full), enqueue the bus for departure. A bus that is not full stays parked.
-5. **Departure queue:** a full bus enters the existing departure queue and obeys the approach-priority lane handoff: an approaching bus with an available bay has priority; a bus without a free bay waits before entering the lane, and a departure proceeds only when the lane is free of active/waiting approaches and other departures. A departing bus frees its platform bay for the first waiting approach FIFO.
+5. **Departure queue and approach promotion:** a full bus enters the existing departure queue and obeys the approach-priority lane handoff: an approaching bus with an available bay has priority; a bus without a free bay waits before entering the lane, and a departure proceeds only when the lane is free of active/waiting approaches and other departures. A departing bus frees its platform bay; the first vehicle in the FIFO approach lane is promoted to that bay and, on actual arrival, announces its seats like any other arriving bus.
 
 Matching order is deterministic by array order: SQ entries are served FIFO (oldest bus arrivals first), and WA slots are scanned left-to-right.
 
@@ -136,7 +136,8 @@ A cycle/cascade ends when there are no occupied WA slots that can match an uncla
 - A refilled tourist can immediately claim an older unclaimed seat and empty its slot again, requesting another feed tourist.
 - Waiting a long time does not make a parked bus leave. Only filling every seat makes it leave.
 - Parking a second bus of a colour while an earlier one still waits is legal; SQ FIFO serves the older bus's seats first.
-- Win requires all vehicles departed; because total seats per colour equal tourists per colour and every generated seat eventually matches a tourist, all parked buses eventually fill once all feed/WA tourists are routed; parking capacity and dispatch order still determine whether the player can reach that point.
+- Win requires all vehicles departed; because total seats per colour equal tourists per colour and every generated seat eventually matches a tourist, all parked buses eventually fill once all feed/WA tourists are routed; parking capacity, approach FIFO order and dispatch order still determine whether the player can reach that point.
+- Approach vehicles are counted separately from `parked`: `is_won()` requires garage, parked and approach all empty; `parked-size` capacity checks ignore approach vehicles until promotion. A stuck state with approach buses waiting behind full parking can deadlock/doom when no bay can free.
 
 Example: bus A (red, 4 seats) arrives with waiting slots `[red, blue]`. A announces four red seats; SQ left-to-right pairs the first red seat with the red slot, clears that slot and immediately requests the next feed tourist (say blue) while the tourist flies to A. When the blue refill lands, it checks SQ for a blue seat; if bus B (blue) has arrived in the meantime, it claims B's first blue seat and starts flying to B, and the slot immediately requests another feed tourist. When tourists reach their buses, claimed seats are removed; a bus with no remaining SQ seats queues for departure.
 
@@ -145,18 +146,18 @@ Example: bus A (red, 4 seats) arrives with waiting slots `[red, blue]`. A announ
 - All model transitions are synchronous/atomic and never await; animation completions are delivered as events in a FIFO queue. The same model transitions over the accumulated event stream always yield the same final state regardless of animation speed/frame rate.
 - Presentation runs multiple tourist token flights (WA→bus and feed→WA) concurrently using fresh Tween-driven token nodes. Vertical feed queues are not animated: when a feed request removes a queue's front tourist, the displayed queue immediately shifts down one step (the next tourist takes the front position as the leaving token starts its flight). The display cursor is aligned to the feed request before capturing the source front, so the front token is always the one flying to the WA slot and source tokens never start off-screen from pending-depth offsets.
 - Only motion of the same bus is chained (garage exit → lane arrival/park → later departure), and the shared terminal drive lane is single-occupancy (approaching buses priority; departures wait until lane clear). Different buses/slots run concurrently.
-- **Arrival trigger:** boarding starts only when a dispatched bus finishes parking; a bus with no vacant bay waits unassigned in the approach queue before entering the lane. Dynamic bay handoff after departures is unchanged.
+- **Arrival trigger:** boarding starts only when a dispatched bus finishes parking; a bus with no vacant bay waits in the FIFO approach lane before entering the lane. Dynamic bay handoff after departures is unchanged; a queued approach bus never changes owned boarding/feed state until promoted and arrived.
 - **Modal/timer behavior:** opening Settings, About, leave-confirm or Vault-confirm no longer freezes animations or the timer. An active cascade continues animating and the timer keeps running while the modal is open; once the board is steady idle under a modal the timer pauses, and resumes when the modal closes.
-- Taps during animations/feedback apply immediately against the latest model snapshot; duplicate/already-dispatched, blocked or parking-full taps are rejected with presentation-only feedback.
-- Terminal outcomes: win is recognized when the last bus queues departure (timer stops then); deadlock/early-doom are evaluated at steady idle after animations settle; overlays appear only after active visual jobs finish. Auto-resolution starts as soon as `can_auto_finish` holds (checked on dispatch and bay-freeing departure, with steady-idle fallback; deferred by modals/demo/feedback).
-- Tourist token flight timings: base boarding 0.72s, refill flight 0.32s; currently temporarily slowed 2× (`TOURIST_ANIMATION_SLOWDOWN = 2.0`: 1.44s/0.64s) for inspection. Vertical feed queues have no animation (immediate one-step shift on request). Buses keep their existing pacing; auto-resolution 3×.
+- Taps during animations/feedback apply immediately against the latest model snapshot; duplicate/already-dispatched or blocked taps are rejected with presentation-only feedback. Full parking does not reject an unblocked dispatch; it enters the approach FIFO.
+- Terminal outcomes: win is recognized when the last bus queues departure (timer stops then) and requires the approach FIFO empty; deadlock/early-doom are evaluated at steady idle after animations settle (approach-waiting jobs do not count as active visual jobs); overlays appear only after active visual jobs finish. Auto-resolution starts as soon as `can_auto_finish` holds (checked on dispatch and bay-freeing departure, with steady-idle fallback; deferred by modals/demo/feedback; requires empty approach and enough free bays).
+- Tourist token flight timings: base boarding 0.72s, refill flight 0.32s; currently temporarily slowed 2× (`TOURIST_ANIMATION_SLOWDOWN = 2.0`: 1.44s/0.64s) for inspection, with 25% animation speedup on tourist flights and all bus motion animations (`TOURIST_ANIMATION_SPEEDUP` / `BUS_ANIMATION_SPEEDUP = 1.25`). Vertical feed queues have no animation (immediate one-step shift on request). Auto-resolution and manual-completion speedup use 2×. The WA-slot empty pacing pause is 80 ms at normal speed.
 
-### 4.4 Blocked-tap and rejection feedback
+### 4.4 Blocked-tap feedback
 
-When the player taps a vehicle that cannot be dispatched, the presentation layer gives immediate visual feedback without changing the board or starting the timer:
+When the player taps a blocked vehicle, the presentation layer gives immediate visual feedback without changing the board or starting the timer:
 
 - **Blocked vehicle:** the tapped vehicle moves forward along its facing angle until it reaches contact with the nearest blocking vehicle in its forward corridor (the blocker stays still during the approach), then at contact the blocker shakes/vibrates while the tapped vehicle backs off to its garage spot. The contact/nearest blocker is read from the core; the bump animation is presentation-only. **M5 presentation decision:** every vehicle's forward direction is communicated by its top-down vehicle art — a large dark front windshield/cab glass, front mirrors/headlights/destination board at the front, and a darker rear engine deck with louvres/exhaust/tail lights at the back — rather than a chevron. There are **no persistent blocked/unblocked markers or outlines**; players discover blocking by experimentation/bumper-car taps. Core still computes unblocked legality exactly. (Call Frank's temporary pulsing hint highlight is a separate on-demand hint, not a state marker.)
-- **Parking full:** a different short cue shows that parking is the problem (for example the vehicle nudges toward the full parking area while the terminal/platforms shake). It must be distinguishable from the blocked-vehicle bump.
+- Full parking is not a rejection: tapping an unblocked bus while all bays are occupied dispatches it into the FIFO approach lane (no parking-full warning cue).
 - Feedback is non-blocking presentation-only: it never triggers a cascade, changes state, or affects the timer, and other legal bus taps can still be accepted while it plays. Repeated blocked taps while feedback is already active do not change state.
 
 ---
@@ -171,7 +172,8 @@ When the player taps a vehicle that cannot be dispatched, the presentation layer
 - The waiting row is a compact horizontal row (5.5% of screen height) over the terminal-indoors background; slots themselves are borderless (no background or border boxes) so tourists sit directly on the artwork. Above 14 waiting slots (content bound W 2–30), positions are split across two rows inside the same vertical waiting-row height (odd second row centered) rather than growing vertically.
 - The HUD never shows exact tourist counts, seat counts, queue lengths or bus counts. Levels never contain decoy vehicles. Level cards in the explorer may show tourist/bus totals as selection metadata outside play.
 - **Icon-driven intent:** the in-play interface uses icons, numbers and visual feedback with short English text where it clarifies actions/warnings and consistent brand typography (JetBrains Mono Regular for headings/navigation/labels and body/quips/score text, OFL license available in About → Licenses). Active theme defaults to System (follows phone dark/light setting); Settings offers System, Light (Pearled Ivory), Dark (Bright Cobalt), C=64 (exact Pepto Commodore 64 palette: basic blue background `#352879`, light-blue border `#6C5EB5`, exact palette accents) and ZX Spectrum (exact palette: black ink on bright white `#FFFFFF`, palette accents). Retro themes use only exact palette hex values without shading, lightening or alpha blending. Settings also includes an accessibility Font size slider with five TeX-like levels (Tiny 0.694, Small 0.83, Normal 1.0, Large 1.2, Huge 1.44) applied through a universal scale and saved as `fontScale`. Reading rules is taught by tutorial levels and an idle-triggered auto-playing demo mode (section 6.6), plus the Vault/Frank meta features (section 12). The level explorer groups levels into five colour-coded ARPG difficulty tabs (Common, Uncommon, Rare, Epic, Legendary), shows a vertically scrollable card grid (drag/wheel/scrollbar) that automatically selects the tier and scrolls the next playable level into view when opened or when a tier is selected, displays solved check + score, lock/vault emblems and tourist/bus counts, and keeps vaulted levels visible but non-selectable. Selecting a level shows an animated spinner over that card until the board is ready (no separate loading screen); all modals (Settings, About, License popover, leave/Vault confirms) close on a tap outside the panel.
-- **Text policy:** short text is used alongside icons/numbers where it clarifies controls or warnings (Vault/license/confirm/settings labels, About credits). UI text is localized in English, German and Spanish; the centered top-bar flag on Home/explorer/Vault shows the active language (USA = English, Germany = German, Bolivia = Spanish) and opens a modal to choose among the three options, persisted as the `language` setting; the level board has no flag and keeps Restart centered between Levels and About. English remains the default/fallback and source lookup key; non-legal UI strings live in `data/i18n/ui_strings.json`. The localized “Better Call Frank” billboard headline and Frank's angry-bunny quips (section 12.2) live in `data/i18n/frank_quips.json` with `en`/`de`/`es` fields. About separates “Godot License” (Godot Engine MIT + icon attribution; official localized Godot docs keep the MIT legal text verbatim in English) from “Other Licenses” (music and JetBrains Mono font, translated into German/Spanish) in `data/i18n/licenses.json`; URLs in license pages are underlined/accent-coloured, tappable and open through Android's default handler via `OS.shell_open`. Store/platform text is outside the game rules.
+- **Text policy:** short text is used alongside icons/numbers where it clarifies controls or warnings (Vault/license/confirm/settings labels, About credits). UI text is localized in English, German, Spanish and Brazilian Portuguese (`pt`); the centered top-bar flag on Home/explorer/Vault shows the active language (USA = English, Germany = German, Bolivia = Spanish, Brazil = Brazilian Portuguese) and opens a modal to choose among the four options, persisted as the `language` setting; the level board has no flag and keeps Restart centered between Levels and About. English remains the default/fallback and source lookup key; non-legal UI strings live in `data/i18n/ui_strings.json`. The localized “Better Call Frank” billboard headline and Frank's angry-bunny quips (section 12.2) live in `data/i18n/frank_quips.json` with `en`/`de`/`es`/`pt` fields. About separates “Godot License” (Godot Engine MIT + icon attribution; official localized Godot docs keep the MIT legal text verbatim in English) from “Other Licenses” (music and JetBrains Mono font, translated into German/Spanish/Portuguese) in `data/i18n/licenses.json`; URLs in license pages are underlined/accent-coloured, tappable and open through Android's default handler via `OS.shell_open`. Store/platform text is outside the game rules.
+- **CRT now-playing ticker:** on the level board a single-line scrolling ticker shows the current song title once per song. It continues from its previous horizontal position when a new level opens while the ticker is still running; if it has already finished scrolling it does not restart on subsequent levels for that same song. If playback starts on a view without a ticker, entering a level starts it once.
 - **Feedback explains blocks:** tapping a blocked vehicle uses section 4.4 so the player can see which vehicle is in the way without text.
 
 ---
@@ -189,15 +191,16 @@ After the cascade ends, the following checks are applied in order:
 
 **Win:** all vehicles have departed.
 
-Because per-colour vehicle capacity equals per-colour tourist count, this is equivalent to the whole board being empty: waiting row empty, queue feed exhausted, parking empty, garage empty.
+Because per-colour vehicle capacity equals per-colour tourist count, this is equivalent to the whole board being empty: waiting row empty, queue feed exhausted, parking empty, garage empty, approach FIFO empty.
 
 ### 6.2 Auto-finish (obvious-win shortcut)
 
 At rest after a cascade, if the level is not yet won and:
 
 1. at least one vehicle remains in the garage,
-2. **every** remaining garage vehicle is unblocked, and
-3. the number of free parking bays is at least the number of vehicles remaining in the garage,
+2. **every** remaining garage vehicle is unblocked,
+3. the approach FIFO is empty, and
+4. the number of free parking bays is at least the number of vehicles remaining in the garage,
 
 then the position is an **auto-finish** state.
 
@@ -207,8 +210,8 @@ Behaviour:
 
 - **Immediate auto-resolution:** when a manual dispatch or a bay-freeing departure makes `can_auto_finish` true, auto-resolution starts immediately even while previous arrivals/boarding/departures are still animating (subject to blocked-feedback, modal and demo guards; a modal close or feedback end re-checks). Steady-idle evaluation remains as a fallback.
 - When auto-resolution starts, the timer stops immediately; time spent watching the auto-finish animation does not count.
-- The game automatically sends every remaining garage vehicle to parking at the same time (overlapped animation), lets the boarding cascade play out, and declares a **Win**. No further player input is required once auto-resolution starts (AUTO_FINISHING locks gameplay input). Auto-resolution uses a dedicated 3× animation speed multiplier for all its tweens/waits (including active tweens at trigger) so the process remains followable but brisk; this does not change the score (timer already stopped at trigger).
-- **Manual completion speedup:** if the player manually sends every garage vehicle (possible, for example, while blocked-feedback suppresses auto-resolution), then as soon as the last vehicle parks and nothing remains in the garage or on approach, the remaining cascade animations run at 3× speed without entering AUTO_FINISHING or changing the timer rule; the run resolves normally (win/loss) when the cascade finishes.
+- The game automatically sends every remaining garage vehicle to parking at the same time (overlapped animation), lets the boarding cascade play out, and declares a **Win**. No further player input is required once auto-resolution starts (AUTO_FINISHING locks gameplay input). Auto-resolution uses a dedicated 2× animation speed multiplier for all its tweens/waits (including active tweens at trigger) so the process remains followable but brisk; this does not change the score (timer already stopped at trigger).
+- **Manual completion speedup:** if the player manually sends every garage vehicle (possible, for example, while blocked-feedback suppresses auto-resolution), then as soon as the last vehicle parks and nothing remains in the garage or on approach, the remaining cascade animations run at 2× speed without entering AUTO_FINISHING or changing the timer rule; the run resolves normally (win/loss) when the cascade finishes.
 - Auto-finish is a presentation/automation shortcut over legal dispatches, not a new player action or a different win condition.
 - An initial level state must not satisfy the auto-finish condition (section 2.2); levels must require at least one player decision.
 - The solver still treats the game with normal single dispatches; auto-finish only skips moves whose outcome is already forced. A solver witness may still list the full dispatch order for validation.
@@ -217,12 +220,9 @@ Behaviour:
 
 **Immediate deadlock loss:** the level is not won and no legal dispatch exists.
 
-A legal dispatch exists if and only if the garage has an unblocked vehicle and at least one parking bay is free. Therefore immediate deadlock occurs when:
+A legal dispatch exists if and only if the garage has an unblocked vehicle (parking fullness alone never blocks dispatch because unblocked buses can queue in the approach FIFO). Therefore immediate deadlock occurs at rest when no unblocked vehicle remains in the garage and no parked/approach bus can advance — including a full-parking state with unfinished/unmatched parked vehicles and no unblocked garage vehicle, or an empty garage with unfinished parked/approach vehicles.
 
-- parking is full at rest, or
-- no unblocked vehicle remains in the garage (including the case where the garage is empty but unfinished vehicles are still parked).
-
-At the end of a cascade, no parked vehicle is eligible to board. If parking is full at that point, no waiting tourist can board any parked vehicle. This is the primary deadlock case described in the game concept.
+At the end of a cascade, no parked vehicle is eligible to board. If parking is full at that point and no departure can free a bay, any approach vehicles remain stuck and no waiting tourist can board any parked vehicle; once the garage has no legal dispatch the position is deadlock.
 
 ### 6.4 Early doom loss
 
@@ -254,13 +254,13 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 - Only a win can produce a score.
 - A failed run (deadlock or early doom) produces no score and stops the timer.
 - The timer does not stop when the player merely pauses to think.
-- Auto-resolution stops the timer when it starts (immediately when the auto-finish condition becomes true), before its animation; the auto-finish animation never reduces the score. A manually dispatched complete garage uses the 3× animation speedup while the timer keeps running until win/loss (manual win/loss stops it at that outcome).
+- Auto-resolution stops the timer when it starts (immediately when the auto-finish condition becomes true), before its animation; the auto-finish animation never reduces the score. A manually dispatched complete garage uses the 2× animation speedup while the timer keeps running until win/loss (manual win/loss stops it at that outcome).
 
 ---
 
 ## 7. Garage, exit corridors and invariants
 
-- The garage is **exit-only**. A vehicle can only be dispatched to a free parking bay. It cannot move within the garage, move back to the garage, or be removed other than by dispatching it.
+- The garage is **exit-only**. A vehicle can only be dispatched forward out of the garage (to a free bay or into the FIFO approach lane if parking is full). It cannot move within the garage, move back to the garage, or be removed other than by dispatching it.
 - The garage is a separate location from the waiting/parking area, viewed like a camera feed. Vehicles are parked chaotically at arbitrary integer angles 0–359° with oriented rectangular footprints. They can only move forward along their facing angle (or return to their spot after a visual bump); there is no grid, steering, sideways movement or recall.
 - A vehicle's **exit corridor** is the straight swept path of its oriented footprint from its pose forward along its facing angle to the boundary of the garage viewport. Moving buses are blocked by other garage vehicles: any other remaining garage vehicle whose footprint intersects that swept corridor blocks it. Parked and departed vehicles never block garage vehicles.
 - A vehicle is **unblocked** if and only if its forward corridor has no remaining blockers. Removing vehicles can only clear corridors, never create new blockers; blocking is static and monotonic. A corridor may contain any number of blockers; the nearest blocker drives the visual bump animation.
@@ -276,7 +276,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 ### 8.1 Timer
 
 - Starts on the first legal dispatch (not on level load, setup animations or invalid taps).
-- Stops on win, auto-resolution start, immediate deadlock loss or early doom loss. Auto-resolution starts as soon as the auto-finish condition becomes true (dispatch or bay-freeing departure), stopping the timer then; if the player manually empties the garage without auto-resolution, the 3× animation speedup applies while the timer continues until the normal win/loss stopping point.
+- Stops on win, auto-resolution start, immediate deadlock loss or early doom loss. Auto-resolution starts as soon as the auto-finish condition becomes true (dispatch or bay-freeing departure), stopping the timer then; if the player manually empties the garage without auto-resolution, the 2× animation speedup applies while the timer continues until the normal win/loss stopping point.
 - Pauses while the app is backgrounded and while the back-button confirmation dialog is open.
 - Is never displayed as a countdown or running clock during play. Elapsed time is not shown on the result screen; only the time-loss penalty is displayed.
 - Auto-finish animation time is not counted.
@@ -304,7 +304,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 The scoring algorithm is finalized as follows and implemented in `src/app/scoring.gd` (`scoreVersion = 2`; rulesVersion is independent):
 
 - **Base score:** derived from the level's pre-calculated exact solver state graph:
-  - `ratio = losingStates / max(1, winningStates)` (from the stored exact solver metrics (re-solve existing level proofs after the event-driven boarding transition; formula unchanged))
+  - `ratio = losingStates / max(1, winningStates)` (from the stored exact solver metrics; final campaign proofs are generated under the locked rules — current temporary dev levels are not proof-gated in CI)
   - `baseScore = 1000 + round(1000 * ratio)`, rounded to the nearest integer (halves up).
   - Base score is fixed per level version and depends only on the offline proof, never on runtime search.
 - **Time adjustment (bounded deduction):**
@@ -358,7 +358,7 @@ A level is accepted into the game only if all checks pass under `rulesVersion`:
 - [ ] Every vehicle has a valid facing angle (0–359°), positive length/width, and an oriented footprint lying inside the garage rectangle; footprints do not overlap or touch.
 - [ ] `exitPaths` is the flat list of the exact garage vehicles whose footprints intersect the forward swept corridor; all references are valid, with no duplicates or self-references.
 - [ ] Peeling removes every vehicle; at least one vehicle is unblocked in the initial state.
-- [ ] The initial state does **not** satisfy the auto-finish condition.
+- [ ] The initial state does **not** satisfy the auto-finish condition (final campaign levels; current temporary dev levels may skip proof/CI gating).
 - [ ] Content bands are respected: `waitingSlots` in 2–30 and `parkingBays` in 4–7 (synthetic unit fixtures may opt out; shipped levels use the tier guidance in LEVEL_FORMAT; new template specs sample overlapping per-tier `waitingSlots` ranges across 10–30: common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). Vehicle types/capacities match the frozen `data/vehicle_types.json`.
 - [ ] Feed stream consumes every queue exactly once.
 - [ ] At least one winning solution exists; the stored witness replays to a win through the exact game rules.
@@ -385,7 +385,7 @@ These are planned app-layer features. They do not change the core gameplay `rule
 - Call Frank is advertised by an interactive roadside billboard in the upper queue area (localized headline “Better Call Frank”, original human-sized anthropomorphic bunny-in-a-suit artwork, star −10% cost cue; no top HUD button). It can be tapped while the board is READY.
 - The exact solver computes **one legal winning next move from the current state** (`Solver.next_winning_action`). Frank never auto-plays the level; he highlights the garage vehicle to tap with a temporary pulsing double-ring highlight (plus optional vibration; theme-safe shape/pulse, not hue-only) and leaves the tap to the player. Highlight/quip clear on the next input/dispatch/timeout.
 - If the current state has no winning move, Frank cannot help: return no highlight and do not charge a hint (the early-doom overlay still applies).
-- Each successful call raises Frank's real portrait (`frank-portrait.webp`) with a short localized quip from a rotating list, e.g. “I'm kinda busy.”, “You again?”, “You're lucky I'm between carrots.”. Quips live in `data/i18n/frank_quips.json` (current 7-quip set; English originals with German/Spanish fields). The quip bubble measures and wraps its text and grows its width/height responsively so longer localized quips are not clipped. The About page shows “Made with Godot”, the official Godot icon from the press kit, and vertically stacked “Godot License” (Godot Engine MIT license and CC BY 4.0 icon attribution) and “Other Licenses” (music and font) buttons above Close; each opens a scrollable popover. Top-bar icons are Vault / Levels / Restart / About / Settings on the level board (Restart centered, no flag) and Vault / Levels / Flag (centered) / About / Settings on Home/explorer/Vault.
+- Each successful call raises Frank's real portrait (`frank-portrait.webp`) with a short localized quip from a rotating list, e.g. “I'm kinda busy.”, “You again?”, “You're lucky I'm between carrots.”. Quips live in `data/i18n/frank_quips.json` (current 7-quip set; English originals with German/Spanish/Portuguese fields). The quip bubble measures and wraps its text and grows its width/height responsively so longer localized quips are not clipped. The About page shows “Made with Godot”, the official Godot icon from the press kit, and vertically stacked “Godot License” (Godot Engine MIT license and CC BY 4.0 icon attribution) and “Other Licenses” (music and font) buttons above Close; each opens a scrollable popover. Top-bar icons are Vault / Levels / Restart / About / Settings on the level board (Restart centered, no flag) and Vault / Levels / Flag (centered) / About / Settings on Home/explorer/Vault.
 - Each successful call applies a linear score penalty of 10% of the calculated clean level score (floored, e.g. 7356 → 735 per hint; cumulative penalty capped at 0) and marks the run as hint-assisted. Clean scores always rank above hinted scores on leaderboards; hinted scores never go below zero. Local saves keep clean/hinted bests separately and the headline best prefers clean.
 - Available in both editions; leaderboard separation matters in the paid edition. No level or core-rule changes; solver must expose a next-winning-action query. A hint call never dispatches, changes state or pauses the hidden timer.
 
