@@ -11,6 +11,7 @@ const BUS_PLATFORMS: Texture2D = preload("res://assets/bus-platforms.webp")
 const TERMINAL_INDOORS: Texture2D = preload("res://assets/terminal-indoors.webp")
 const GODOT_ICON: Texture2D = preload("res://assets/godot-icon.png")
 const LOGOPHILIA_LOGO: Texture2D = preload("res://assets/logophilia-logo.svg")
+const STAR: Texture2D = preload("res://assets/star.webp")
 
 
 static func draw_fit(canvas: CanvasItem, tex: Texture2D, target: Rect2, tint: Color = Color.WHITE) -> void:
@@ -35,3 +36,10 @@ static func draw_cover(canvas: CanvasItem, tex: Texture2D, target: Rect2, tint: 
 	var draw_size: Vector2 = tex_size * cover_scale
 	var draw_pos: Vector2 = target.position + (target.size - draw_size) * 0.5
 	canvas.draw_texture_rect(tex, Rect2(draw_pos, draw_size), false, tint)
+
+
+static func draw_star(canvas: CanvasItem, center: Vector2, radius: float, tint: Color = Color.WHITE) -> void:
+	if STAR == null or radius <= 0.0:
+		return
+	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	canvas.draw_texture_rect(STAR, rect, false, tint)

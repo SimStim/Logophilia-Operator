@@ -70,7 +70,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ### 6.1 Screen flow
 
-`app_root.tscn`/`app_root.gd` owns shared `SaveStore`, `LevelCatalog`, `Progression`; switches explorer/Vault/Home ↔ selected-card spinner → level screen. Persistent app header: title line (Logophilia logo + short edition name, Home target) above top menu row Vault / Levels / Restart (level only) / About / Settings. No on-screen Back button; Android Back/Escape/Levels handle leave/confirm rules. Backdrop tap closes modals; About shows Godot icon + scrollable licenses.
+`app_root.tscn`/`app_root.gd` owns shared `SaveStore`, `LevelCatalog`, `Progression`; switches explorer/Vault/Home ↔ selected-card spinner → level screen. Persistent app header: title line (Logophilia logo + short edition name, Home target) above top menu row Vault / Levels / Restart (level only) / About / Settings. Home has an encircled “?” under Press opening a 3-page swipeable/paged instructions modal (Specialists, Genres, untitled Frank/slogans page). No on-screen Back button; Android Back/Escape/Levels handle leave/confirm rules. Backdrop tap closes modals; About shows Godot icon + scrollable licenses.
 
 ### 6.2 Board and visual language
 
@@ -113,7 +113,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 10. Testing and quality
 
-- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,400 checks pass.
+- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,468 checks pass.
 - `tests/run_ui_tests.gd`: 7,870 checks currently pass (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests and free/paid PCK dry-run exports + artifact scans; temporary shipped levels are intentionally not validated/proof-gated in CI.
 - Manual QA checklist: fresh install/onboarding, Vault/Call Frank discoverability, demo usefulness, terminal/CRT/audio feel, themes/font scale, lifecycle/background/process death, small/large phones, physical device, signed release AAB Play Console upload.
@@ -126,7 +126,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 1. Lock down the generator and regenerate/generate the final campaign level sets (free every 10th / paid all) with fresh proofs; temporary dev levels will be replaced rather than re-solved.
 2. Expand/curate level campaign (50–100+ levels) with generator/playtests; balance tiers/packs.
-3. Physical-device QA/playtests, fix defects, finalize remaining placeholder art and store/legal assets.
+3. Next art pass (higher-fidelity car sprites, final level backgrounds, CRT/window shader), physical-device QA/playtests, fix defects, finalize HUD/UI icon/chrome polish and store/legal assets.
 4. Play Console internal/closed testing of signed AABs; finalize release.
 
 **Milestone 7 — post-launch (optional):** paid online leaderboards (custom server-validated backend), additional themes/content, PC/Steam build via GodotSteam.

@@ -3,17 +3,24 @@ extends "res://src/presentation/level_select_view.gd"
 ## the persistent header bar. Reuses the level-select header/settings/input
 ## machinery; Android Back opens an Exit game / Close confirmation modal.
 
-const AssetArt = preload("res://src/presentation/asset_art.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
+const EditorArt = preload("res://src/presentation/editor_art.gd")
+const GenreArt = preload("res://src/presentation/genre_art.gd")
 
 const HOME_TAGLINE: String = "A publisher's nightmare"
 const HOME_PLAY_LABEL: String = "Press > on Tape"
+const INSTRUCTIONS_PAGE_COUNT: int = 3
 
 signal play_requested
 signal levels_requested
 signal exit_requested
 
 var exit_confirm_open: bool = false
+var instructions_open: bool = false
+var instructions_page: int = 0
+var _instructions_pointer_down: bool = false
+var _instructions_drag_start: Vector2 = Vector2.ZERO
+var _instructions_drag_current: Vector2 = Vector2.ZERO
 
 
 static func home_title() -> String:
@@ -96,7 +103,10 @@ func _draw() -> void:
 		draw_string(title_font,
 			Vector2(start_x + prefix_size.x + gap + glyph_w + gap, baseline_y),
 			suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
-	if exit_confirm_open:
+	_draw_home_help_button()
+	if instructions_open:
+		_draw_instructions()
+	elif exit_confirm_open:
 		_draw_exit_confirm()
 
 
@@ -174,6 +184,9 @@ func _draw_text_button(rect: Rect2, label: String) -> void:
 func _on_back_action() -> void:
 	if _handle_settings_back():
 		return
+	if instructions_open:
+		_close_instructions()
+		return
 	if exit_confirm_open:
 		exit_confirm_open = false
 		queue_redraw()
@@ -183,6 +196,9 @@ func _on_back_action() -> void:
 
 
 func _handle_modal_pointer(_pos: Vector2) -> bool:
+	if instructions_open:
+		_handle_instructions_pointer(_pos)
+		return true
 	if not exit_confirm_open:
 		return false
 	var action: String = _exit_action_at(_pos)
@@ -197,6 +213,8 @@ func _handle_modal_pointer(_pos: Vector2) -> bool:
 
 
 func button_at(pos: Vector2) -> String:
+	if instructions_open:
+		return _instructions_button_at(pos)
 	if exit_confirm_open:
 		return _exit_action_at(pos)
 	return super.button_at(pos)
@@ -205,6 +223,9 @@ func button_at(pos: Vector2) -> String:
 func _extra_button_at(pos: Vector2) -> String:
 	if _home_play_rect().has_point(pos):
 		return "home_play"
+	var help_center: Vector2 = _home_help_center()
+	if pos.distance_to(help_center) <= _home_help_radius() * 1.25:
+		return "home_help"
 	return ""
 
 
@@ -212,11 +233,458 @@ func _handle_extra_button(button: String, _pos: Vector2) -> bool:
 	if button == "home_play":
 		play_requested.emit()
 		return true
+	if button == "home_help":
+		_open_instructions()
+		return true
 	return false
 
 
 func _activate_levels_button() -> void:
 	levels_requested.emit()
+
+
+func _process(delta: float) -> void:
+	if instructions_open or exit_confirm_open:
+		_reset_idle()
+		return
+	super._process(delta)
+
+
+func _input(event: InputEvent) -> void:
+	if not instructions_open:
+		super._input(event)
+		return
+	_reset_idle()
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_instructions_pointer_down = true
+				_instructions_drag_start = mb.position
+				_instructions_drag_current = mb.position
+			elif _instructions_pointer_down:
+				_instructions_pointer_down = false
+				_finish_instructions_pointer(mb.position)
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event
+		if _instructions_pointer_down and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_instructions_drag_current = mm.position
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed:
+			_instructions_pointer_down = true
+			_instructions_drag_start = st.position
+			_instructions_drag_current = st.position
+		elif _instructions_pointer_down:
+			_instructions_pointer_down = false
+			_finish_instructions_pointer(st.position)
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if _instructions_pointer_down:
+			_instructions_drag_current = sd.position
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventKey:
+		var key: InputEventKey = event
+		if key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.is_action_pressed("ui_cancel")):
+			_close_instructions()
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+
+
+func _finish_instructions_pointer(pos: Vector2) -> void:
+	var delta: Vector2 = pos - _instructions_drag_start
+	var swipe_threshold: float = maxf(48.0, size.x * 0.08)
+	if absf(delta.x) >= swipe_threshold and absf(delta.x) > absf(delta.y) * 1.2:
+		if delta.x < 0.0:
+			_set_instructions_page(instructions_page + 1)
+		else:
+			_set_instructions_page(instructions_page - 1)
+		return
+	if delta.length() <= 16.0:
+		_handle_instructions_pointer(pos)
+
+
+func _home_help_radius() -> float:
+	var m: Dictionary = _metrics()
+	return clampf(float(m["w"]) * 0.040, 22.0, 30.0)
+
+
+func _home_help_center() -> Vector2:
+	var play_rect: Rect2 = _home_play_rect()
+	var m: Dictionary = _metrics()
+	var h: float = float(m["h"])
+	var r: float = _home_help_radius()
+	var gap: float = clampf(h * 0.026, 18.0, 38.0)
+	return Vector2(play_rect.get_center().x, play_rect.end.y + gap + r)
+
+
+func _draw_home_help_button() -> void:
+	var center: Vector2 = _home_help_center()
+	var radius: float = _home_help_radius()
+	draw_circle(center, radius, Palette.alpha(Palette.PANEL_LIGHT, 0.95))
+	draw_arc(center, radius, 0.0, TAU, 40, Palette.WHITE, 2.5, true)
+	var font: Font = Fonts.heading()
+	if font != null:
+		var label: String = "?"
+		var font_size: int = int(clampf(radius * 1.4, 26.0, 44.0))
+		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var baseline: float = Fonts.centered_baseline(font, font_size, center.y)
+		draw_string(font, Vector2(center.x - ts.x * 0.5, baseline),
+			label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+
+
+func _open_instructions() -> void:
+	instructions_open = true
+	instructions_page = 0
+	exit_confirm_open = false
+	_instructions_pointer_down = false
+	_reset_idle()
+	queue_redraw()
+
+
+func _close_instructions() -> void:
+	instructions_open = false
+	_instructions_pointer_down = false
+	_reset_idle()
+	queue_redraw()
+
+
+func _set_instructions_page(page: int) -> void:
+	var next_page: int = clampi(page, 0, INSTRUCTIONS_PAGE_COUNT - 1)
+	if next_page == instructions_page:
+		return
+	instructions_page = next_page
+	queue_redraw()
+
+
+func _handle_instructions_pointer(pos: Vector2) -> void:
+	var action: String = _instructions_button_at(pos)
+	match action:
+		"instructions_close":
+			_close_instructions()
+			return
+		"instructions_prev":
+			_set_instructions_page(instructions_page - 1)
+			return
+		"instructions_next":
+			_set_instructions_page(instructions_page + 1)
+			return
+	if action.begins_with("instructions_page_"):
+		_set_instructions_page(int(action.trim_prefix("instructions_page_")))
+		return
+	if not _instructions_panel_rect().has_point(pos):
+		_close_instructions()
+
+
+func _instructions_panel_rect() -> Rect2:
+	var m: Dictionary = _metrics()
+	var w: float = maxf(1.0, size.x)
+	var h: float = maxf(1.0, size.y)
+	var margin: float = float(m["margin"])
+	return Rect2(margin, margin, w - margin * 2.0, h - margin * 2.0)
+
+
+func _instructions_title_height(panel: Rect2) -> float:
+	return clampf(panel.size.y * 0.10, 64.0, 112.0)
+
+
+func _instructions_footer_height(panel: Rect2) -> float:
+	return clampf(panel.size.y * 0.15, 104.0, 150.0)
+
+
+func _instructions_pad(panel: Rect2) -> float:
+	return clampf(panel.size.x * 0.05, 20.0, 34.0)
+
+
+func _instructions_content_rect() -> Rect2:
+	var panel: Rect2 = _instructions_panel_rect()
+	var pad: float = _instructions_pad(panel)
+	var title_h: float = _instructions_title_height(panel)
+	var footer_h: float = _instructions_footer_height(panel)
+	return Rect2(
+		panel.position.x + pad,
+		panel.position.y + title_h,
+		panel.size.x - pad * 2.0,
+		maxf(1.0, panel.size.y - title_h - footer_h)
+	)
+
+
+func _instructions_content_rect_no_title() -> Rect2:
+	var panel: Rect2 = _instructions_panel_rect()
+	var pad: float = _instructions_pad(panel)
+	var footer_h: float = _instructions_footer_height(panel)
+	var top_pad: float = clampf(panel.size.y * 0.040, 24.0, 44.0)
+	return Rect2(
+		panel.position.x + pad,
+		panel.position.y + top_pad,
+		panel.size.x - pad * 2.0,
+		maxf(1.0, panel.size.y - top_pad - footer_h)
+	)
+
+
+func _instructions_footer_rect() -> Rect2:
+	var panel: Rect2 = _instructions_panel_rect()
+	var pad: float = _instructions_pad(panel)
+	var footer_h: float = _instructions_footer_height(panel)
+	return Rect2(
+		panel.position.x + pad,
+		panel.end.y - footer_h,
+		panel.size.x - pad * 2.0,
+		footer_h
+	)
+
+
+func _instructions_footer_rects() -> Dictionary:
+	var panel: Rect2 = _instructions_panel_rect()
+	var footer: Rect2 = _instructions_footer_rect()
+	var btn_h: float = clampf(footer.size.y * 0.38, 40.0, 56.0)
+	var btn_w: float = clampf(footer.size.x * 0.20, 100.0, 156.0)
+	var top_y: float = footer.position.y + clampf(footer.size.y * 0.02, 2.0, 8.0)
+	var prev_rect := Rect2(footer.position.x, top_y, btn_w, btn_h)
+	var next_rect := Rect2(footer.end.x - btn_w, top_y, btn_w, btn_h)
+	var close_w: float = clampf(footer.size.x * 0.42, 180.0, 320.0)
+	var close_bottom_pad: float = clampf(panel.size.y * 0.024, 14.0, 24.0)
+	var close_y: float = footer.end.y - btn_h - close_bottom_pad
+	var close_rect := Rect2(footer.get_center().x - close_w * 0.5, close_y, close_w, btn_h)
+	var dot_r: float = clampf(footer.size.y * 0.065, 6.0, 9.0)
+	var spacing: float = clampf(footer.size.x * 0.07, 28.0, 48.0)
+	var dot_y: float = top_y + btn_h * 0.5
+	var dots: Array = []
+	for i in range(INSTRUCTIONS_PAGE_COUNT):
+		var dc := Vector2(footer.get_center().x + (float(i) - 1.0) * spacing, dot_y)
+		dots.append({
+			"center": dc,
+			"radius": dot_r,
+			"rect": Rect2(dc.x - spacing * 0.42, dot_y - btn_h * 0.5, spacing * 0.84, btn_h),
+		})
+	return {"prev": prev_rect, "next": next_rect, "close": close_rect, "dots": dots}
+
+
+func _instructions_button_at(pos: Vector2) -> String:
+	var rects: Dictionary = _instructions_footer_rects()
+	if (rects["close"] as Rect2).has_point(pos):
+		return "instructions_close"
+	if (rects["prev"] as Rect2).has_point(pos):
+		return "instructions_prev" if instructions_page > 0 else ""
+	if (rects["next"] as Rect2).has_point(pos):
+		return "instructions_next" if instructions_page < INSTRUCTIONS_PAGE_COUNT - 1 else ""
+	var dots: Array = rects["dots"]
+	for i in range(dots.size()):
+		var dot: Dictionary = dots[i]
+		if (dot["rect"] as Rect2).has_point(pos):
+			return "instructions_page_" + str(i)
+	return ""
+
+
+func _draw_instructions() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.68), true)
+	var panel: Rect2 = _instructions_panel_rect()
+	_draw_box(panel, Palette.PANEL, Palette.WHITE, int(clampf(panel.size.x * 0.025, 14.0, 24.0)), 3)
+	match instructions_page:
+		0:
+			_draw_instructions_specialists(panel)
+		1:
+			_draw_instructions_genres(panel)
+		_:
+			_draw_instructions_policies(panel)
+	_draw_instructions_footer()
+
+
+func _draw_instructions_title(panel: Rect2, title_key: String) -> void:
+	var font: Font = Fonts.heading()
+	if font == null:
+		return
+	var title_text: String = I18n.t(title_key)
+	var content: Rect2 = _instructions_content_rect()
+	var base_size: int = int(clampf(panel.size.y * 0.038, 24.0, 38.0))
+	var font_size: int = Fonts.fit_size(font, title_text, base_size, content.size.x, 18)
+	var ts: Vector2 = font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var title_h: float = _instructions_title_height(panel)
+	var baseline: float = panel.position.y + title_h * 0.68
+	draw_string(font, Vector2(panel.get_center().x - ts.x * 0.5, baseline),
+		title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+
+
+func _instructions_row_layout(content: Rect2, row_count: int, row_index: int, with_small_sprite: bool) -> Dictionary:
+	var gap: float = clampf(content.size.y * 0.012, 6.0, 14.0)
+	var row_h: float = (content.size.y - gap * float(row_count - 1)) / float(row_count)
+	var row_y: float = content.position.y + float(row_index) * (row_h + gap)
+	var image_side: float = minf(row_h * 0.88, content.size.x * 0.30)
+	var image_x: float = content.position.x + clampf(content.size.x * 0.015, 4.0, 14.0)
+	var image_rect := Rect2(image_x, row_y + (row_h - image_side) * 0.5, image_side, image_side)
+	var text_x: float = image_rect.end.x + clampf(content.size.x * 0.055, 14.0, 36.0)
+	var small_rect := Rect2()
+	if with_small_sprite:
+		var small_side: float = image_side / 3.0
+		var small_x: float = image_rect.end.x + clampf(image_side * 0.055, 4.0, 12.0)
+		small_rect = Rect2(small_x, row_y + (row_h - small_side) * 0.5, small_side, small_side)
+		text_x = small_rect.end.x + clampf(content.size.x * 0.055, 14.0, 36.0)
+	var text_rect := Rect2(text_x, row_y, maxf(1.0, content.end.x - text_x), row_h)
+	return {
+		"row": Rect2(content.position.x, row_y, content.size.x, row_h),
+		"image": image_rect,
+		"small": small_rect,
+		"text": text_rect,
+	}
+
+
+func _draw_instructions_row_text(text_rect: Rect2, text_key: String) -> void:
+	var font: Font = Fonts.heading()
+	if font == null:
+		return
+	var text: String = I18n.t(text_key)
+	var base_size: int = int(clampf(text_rect.size.y * 0.21, 22.0, 36.0))
+	var font_size: int = Fonts.fit_size(font, text, base_size, text_rect.size.x, 16)
+	var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var baseline: float = Fonts.centered_baseline(font, font_size, text_rect.get_center().y)
+	draw_string(font, Vector2(text_rect.position.x, baseline),
+		text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+
+
+func _draw_instructions_specialists(panel: Rect2) -> void:
+	_draw_instructions_title(panel, "Specialists")
+	var content: Rect2 = _instructions_content_rect()
+	for i in range(EditorArt.EDITORS.size()):
+		var row: Dictionary = _instructions_row_layout(content, EditorArt.EDITORS.size(), i, false)
+		var image_rect: Rect2 = row["image"]
+		var tex: Texture2D = EditorArt.texture_for(EditorArt.EDITORS[i])
+		AssetArt.draw_fit(self, tex, image_rect)
+		draw_rect(image_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
+		_draw_instructions_row_text(row["text"], EditorArt.EDITOR_TITLE_KEYS[i])
+
+
+func _draw_instructions_genres(panel: Rect2) -> void:
+	_draw_instructions_title(panel, "Genres")
+	var content: Rect2 = _instructions_content_rect()
+	for i in range(GenreArt.GENRES.size()):
+		var genre_key: String = GenreArt.GENRES[i]
+		var row: Dictionary = _instructions_row_layout(content, GenreArt.GENRES.size(), i, true)
+		var image_rect: Rect2 = row["image"]
+		var small_rect: Rect2 = row["small"]
+		var genre_tex: Texture2D = GenreArt.genre_texture_for(genre_key)
+		var manuscript_tex: Texture2D = GenreArt.manuscript_texture_for(genre_key)
+		AssetArt.draw_fit(self, genre_tex, image_rect)
+		draw_rect(image_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
+		AssetArt.draw_fit(self, manuscript_tex, small_rect)
+		draw_rect(small_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
+		_draw_instructions_row_text(row["text"], GenreArt.GENRE_TITLE_KEYS[i])
+
+
+func _wrap_instruction_lines(font: Font, text: String, font_size: int, max_width: float) -> Array[String]:
+	var lines: Array[String] = []
+	if font == null or text == "":
+		return lines
+	var current: String = ""
+	for word in text.split(" ", false):
+		var trial: String = word if current == "" else current + " " + word
+		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
+			current = trial
+		else:
+			if current != "":
+				lines.append(current)
+			current = word
+	if current != "":
+		lines.append(current)
+	return lines
+
+
+func _draw_wrapped_instruction_text(font: Font, text: String, font_size: int, rect: Rect2, center_vertical: bool = true) -> void:
+	var lines: Array[String] = _wrap_instruction_lines(font, text, font_size, rect.size.x)
+	if lines.is_empty():
+		return
+	var line_h: float = float(font_size) * 1.28
+	var total_h: float = float(lines.size()) * line_h
+	var start_y: float = rect.position.y
+	if center_vertical:
+		start_y += maxf(0.0, (rect.size.y - total_h) * 0.5)
+	for i in range(lines.size()):
+		var baseline: float = start_y + float(i) * line_h + float(font_size) * 0.85
+		draw_string(font, Vector2(rect.position.x, baseline),
+			lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+
+
+func _draw_instructions_policies(panel: Rect2) -> void:
+	var content: Rect2 = _instructions_content_rect_no_title()
+	var font: Font = Fonts.body()
+	if font == null:
+		return
+	var base_size: int = int(clampf(content.size.y * 0.034, 22.0, 34.0))
+	var line_h: float = float(base_size) * 1.28
+	var left_pad: float = clampf(content.size.x * 0.015, 4.0, 14.0)
+	var text_x: float = content.position.x + left_pad
+	var text_w: float = content.size.x - left_pad * 2.0
+	var boss_text: String = I18n.t("Frank, boss man: he is a bit weird, but you couldn't tell from his looks.")
+	var head_side: float = minf(content.size.x * 0.27, content.size.y * 0.24)
+	var boss_text_x: float = text_x + head_side + clampf(content.size.x * 0.035, 12.0, 26.0)
+	var boss_text_w: float = maxf(1.0, content.end.x - left_pad - boss_text_x)
+	var boss_lines: Array[String] = _wrap_instruction_lines(font, boss_text, base_size, boss_text_w)
+	var boss_h: float = maxf(head_side, maxf(1.0, float(boss_lines.size()) * line_h))
+	var policy_keys: Array[String] = [
+		"At Logophilia, we always process submissions in order.",
+		"At Logophilia, we always find the right specialist for your genre.",
+		"At Logophilia, we publish everything. Unless we reject it first.",
+	]
+	var policy_heights: Array[float] = []
+	var policy_lines: Array = []
+	var total_h: float = boss_h
+	for key in policy_keys:
+		var lines: Array[String] = _wrap_instruction_lines(font, I18n.t(key), base_size, text_w)
+		var h: float = maxf(1.0, float(lines.size()) * line_h)
+		policy_lines.append(lines)
+		policy_heights.append(h)
+		total_h += h
+	var gap: float = maxf(0.0, (content.size.y - total_h) / 5.0)
+	var cursor_y: float = content.position.y + gap
+	var head_rect := Rect2(text_x, cursor_y + (boss_h - head_side) * 0.5, head_side, head_side)
+	AssetArt.draw_fit(self, AssetArt.FRANK_HEADSHOT, head_rect)
+	_draw_wrapped_instruction_text(font, boss_text, base_size,
+		Rect2(boss_text_x, cursor_y, boss_text_w, boss_h), true)
+	cursor_y += boss_h + gap
+	for i in range(policy_keys.size()):
+		var lines2: Array = policy_lines[i]
+		var row_h: float = policy_heights[i]
+		var row_rect := Rect2(text_x, cursor_y, text_w, row_h)
+		for j in range(lines2.size()):
+			var baseline: float = row_rect.position.y + float(j) * line_h + float(base_size) * 0.85
+			draw_string(font, Vector2(row_rect.position.x, baseline),
+				str(lines2[j]), HORIZONTAL_ALIGNMENT_LEFT, -1, base_size, Palette.WHITE)
+		cursor_y += row_h + gap
+
+func _draw_instructions_footer() -> void:
+	var rects: Dictionary = _instructions_footer_rects()
+	var prev_rect: Rect2 = rects["prev"]
+	var next_rect: Rect2 = rects["next"]
+	_draw_instructions_nav_button(prev_rect, true, instructions_page > 0)
+	_draw_instructions_nav_button(next_rect, false, instructions_page < INSTRUCTIONS_PAGE_COUNT - 1)
+	var dots: Array = rects["dots"]
+	for i in range(dots.size()):
+		var dot: Dictionary = dots[i]
+		var active: bool = i == instructions_page
+		var color: Color = Palette.WHITE if active else Palette.alpha(Palette.WHITE, 0.35)
+		draw_circle(dot["center"], float(dot["radius"]) if active else float(dot["radius"]) * 0.78, color)
+	_draw_text_button(rects["close"], I18n.t("Close"))
+
+
+func _draw_instructions_nav_button(rect: Rect2, points_left: bool, active: bool) -> void:
+	var alpha: float = 1.0 if active else 0.30
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.85 if active else 0.35),
+		Palette.alpha(Palette.BORDER, alpha), int(clampf(rect.size.y * 0.28, 10.0, 20.0)), 2)
+	var center: Vector2 = rect.get_center()
+	var size: float = rect.size.y * 0.26
+	var color: Color = Palette.alpha(Palette.WHITE, alpha)
+	var dir: float = -1.0 if points_left else 1.0
+	draw_colored_polygon(PackedVector2Array([
+		center + Vector2(dir * size * 0.55, 0.0),
+		center + Vector2(-dir * size * 0.45, -size * 0.70),
+		center + Vector2(-dir * size * 0.45, size * 0.70),
+	]), color)
 
 
 func _app_name_is_home_button() -> bool:

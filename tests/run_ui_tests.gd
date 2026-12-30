@@ -17,6 +17,8 @@ const UI = preload("res://src/presentation/ui_state.gd")
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 const VehicleArt = preload("res://src/presentation/vehicle_art.gd")
+const EditorArt = preload("res://src/presentation/editor_art.gd")
+const GenreArt = preload("res://src/presentation/genre_art.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
 const TokenArt = preload("res://src/presentation/token_art.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
@@ -259,6 +261,7 @@ func _initialize() -> void:
 	await _test_i18n_and_language_flag()
 	await _test_home_screen_and_back()
 	await _test_home_title_navigation()
+	await _test_instructions()
 	await _test_rejected_feedback()
 	await _test_legal_dispatch_timer_and_visuals()
 	await _test_input_locks()
@@ -325,6 +328,35 @@ func _test_graphics_assets() -> void:
 	t.check(AssetArt.FRANK_PORTRAIT != null, "imported Frank portrait texture loads")
 	t.eq(AssetArt.FRANK_PORTRAIT.get_size(), Vector2(648, 864), "imported portrait keeps 3:4 aspect")
 	t.check(AssetArt.LOGOPHILIA_LOGO != null, "wordmark texture loads")
+	t.check(AssetArt.STAR != null and AssetArt.STAR.get_size() == Vector2(512, 512), "high-resolution anti-aliased star texture loads")
+	for editor_key in EditorArt.EDITORS:
+		var editor_tex: Texture2D = EditorArt.texture_for(editor_key)
+		t.check(editor_tex != null and editor_tex.get_size() == Vector2(512, 512), "%s editor artwork loads" % editor_key)
+	t.eq(EditorArt.EDITORS, ["chief", "senior", "editor", "junior", "intern"], "editor order chief..intern")
+	t.eq(EditorArt.EDITOR_TITLE_KEYS, ["Editor-in-chief", "Senior Editor", "Editor", "Junior Editor", "Intern"], "editor title order")
+	t.eq(GenreArt.GENRES, ["romance", "adventure", "thriller", "children", "sf", "literary"], "genre order")
+	t.eq(GenreArt.GENRE_TITLE_KEYS, ["Romance", "Adventure", "Thriller", "Children", "Science Fiction", "Literary"], "genre title order")
+	for genre_key in GenreArt.GENRES:
+		var genre_tex: Texture2D = GenreArt.genre_texture_for(genre_key)
+		t.check(genre_tex != null and genre_tex.get_size() == Vector2(512, 512), "%s genre artwork loads" % genre_key)
+		var manuscript_tex: Texture2D = GenreArt.manuscript_texture_for(genre_key)
+		t.check(manuscript_tex != null and manuscript_tex.get_width() > 0 and manuscript_tex.get_height() > 0, "%s manuscript sprite loads" % genre_key)
+	var expected_colors: Dictionary = {
+		"romance": "color-1",
+		"adventure": "color-2",
+		"thriller": "color-4",
+		"children": "color-3",
+		"sf": "color-6",
+		"literary": "color-5",
+	}
+	for genre_key in GenreArt.GENRES:
+		t.eq(GenreArt.color_id_for_genre(genre_key), expected_colors[genre_key], "%s genre color wiring" % genre_key)
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("romance")), "red", "romance maps to red")
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("adventure")), "blue", "adventure maps to blue")
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("thriller")), "yellow", "thriller maps to yellow")
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("children")), "green", "children maps to green")
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("sf")), "purple", "science fiction maps to purple")
+	t.eq(Palette.visual_name(GenreArt.color_id_for_genre("literary")), "teal", "literary maps to teal")
 	t.check(AssetArt.GODOT_ICON != null, "official Godot icon texture loads")
 	t.eq(AssetArt.GODOT_ICON.get_size(), Vector2(1024, 1024), "official Godot icon keeps square aspect")
 	t.eq(bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), false, "Godot boot splash shows plain color only")
@@ -372,7 +404,11 @@ func _test_graphics_assets() -> void:
 	t.check(is_equal_approx(suv_fit.x / suv_fit.y, suv_tex_size.y / suv_tex_size.x), "SUV fit preserves ratio")
 	for color_id2 in Palette.COLOR_IDS:
 		var token_tex: Texture2D = TokenArt.texture_for(color_id2)
-		t.check(token_tex != null and token_tex.get_size() == Vector2(128, 128), "raster tourist token %s loads" % color_id2)
+		var token_visual: String = Palette.visual_name(color_id2)
+		t.check(token_tex != null and token_tex.get_width() > 0 and token_tex.get_height() > 0,
+			"manuscript tourist token %s loads" % color_id2)
+		t.eq(token_tex.resource_path, "res://assets/genres/manuscript_%s.webp" % token_visual,
+			"%s uses its manuscript sprite" % color_id2)
 	t.eq(Palette.COLOR_IDS.size(), 6, "exactly six logical colours")
 	t.eq(Palette.visual_name("color-1"), "red", "color-1 assigned red")
 	t.eq(Palette.visual_name("color-2"), "blue", "color-2 assigned blue")
@@ -397,6 +433,95 @@ func _test_graphics_assets() -> void:
 		t.check(VehicleArt.texture_for(vv.vehicle_type, vv.logical_color) != null, "%s vehicle view has raster sprite" % lv.id)
 		t.eq(int(vv.texture_filter), int(CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS), "%s vehicle view uses mipmapped texture filter" % lv.id)
 	await _free_screen(screen)
+
+
+func _test_instructions() -> void:
+	var save_path: String = "user://operator_ui_instructions_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var app = await _spawn_app(save_path, "", true)
+	var home_view = app.current_view
+	var play_rect: Rect2 = home_view._home_play_rect()
+	var help_center: Vector2 = home_view._home_help_center()
+	var help_radius: float = home_view._home_help_radius()
+	t.check(absf(help_center.x - home_view.size.x * 0.5) < 0.01, "help button centered under Press button")
+	t.check(help_center.y - help_radius > play_rect.end.y, "help button sits below Press button")
+	t.eq(home_view.button_at(help_center), "home_help", "home help button hit")
+	home_view._handle_pointer(help_center)
+	t.check(home_view.instructions_open, "help opens instructions view")
+	t.eq(home_view.instructions_page, 0, "instructions start on Specialists page")
+	t.eq(home_view.INSTRUCTIONS_PAGE_COUNT, 3, "instructions have three pages")
+	var footer: Dictionary = home_view._instructions_footer_rects()
+	var next_rect: Rect2 = footer["next"]
+	var prev_rect: Rect2 = footer["prev"]
+	var close_rect: Rect2 = footer["close"]
+	var panel_rect: Rect2 = home_view._instructions_panel_rect()
+	t.check(panel_rect.end.y - close_rect.end.y >= 10.0, "Close button has bottom padding inside panel frame")
+	t.eq(home_view.button_at(prev_rect.get_center()), "", "previous disabled on first page")
+	t.eq(home_view.button_at(next_rect.get_center()), "instructions_next", "next active on first page")
+	home_view._handle_pointer(next_rect.get_center())
+	t.eq(home_view.instructions_page, 1, "standard next paging reaches Genres")
+	var dots: Array = footer["dots"]
+	t.eq(home_view.button_at((dots[2]["rect"] as Rect2).get_center()), "instructions_page_2", "page dot hit maps to page 2")
+	home_view._handle_pointer((dots[2]["rect"] as Rect2).get_center())
+	t.eq(home_view.instructions_page, 2, "page dot selects final slogans page")
+	t.eq(home_view.button_at(next_rect.get_center()), "", "next disabled on last page")
+	t.eq(home_view.button_at(prev_rect.get_center()), "instructions_prev", "previous active on last page")
+	# Swipe left-to-right moves back; right-to-left moves forward.
+	var press := InputEventScreenTouch.new()
+	press.index = 0
+	press.pressed = true
+	press.position = Vector2(home_view.size.x * 0.20, home_view.size.y * 0.55)
+	home_view._input(press)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(home_view.size.x * 0.80, home_view.size.y * 0.55)
+	home_view._input(drag)
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.pressed = false
+	release.position = drag.position
+	home_view._input(release)
+	t.eq(home_view.instructions_page, 1, "right swipe moves from final page back to Genres")
+	press = InputEventScreenTouch.new()
+	press.index = 0
+	press.pressed = true
+	press.position = Vector2(home_view.size.x * 0.78, home_view.size.y * 0.55)
+	home_view._input(press)
+	drag = InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(home_view.size.x * 0.18, home_view.size.y * 0.55)
+	home_view._input(drag)
+	release = InputEventScreenTouch.new()
+	release.index = 0
+	release.pressed = false
+	release.position = drag.position
+	home_view._input(release)
+	t.eq(home_view.instructions_page, 2, "left swipe moves from Genres to final page")
+	t.eq(home_view.button_at(close_rect.get_center()), "instructions_close", "instructions Close hit")
+	home_view._handle_pointer(close_rect.get_center())
+	t.check(not home_view.instructions_open, "Close dismisses instructions")
+	# Back closes instructions without opening the exit-game confirm.
+	home_view._handle_pointer(help_center)
+	t.check(home_view.instructions_open, "instructions reopen from help button")
+	home_view._on_back_action()
+	t.check(not home_view.instructions_open, "Back closes instructions")
+	t.check(not home_view.exit_confirm_open, "Back from instructions does not open exit confirm")
+	# Backdrop click outside panel closes the instructions modal.
+	home_view._handle_pointer(help_center)
+	home_view._handle_pointer(Vector2(4.0, home_view.size.y * 0.5))
+	t.check(not home_view.instructions_open, "backdrop dismisses instructions")
+	# Translated instruction strings are present.
+	I18n.apply_language("de")
+	t.eq(I18n.t("Specialists"), "Spezialisten", "German Specialists title")
+	t.eq(I18n.t("Editor-in-chief"), "Chefredakteur", "German Editor-in-chief title")
+	t.eq(I18n.t("Science Fiction"), "Science-Fiction", "German genre title")
+	t.eq(I18n.t("Thriller"), "Thriller", "German Thriller title")
+	t.eq(I18n.t("Frank, boss man: he is a bit weird, but you couldn't tell from his looks."),
+		"Frank, der Boss: etwas seltsam, aber man sieht es ihm nicht an.", "German Frank boss line")
+	t.eq(I18n.t("Policies"), "Policies", "final page has no Policies title key")
+	I18n.apply_language("en")
+	await _free_screen(app)
+	_cleanup_save_file(save_path)
 
 
 func _test_rejected_feedback() -> void:

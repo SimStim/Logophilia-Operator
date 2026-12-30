@@ -13,6 +13,7 @@ const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
+const AssetArt = preload("res://src/presentation/asset_art.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -53,6 +54,7 @@ var _loading_spinner_phase: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(_on_resized)
 	set_process(true)
 	settings_overlay = OverlayView.new()
@@ -1295,12 +1297,7 @@ func _draw_lock_icon(c: Vector2, r: float, color: Color) -> void:
 
 
 func _draw_star_icon(c: Vector2, r: float, color: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in range(10):
-		var angle: float = -PI * 0.5 + TAU * float(i) / 10.0
-		var rad: float = r * (1.0 if i % 2 == 0 else 0.46)
-		pts.append(c + Vector2(cos(angle), sin(angle)) * rad)
-	draw_colored_polygon(pts, color)
+	AssetArt.draw_star(self, c, r, color)
 
 
 func _draw_box(rect: Rect2, fill: Color, border: Color, radius: int, border_width: int) -> void:

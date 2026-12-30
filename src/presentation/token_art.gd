@@ -1,8 +1,8 @@
 extends RefCounted
-## Raster tourist token library. Logical colour IDs are generic; the visible
-## hue asset suffix comes from Palette.COLOR_VISUALS. Current assets are
-## temporary coloured-circle placeholders; final tourist art can replace
-## assets/tourists/tourist_*.webp without changing callers.
+## Raster manuscript token library. Logical colour IDs are generic; the
+## visible hue asset suffix comes from Palette.COLOR_VISUALS. Sprites are the
+## six coloured manuscript artworks in assets/genres/manuscript_*.webp, shared
+## with the Genres instructions page and future in-game genre sprites.
 
 const Palette = preload("res://src/themes/default_palette.gd")
 
@@ -17,7 +17,7 @@ static func texture_for(color_id: String) -> Texture2D:
 		visual = Palette.visual_name(FALLBACK_COLOR)
 	if _texture_cache.has(visual):
 		return _texture_cache[visual] as Texture2D
-	var path: String = "res://assets/tourists/tourist_%s.webp" % visual
+	var path: String = "res://assets/genres/manuscript_%s.webp" % visual
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

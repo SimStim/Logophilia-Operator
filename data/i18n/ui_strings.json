@@ -193,6 +193,91 @@
       "de": "Läuft jetzt: Idoru Toeis musikalische Version von ",
       "es": "Sonando ahora: versión musical de Idoru Toei de ",
       "pt": "Tocando agora: versão musical de Idoru Toei de "
+    },
+    "Specialists": {
+      "de": "Spezialisten",
+      "es": "Especialistas",
+      "pt": "Especialistas"
+    },
+    "Genres": {
+      "de": "Genres",
+      "es": "Géneros",
+      "pt": "Gêneros"
+    },
+    "Intern": {
+      "de": "Praktikant",
+      "es": "Becario",
+      "pt": "Estagiário"
+    },
+    "Junior Editor": {
+      "de": "Junior-Redakteur",
+      "es": "Redactor júnior",
+      "pt": "Editor júnior"
+    },
+    "Editor": {
+      "de": "Redakteur",
+      "es": "Redactor",
+      "pt": "Editor"
+    },
+    "Senior Editor": {
+      "de": "Senior-Redakteur",
+      "es": "Redactor sénior",
+      "pt": "Editor sênior"
+    },
+    "Editor-in-chief": {
+      "de": "Chefredakteur",
+      "es": "Redactor jefe",
+      "pt": "Editor-chefe"
+    },
+    "Romance": {
+      "de": "Romanze",
+      "es": "Romance",
+      "pt": "Romance"
+    },
+    "Adventure": {
+      "de": "Abenteuer",
+      "es": "Aventura",
+      "pt": "Aventura"
+    },
+    "Children": {
+      "de": "Kinder",
+      "es": "Infantil",
+      "pt": "Infantil"
+    },
+    "Science Fiction": {
+      "de": "Science-Fiction",
+      "es": "Ciencia ficción",
+      "pt": "Ficção científica"
+    },
+    "Literary": {
+      "de": "Literarisch",
+      "es": "Literario",
+      "pt": "Literário"
+    },
+    "At Logophilia, we always process submissions in order.": {
+      "de": "Bei Logophilia bearbeiten wir Einsendungen immer der Reihe nach.",
+      "es": "En Logophilia siempre procesamos los manuscritos por orden.",
+      "pt": "Na Logophilia, sempre processamos os envios em ordem."
+    },
+    "At Logophilia, we always find the right specialist for your genre.": {
+      "de": "Bei Logophilia finden wir immer die richtige Fachkraft für Ihr Genre.",
+      "es": "En Logophilia siempre encontramos al especialista adecuado para tu género.",
+      "pt": "Na Logophilia, sempre encontramos o especialista certo para o seu gênero."
+    },
+    "At Logophilia, we publish everything. Unless we reject it first.": {
+      "de": "Bei Logophilia veröffentlichen wir alles. Es sei denn, wir lehnen es vorher ab.",
+      "es": "En Logophilia lo publicamos todo. A menos que lo rechacemos antes.",
+      "pt": "Na Logophilia, publicamos tudo. A menos que a gente rejeite antes."
+    },
+    "Thriller": {
+      "de": "Thriller",
+      "es": "Thriller",
+      "pt": "Thriller"
+    },
+    "Frank, boss man: he is a bit weird, but you couldn't tell from his looks.": {
+      "de": "Frank, der Boss: etwas seltsam, aber man sieht es ihm nicht an.",
+      "es": "Frank, el jefe: es un poco raro, pero no se le nota en la cara.",
+      "pt": "Frank, o chefe: ele é meio esquisito, mas não dá para perceber pela aparência."
     }
   }
 }
