@@ -7,7 +7,7 @@ const LevelDef = preload("res://src/core/level_def.gd")
 const VehicleTypes = preload("res://src/core/vehicle_types.gd")
 const Validator = preload("res://src/core/validator.gd")
 const Rules = preload("res://src/core/rules.gd")
-const Solver = preload("res://src/core/solver.gd")
+const ProofBuilder = preload("res://tools/proof_builder.gd")
 
 const TYPES_PATH: String = "res://data/vehicle_types.json"
 
@@ -61,10 +61,14 @@ func _initialize() -> void:
 			failed = true
 			continue
 		var initial = Rules.initial_state(level)
-		var result = Solver.solve(level, initial, {"solution_cap": 1000000})
+		var proof: Dictionary = ProofBuilder.build_solver_block(level, initial, 1000000)
+		if not bool(proof.get("ok", false)):
+			printerr("proof build failed: " + path + " (" + str(proof.get("reason", "")) + ")")
+			failed = true
+			continue
 		level.content_hash_stored = level.content_hash()
 		data["contentHash"] = level.content_hash()
-		data["solver"] = result.to_solver_json(level)
+		data["solver"] = proof["solver"]
 		var out_text: String = JSON.stringify(data, "  ", false) + "\n"
 		var out_file := FileAccess.open(path, FileAccess.WRITE)
 		if out_file == null:
@@ -73,12 +77,14 @@ func _initialize() -> void:
 			continue
 		out_file.store_string(out_text)
 		out_file.close()
-		print("Updated %s: hash=%s winnable=%s count=%s reachable=%s" % [
+		print("Updated %s: hash=%s winnable=true count=%s reachable=%s format=%s stored=%s(%d)" % [
 			path,
 			level.content_hash(),
-			str(result.winnable),
-			result.solution_count,
-			str(result.metrics.get("reachableStates", -1)),
+			str(proof["solutionCount"]),
+			str((proof["metrics"] as Dictionary).get("reachableStates", -1)),
+			str(proof["solutionFormat"]),
+			str(proof["storedKind"]),
+			int(proof["storedCount"]),
 		])
 	quit(1 if failed else 0)
 

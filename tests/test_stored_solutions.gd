@@ -9,6 +9,7 @@ const Rules = preload("res://src/core/rules.gd")
 const Core = preload("res://src/core/core.gd")
 const Validator = preload("res://src/core/validator.gd")
 const StoredSolutions = preload("res://src/core/stored_solutions.gd")
+const ProofBuilder = preload("res://tools/proof_builder.gd")
 const Helpers = preload("res://tests/helpers.gd")
 
 
@@ -36,6 +37,34 @@ static func _stored_early_doom_data() -> Dictionary:
 		"allWinnable": false,
 		"solutionFormat": "vehicle_indices_v1",
 		"solutions": [[1, 2, 0]],
+	}
+	return data
+
+
+static func _stored_losing_early_doom_data(capped: bool = false) -> Dictionary:
+	var data: Dictionary = Helpers.early_doom_data()
+	data["solver"] = {
+		"solvedWithRulesVersion": 2,
+		"winnable": true,
+		"witness": ["B", "C", "A"],
+		"solutionCount": "1",
+		"solutionCountCapped": capped,
+		"metrics": {
+			"legalFirstMoves": 2,
+			"winningFirstMoves": 1,
+			"losingFirstMoves": 1,
+			"reachableStates": 7,
+			"winningStates": 4,
+			"losingStates": 3,
+			"decisionStates": 3,
+			"forcedStates": 3,
+			"trapStates": 2,
+			"autoFinishStates": 1,
+			"maxSolutionDepth": 3,
+		},
+		"allWinnable": false,
+		"solutionFormat": "losing_indices_v1",
+		"solutions": [[0], [1, 0]],
 	}
 	return data
 
@@ -182,3 +211,158 @@ static func run(t) -> void:
 	bad_format["solver"]["solutionFormat"] = "vehicle_indices_v2"
 	var bf_val: Dictionary = Validator.validate_dict(bad_format, {}, _no_hash_opts())
 	t.check(not bool(bf_val["ok"]), "rejects unknown stored solutionFormat")
+
+	# --- Losing-condition format (losing_indices_v1) ---
+	var ld_data: Dictionary = _stored_losing_early_doom_data(false)
+	var ld_val: Dictionary = Validator.validate_dict(ld_data, {}, _no_hash_opts())
+	t.check(bool(ld_val["ok"]), "losing-condition stored level validates: " + str(ld_val["errors"]))
+	if bool(ld_val["ok"]):
+		var ld = ld_val["level"]
+		t.check(StoredSolutions.has_stored(ld), "losing-format level detected by runtime")
+		t.check(StoredSolutions.is_losing_format(ld), "losing-format flag detected")
+		var ld_init = Core.initial_state(ld)
+		var ld_tracker: Dictionary = StoredSolutions.new_tracker(ld)
+		t.check(StoredSolutions.tracker_is_winnable(ld_tracker), "losing tracker root is winnable")
+		var ld_hint: Dictionary = StoredSolutions.next_winning_action(ld, ld_init, ld_tracker)
+		t.check(bool(ld_hint.get("ok", false)), "losing-format Frank hint initial ok")
+		t.eq(str(ld_hint.get("vehicle_id", "")), "B", "losing-format hint avoids losing condition A")
+		var ld_bad = Core.apply_action(ld, ld_init, "A", {"solution_tracker": ld_tracker})
+		t.check(ld_bad.ok, "losing-format bad move accepted")
+		t.eq(ld_bad.outcome, GameState.OUTCOME_DOOMED_LOSS, "losing-format tracker detects early doom on A")
+		t.check(not StoredSolutions.tracker_is_winnable(ld_tracker), "losing tracker terminal leaf is not winnable")
+		# B is still an internal prefix of losing condition [1, 0]: winnable,
+		# but the hint must avoid A and choose C.
+		ld_tracker = StoredSolutions.new_tracker(ld)
+		var ld_b = Core.apply_action(ld, ld_init, "B", {
+			"solution_tracker": ld_tracker,
+			"auto_finish": false,
+		})
+		t.check(ld_b.ok, "losing-format winning move B accepted")
+		t.check(StoredSolutions.tracker_is_winnable(ld_tracker), "losing tracker internal node is winnable")
+		var ld_any_hint: Dictionary = StoredSolutions.next_winning_action(ld, ld_b.state_after, ld_tracker)
+		t.check(bool(ld_any_hint.get("ok", false)), "losing tracker internal-node hint returns a legal move")
+		t.eq(str(ld_any_hint.get("vehicle_id", "")), "C", "losing tracker hint skips losing continuation A")
+		# Off-trie history (B then C) is safe forever.
+		var ld_bc = Core.apply_action(ld, ld_b.state_after, "C", {
+			"solution_tracker": ld_tracker,
+			"auto_finish": false,
+		})
+		t.check(ld_bc.ok and StoredSolutions.tracker_is_winnable(ld_tracker), "losing tracker off-trie becomes safe")
+		var ld_any_hint2: Dictionary = StoredSolutions.next_winning_action(ld, ld_bc.state_after, ld_tracker)
+		t.check(bool(ld_any_hint2.get("ok", false)), "losing tracker off-trie hint returns final legal move")
+		var ld_st = ld_init
+		ld_tracker = StoredSolutions.new_tracker(ld)
+		for ld_vid in ["B", "C", "A"]:
+			var ld_res = Core.apply_action(ld, ld_st, ld_vid, {
+				"solution_tracker": ld_tracker,
+				"auto_finish": false,
+			})
+			t.check(ld_res.ok and ld_res.outcome != GameState.OUTCOME_DOOMED_LOSS, "losing-format winning path %s ok" % ld_vid)
+			ld_st = ld_res.state_after
+		t.check(ld_st.is_won(), "losing-format winning path reaches WON")
+		# Stateless Core calls fall back to the exact solver for losing format.
+		var ld_raw_bad = Core.apply_action(ld, ld_init, "A", {"early_doom": false})
+		t.eq(Core.evaluate_outcome(ld, ld_raw_bad.state_after), GameState.OUTCOME_DOOMED_LOSS, "losing-format stateless outcome detects doom")
+		var ld_dead_hint: Dictionary = StoredSolutions.next_winning_action(ld, ld_raw_bad.state_after)
+		t.check(not bool(ld_dead_hint.get("ok", true)), "losing-format stateless hint absent on doomed state")
+		t.eq(str(ld_dead_hint.get("reason", "")), "not_winnable", "losing-format stateless hint reason")
+
+		# Internal trie node (prefix of a longer losing condition) is winnable;
+		# only reaching a terminal leaf is doom.
+		var internal_data: Dictionary = _stored_losing_early_doom_data(false)
+		internal_data["solver"]["solutions"] = [[1, 0, 2]]
+		var internal_lv = Helpers.parse_level(internal_data)
+		if internal_lv != null:
+			var it: Dictionary = StoredSolutions.new_tracker(internal_lv)
+			StoredSolutions.advance_tracker(it, 1)
+			t.check(StoredSolutions.tracker_is_winnable(it), "losing tracker internal node remains winnable")
+			StoredSolutions.advance_tracker(it, 0)
+			t.check(StoredSolutions.tracker_is_winnable(it), "losing tracker deeper internal node remains winnable")
+			StoredSolutions.advance_tracker(it, 2)
+			t.check(not StoredSolutions.tracker_is_winnable(it), "losing tracker terminal leaf becomes losing")
+
+	# Capped solutionCount is valid with a complete losing-condition cut.
+	var ld_capped_data: Dictionary = _stored_losing_early_doom_data(true)
+	var ldc_val: Dictionary = Validator.validate_dict(ld_capped_data, {}, _no_hash_opts())
+	t.check(bool(ldc_val["ok"]), "capped non-allWinnable losing-format level validates: " + str(ldc_val["errors"]))
+
+	# Losing-format rejection paths.
+	var ld_winning_cond: Dictionary = _stored_losing_early_doom_data(false)
+	ld_winning_cond["solver"]["solutions"] = [[1, 2, 0]]
+	var lwc_val: Dictionary = Validator.validate_dict(ld_winning_cond, {}, _no_hash_opts())
+	t.check(not bool(lwc_val["ok"]), "rejects winning sequence stored as losing condition")
+
+	var ld_dup: Dictionary = _stored_losing_early_doom_data(false)
+	ld_dup["solver"]["solutions"] = [[0], [0]]
+	var ldup_val: Dictionary = Validator.validate_dict(ld_dup, {}, _no_hash_opts())
+	t.check(not bool(ldup_val["ok"]), "rejects duplicate losing condition")
+
+	var ld_extension: Dictionary = _stored_losing_early_doom_data(false)
+	ld_extension["solver"]["solutions"] = [[0], [0, 1]]
+	var lext_val: Dictionary = Validator.validate_dict(ld_extension, {}, _no_hash_opts())
+	t.check(not bool(lext_val["ok"]), "rejects losing condition extending another")
+
+	var ld_all_nonempty: Dictionary = _stored_losing_early_doom_data(false)
+	ld_all_nonempty["solver"]["allWinnable"] = true
+	var lan_val: Dictionary = Validator.validate_dict(ld_all_nonempty, {}, _no_hash_opts())
+	t.check(not bool(lan_val["ok"]), "rejects allWinnable with non-empty losing conditions")
+
+	# --- Proof builder: selects the smaller complete cut ---
+	var pb_lv = Helpers.parse_level(Helpers.early_doom_data())
+	if pb_lv != null:
+		var pb_init = Rules.initial_state(pb_lv)
+		var pb_res: Dictionary = ProofBuilder.build_solver_block(pb_lv, pb_init, 1000)
+		t.check(bool(pb_res.get("ok", false)), "proof builder succeeds on early-doom fixture")
+		t.eq(str(pb_res.get("solutionFormat", "")), "vehicle_indices_v1", "proof builder chooses winning cut when smaller on early-doom")
+		t.eq(pb_res["solver"]["solutions"], [[1, 2, 0]], "proof builder stores winning sequence list")
+		t.check(bool(pb_res["solver"]["allWinnable"]) == false, "proof builder marks non-allWinnable")
+		var pb_data: Dictionary = Helpers.early_doom_data()
+		pb_data["solver"] = pb_res["solver"]
+		var pb_val: Dictionary = Validator.validate_dict(pb_data, {}, _no_hash_opts())
+		t.check(bool(pb_val["ok"]), "proof-builder generated metadata validates: " + str(pb_val["errors"]))
+	# Tiny 2-vehicle level with one losing opening move and one winning order:
+	# losing cut [[0]] is smaller than winning cut [[1, 0]].
+	var small_lv = Helpers.simple_level(
+		[
+			{"id": "a", "color": "red", "capacity": 1},
+			{"id": "b", "color": "blue", "capacity": 1},
+		],
+		[["blue", "red"]],
+		[0],
+		1,
+		1
+	)
+	if small_lv != null:
+		var small_init = Rules.initial_state(small_lv)
+		var small_res: Dictionary = ProofBuilder.build_solver_block(small_lv, small_init, 1000)
+		t.check(bool(small_res.get("ok", false)), "proof builder succeeds on tiny trap level")
+		t.eq(str(small_res.get("solutionFormat", "")), "losing_indices_v1", "proof builder chooses losing cut when smaller")
+		t.eq(small_res["solver"]["solutions"], [[0]], "proof builder stores minimal losing condition")
+		var small_val_data: Dictionary = {
+			"schemaVersion": 2,
+			"rulesVersion": 2,
+			"id": "small-losing-proof",
+			"title": "Small Losing Proof",
+			"tier": "common",
+			"colors": ["red", "blue"],
+			"garage": {"width": 230, "height": 200},
+			"feed": {"pattern": [0], "queues": [["blue", "red"]]},
+			"waitingSlots": 1,
+			"parkingBays": 1,
+			"vehicles": [
+				{"id": "a", "type": "test", "color": "red", "capacity": 1, "exitPaths": [], "pose": {"x": 50, "y": 100, "angle": 270, "length": 60, "width": 30}},
+				{"id": "b", "type": "test", "color": "blue", "capacity": 1, "exitPaths": [], "pose": {"x": 105, "y": 100, "angle": 270, "length": 60, "width": 30}},
+			],
+			"solver": small_res["solver"],
+		}
+		var slv_val: Dictionary = Validator.validate_dict(Helpers.fill_exit_paths(small_val_data), {}, _no_hash_opts())
+		t.check(bool(slv_val["ok"]), "proof-builder losing metadata validates: " + str(slv_val["errors"]))
+	var pb_ex = Helpers.load_example()
+	if pb_ex != null:
+		var pb_ex_init = Rules.initial_state(pb_ex)
+		var pb_ex_res: Dictionary = ProofBuilder.build_solver_block(pb_ex, pb_ex_init, 1000)
+		t.check(bool(pb_ex_res.get("ok", false)), "proof builder succeeds on allWinnable example")
+		t.check(bool(pb_ex_res["allWinnable"]), "proof builder detects allWinnable")
+		t.eq(str(pb_ex_res["solutionFormat"]), "losing_indices_v1", "allWinnable uses empty losing format")
+		t.eq((pb_ex_res["solver"]["solutions"] as Array).size(), 0, "allWinnable stores empty solutions")
+		t.eq(pb_ex_res["solver"]["witness"], ["v0", "v1", "v2", "v3"], "allWinnable witness retained")

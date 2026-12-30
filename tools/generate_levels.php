@@ -8,16 +8,20 @@ declare(strict_types=1);
  * Each candidate randomly samples all level parameters from a ranges config,
  * asks the persistent GDScript bridge to build an oriented garage layout and
  * validate it, checks W=1 as a prefilter, then tests W candidates (default
- * 10..30). A level is written only when a W candidate has a complete winning
- * solution set within --max-solutions (or is proven all-winnable and may be
- * stored with just a witness + allWinnable flag).
+ * 10..30). A level is written only when a W candidate has either a complete
+ * winning sequence set or a complete minimal losing-prefix cut within
+ * --max-solutions (or is proven all-winnable and stored with just a witness +
+ * allWinnable flag). Both cuts are enumerated; the smaller complete one is
+ * stored in solver.solutions.
  *
  * Output level JSON keeps the existing v2 gameplay format and adds:
  *   solver.witness                 one winning sequence of vehicle IDs
- *   solver.solutions               all winning sequences as vehicle indices
- *                                  (empty for allWinnable levels: any legal
- *                                  move wins, witness + flag suffice)
- *   solver.solutionFormat          "vehicle_indices_v1"
+ *   solver.solutions               the smaller complete cut as vehicle-index
+ *                                  sequences: winning full sequences for
+ *                                  "vehicle_indices_v1", or minimal losing
+ *                                  prefixes for "losing_indices_v1" (empty
+ *                                  for allWinnable levels)
+ *   solver.solutionFormat          "losing_indices_v1" or "vehicle_indices_v1"
  *   solver.allWinnable             true when losingStates == 0
  *   solver.metrics                 solver metrics required by indexer/scoring
  *
@@ -42,8 +46,9 @@ Options:
   --count=N                 Number of levels to generate (default 1)
   --out-dir=PATH            Output directory (default data/levels/paid)
   --seed=N                  Starting seed; seeds increment across attempts
-  --max-solutions=N         Reject candidates with more than N winning
-                            sequences (default from ranges file, usually 5000)
+  --max-solutions=N         Reject candidates whose winning sequence set
+                            AND losing-condition cut both exceed N entries
+                            (default from ranges file, usually 5000)
   --max-reachable-states=N  Reject W candidates above this reachable-state
                             budget before full metrics/enumeration
   --attempts=N              Max candidates per requested level (default 100)
@@ -492,15 +497,17 @@ try {
             $metrics = $res['metrics'] ?? [];
             $vehiclesCount = isset($data['vehicles']) && is_array($data['vehicles']) ? count($data['vehicles']) : 0;
             $solutionLabel = !empty($res['solutionCountCapped'])
-                ? 'omitted(cap=' . $maxSolutions . ',enum=' . (int)($res['enumeratedSolutions'] ?? 0) . ')'
+                ? 'capped(cap=' . $maxSolutions . ',enum=' . (int)($res['enumeratedSolutions'] ?? 0) . ')'
                 : (string)(int)$res['solutionCount'];
             printf(
-                "CREATED %s seed=%d vehicles=%d W=%d solutions=%s reachable=%d losing=%d winning=%d%s\n",
+                "CREATED %s seed=%d vehicles=%d W=%d solutions=%s stored=%s:%d reachable=%d losing=%d winning=%d%s\n",
                 $outPath,
                 $seed,
                 $vehiclesCount,
                 (int)$res['waitingSlots'],
                 $solutionLabel,
+                (string)($res['storedKind'] ?? 'losing'),
+                (int)($res['storedCount'] ?? 0),
                 (int)($metrics['reachableStates'] ?? 0),
                 (int)($metrics['losingStates'] ?? 0),
                 (int)($metrics['winningStates'] ?? 0),

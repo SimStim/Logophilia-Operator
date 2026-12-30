@@ -254,44 +254,10 @@ static func _is_decimal_string(value: String) -> bool:
 	return true
 
 
-static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState, errors: Array[String], warnings: Array[String]) -> void:
-	## New offline-solution format: validate stored witness/solution replay and
-	## metadata consistency without recomputing the exact solver. Non-allWinnable
-	## levels must carry the complete (non-capped) winning sequence set;
-	## allWinnable levels may omit it (witness + flag suffice, regardless of
-	## whether the reported solution count was capped).
-	var meta: Dictionary = level.solver_metadata
-	if str(meta.get("solutionFormat", "")) != "vehicle_indices_v1":
-		errors.append("solver.solutionFormat must be 'vehicle_indices_v1'")
-
-	if not meta.has("allWinnable") or typeof(meta["allWinnable"]) != TYPE_BOOL:
-		errors.append("solver.allWinnable must be a boolean")
-		return
-	var all_winnable: bool = bool(meta["allWinnable"])
-
-	var count_string: String = ""
-	var count_valid: bool = false
-	if not meta.has("solutionCount") or typeof(meta["solutionCount"]) != TYPE_STRING:
-		errors.append("solver.solutionCount must be a decimal string")
-	else:
-		count_string = str(meta["solutionCount"])
-		count_valid = _is_decimal_string(count_string)
-		if not count_valid:
-			errors.append("solver.solutionCount must be a decimal string")
-
-	var capped: bool = false
-	if not meta.has("solutionCountCapped") or typeof(meta["solutionCountCapped"]) != TYPE_BOOL:
-		errors.append("solver.solutionCountCapped must be a boolean")
-	else:
-		capped = bool(meta["solutionCountCapped"])
-
-	if not meta.has("solutions") or typeof(meta["solutions"]) != TYPE_ARRAY:
-		errors.append("solver.solutions must be an array of vehicle-index sequences")
-		return
-	var solutions: Array = meta["solutions"]
-
-	# Replay every stored sequence through the rules core (auto-finish/early
-	# doom disabled) and reject malformed, illegal, incomplete or duplicate sets.
+static func _validate_winning_sequences(level: LevelDef, initial: GameState, solutions: Array, errors: Array[String]) -> void:
+	## Replay every stored winning sequence through the rules core (auto-finish
+	## and early doom disabled); reject malformed, illegal, incomplete or
+	## duplicate sets.
 	var vehicle_count: int = level.vehicles.size()
 	var seen_sequences: Dictionary = {}
 	for solution_index in range(solutions.size()):
@@ -338,12 +304,122 @@ static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState
 			continue
 		seen_sequences[seq_key] = true
 
-	if capped:
-		if not all_winnable:
-			errors.append("solver.solutionCountCapped true is only valid for allWinnable levels")
-		if not solutions.is_empty():
-			errors.append("solver.solutions must be empty when solutionCountCapped is true")
+
+static func _validate_losing_conditions(level: LevelDef, initial: GameState, solutions: Array, errors: Array[String]) -> void:
+	## Replay each minimal losing-prefix condition: it must be legal, end in a
+	## non-won state, and the whole list must be a duplicate-free antichain.
+	var vehicle_count: int = level.vehicles.size()
+	var terminal_keys: Dictionary = {}
+	var prefix_keys: Dictionary = {}
+	for condition_index in range(solutions.size()):
+		var raw_seq: Variant = solutions[condition_index]
+		if typeof(raw_seq) != TYPE_ARRAY:
+			errors.append("solver.solutions[%d] must be an array of vehicle indices" % condition_index)
+			continue
+		var seq: Array = raw_seq
+		if seq.is_empty() or seq.size() > vehicle_count:
+			errors.append(
+				"solver.solutions[%d] length %d must be between 1 and vehicle count %d"
+				% [condition_index, seq.size(), vehicle_count]
+			)
+			continue
+		var replay_state: GameState = initial
+		var replay_ok: bool = true
+		var key_parts: Array[String] = []
+		var extends_terminal: bool = false
+		var partial_key: String = ""
+		for step in range(seq.size()):
+			var raw_idx: Variant = seq[step]
+			if typeof(raw_idx) != TYPE_INT:
+				errors.append("solver.solutions[%d][%d] must be an integer" % [condition_index, step])
+				replay_ok = false
+				break
+			var idx: int = int(raw_idx)
+			if idx < 0 or idx >= vehicle_count:
+				errors.append("solver.solutions[%d][%d] index %d out of range" % [condition_index, step, idx])
+				replay_ok = false
+				break
+			var child: GameState = Rules.dispatch_fast(level, replay_state, idx)
+			if child == null:
+				errors.append("solver.solutions[%d] illegal dispatch at step %d (index %d)" % [condition_index, step, idx])
+				replay_ok = false
+				break
+			replay_state = child
+			key_parts.append(str(idx))
+			partial_key = str(idx) if step == 0 else partial_key + "," + str(idx)
+			if step < seq.size() - 1 and terminal_keys.has(partial_key):
+				extends_terminal = true
+		if not replay_ok:
+			continue
+		if replay_state.is_won():
+			errors.append("solver.solutions[%d] ends in WIN (not a losing condition)" % condition_index)
+			continue
+		var seq_key: String = partial_key
+		if terminal_keys.has(seq_key):
+			errors.append("solver.solutions[%d] duplicates an earlier sequence" % condition_index)
+			continue
+		if extends_terminal:
+			errors.append("solver.solutions[%d] extends an earlier losing condition" % condition_index)
+			continue
+		if prefix_keys.has(seq_key):
+			errors.append("solver.solutions[%d] is a prefix of an earlier losing condition" % condition_index)
+			continue
+		terminal_keys[seq_key] = true
+		var acc: String = ""
+		for step2 in range(key_parts.size()):
+			acc = key_parts[step2] if step2 == 0 else acc + "," + key_parts[step2]
+			prefix_keys[acc] = true
+
+
+static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState, errors: Array[String], warnings: Array[String]) -> void:
+	## Offline-stored solver proof: validate witness/solution replay and
+	## metadata consistency without recomputing the exact solver. The single
+	## `solutions` list is either the complete winning sequence set
+	## (`vehicle_indices_v1`) or the complete minimal losing-prefix cut
+	## (`losing_indices_v1`, empty when allWinnable).
+	var meta: Dictionary = level.solver_metadata
+	var format_name: String = str(meta.get("solutionFormat", ""))
+	var losing_format: bool = format_name == "losing_indices_v1"
+	if format_name != "vehicle_indices_v1" and not losing_format:
+		errors.append("solver.solutionFormat must be 'vehicle_indices_v1' or 'losing_indices_v1'")
+
+	if not meta.has("allWinnable") or typeof(meta["allWinnable"]) != TYPE_BOOL:
+		errors.append("solver.allWinnable must be a boolean")
+		return
+	var all_winnable: bool = bool(meta["allWinnable"])
+
+	var count_string: String = ""
+	var count_valid: bool = false
+	if not meta.has("solutionCount") or typeof(meta["solutionCount"]) != TYPE_STRING:
+		errors.append("solver.solutionCount must be a decimal string")
 	else:
+		count_string = str(meta["solutionCount"])
+		count_valid = _is_decimal_string(count_string)
+		if not count_valid:
+			errors.append("solver.solutionCount must be a decimal string")
+
+	var capped: bool = false
+	if not meta.has("solutionCountCapped") or typeof(meta["solutionCountCapped"]) != TYPE_BOOL:
+		errors.append("solver.solutionCountCapped must be a boolean")
+	else:
+		capped = bool(meta["solutionCountCapped"])
+
+	if not meta.has("solutions") or typeof(meta["solutions"]) != TYPE_ARRAY:
+		errors.append("solver.solutions must be an array of vehicle-index sequences")
+		return
+	var solutions: Array = meta["solutions"]
+
+	if losing_format:
+		_validate_losing_conditions(level, initial, solutions, errors)
+	else:
+		_validate_winning_sequences(level, initial, solutions, errors)
+
+	if capped:
+		if not all_winnable and not losing_format:
+			errors.append("solver.solutionCountCapped true is only valid for allWinnable or losing-format levels")
+		if not losing_format and not solutions.is_empty():
+			errors.append("solver.solutions must be empty when solutionCountCapped is true")
+	elif not losing_format:
 		if not all_winnable and solutions.is_empty():
 			errors.append("non-allWinnable level requires the complete solver.solutions list")
 		# allWinnable levels may omit the list even when the count was not
@@ -354,6 +430,12 @@ static func _validate_stored_solver_metadata(level: LevelDef, initial: GameState
 				"solver.solutionCount stored %s differs from stored solutions length %d"
 				% [count_string, solutions.size()]
 			)
+
+	if losing_format:
+		if all_winnable and not solutions.is_empty():
+			errors.append("allWinnable level requires empty solver.solutions losing conditions")
+		elif not all_winnable and solutions.is_empty():
+			errors.append("non-allWinnable level requires complete solver.solutions losing conditions")
 
 	if not meta.has("metrics") or typeof(meta["metrics"]) != TYPE_DICTIONARY:
 		errors.append("solver.metrics must be an object")

@@ -91,9 +91,14 @@ The footprint is the oriented rectangle centered at `(x, y)`, rotated by `angle`
 | `solvedWithRulesVersion` | int | Rules version used for this proof. Must equal `rulesVersion` (`2`). |
 | `winnable` | bool | Must be `true` for every shipped level. |
 | `witness` | string[] | Full vehicle dispatch order that wins from the initial state under normal single-dispatch rules. Replayed by the engine in CI. |
+| `solutionFormat` | string | Stored-proof cut format: `"losing_indices_v1"` or `"vehicle_indices_v1"`. |
+| `allWinnable` | bool | True iff `metrics.losingStates == 0`; the losing-condition cut is empty and any legal move wins. |
+| `solutions` | array | The single stored result set for `solutionFormat`: for `"losing_indices_v1"` the complete minimal losing-prefix vehicle-index antichain (empty for `allWinnable`); for `"vehicle_indices_v1"` the complete winning full vehicle-index sequences. |
 | `solutionCount` | string | Exact count of winning dispatch sequences as a decimal string, or the configured cap value when `solutionCountCapped` is true (default validation/tooling cap: `1000000`). |
-| `solutionCountCapped` | bool | True if counting stopped at the configured cap. |
+| `solutionCountCapped` | bool | True if counting stopped at the configured cap. Allowed for `allWinnable` levels and for non-all-winnable `losing_indices_v1` levels (the losing cut is independent of the solution count); rejected for non-all-winnable `vehicle_indices_v1` levels. |
 | `metrics` | object | Difficulty/search statistics from the exact solver. |
+
+The offline generator enumerates both the complete winning sequence set and the complete minimal losing-prefix cut (each capped by the same `--max-solutions` limit) and stores the smaller complete cut in `solutions`; `solutionFormat` identifies which one it is. Losing conditions cut losing subtrees at their first unwinnable dispatch: a run is doomed exactly when its dispatch prefix extends one, while reaching an internal trie node is still winning and diverging from the trie is safe. A level whose shrinking cut exceeds the cap on both sides is rejected, never truncated. Older proofs without `solutionFormat`/`solutions` remain valid legacy proofs and are checked by exact solver recomputation.
 
 Metrics keys (written by tooling; the validator requires every key below to be present and equal to a fresh recomputation; unknown extra keys are allowed):
 
@@ -347,7 +352,8 @@ Feed produced by the example: `red, red, blue, blue, red, red, green, green, red
 
 - Initial state is winnable under `rulesVersion`.
 - Stored `witness` is the full dispatch sequence; it is legal at every step and ends in a win under normal single-dispatch semantics. (The UI auto-finish shortcut is presentation automation and does not rewrite the witness.)
-- Recomputing `contentHash` matches stored `contentHash`; `solutionCount`, `solutionCountCapped` and all required `metrics` keys match a fresh exact recomputation (or report a stale artefact).
+- Stored proofs (`solutionFormat`/`allWinnable`/`solutions` present): replay every `solutions` sequence through the rules core. For `"vehicle_indices_v1"` each must be legal, complete (length = vehicle count), end in WIN, and be duplicate-free; for `"losing_indices_v1"` each must be legal, non-empty, length ≤ vehicle count, not end in WIN, and the list must be a duplicate-free antichain (no condition is a prefix of another). `allWinnable == true` requires an empty losing-condition list and `metrics.losingStates == 0`; `allWinnable == false` requires a non-empty complete list and `metrics.losingStates > 0`. `vehicle_indices_v1` compares `solutionCount` to the stored list length when the list is required/uncapped; `losing_indices_v1` accepts a capped `solutionCount`. Completeness/minimality of stored cuts is guaranteed by offline generation and exact solver verification.
+- Legacy proofs without stored cut fields: recomputing `contentHash` matches stored `contentHash`; `solutionCount`, `solutionCountCapped` and all required `metrics` keys match a fresh exact recomputation (or report a stale artefact).
 - If metrics are recorded, `losingStates > 0` for non-trivial levels; tutorial levels may have only forced moves.
 - `solvedWithRulesVersion == rulesVersion`.
 

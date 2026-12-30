@@ -165,205 +165,6 @@
   "rulesVersion": 2,
   "schemaVersion": 2,
   "solver": {
-    "allWinnable": false,
-    "metrics": {
-      "autoFinishStates": 21,
-      "decisionStates": 55,
-      "forcedStates": 38,
-      "legalFirstMoves": 2,
-      "losingFirstMoves": 0,
-      "losingStates": 15,
-      "maxSolutionDepth": 8,
-      "reachableStates": 71,
-      "trapStates": 6,
-      "winningFirstMoves": 2,
-      "winningStates": 56
-    },
-    "solutionCount": "18",
-    "solutionCountCapped": false,
-    "solutionFormat": "vehicle_indices_v1",
-    "solutions": [
-      [
-        1,
-        3,
-        7,
-        2,
-        0,
-        6,
-        4,
-        5
-      ],
-      [
-        1,
-        3,
-        7,
-        2,
-        6,
-        0,
-        4,
-        5
-      ],
-      [
-        1,
-        3,
-        7,
-        2,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        1,
-        3,
-        7,
-        2,
-        6,
-        4,
-        5,
-        0
-      ],
-      [
-        1,
-        7,
-        2,
-        3,
-        0,
-        6,
-        4,
-        5
-      ],
-      [
-        1,
-        7,
-        2,
-        3,
-        6,
-        0,
-        4,
-        5
-      ],
-      [
-        1,
-        7,
-        2,
-        3,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        1,
-        7,
-        2,
-        3,
-        6,
-        4,
-        5,
-        0
-      ],
-      [
-        1,
-        7,
-        3,
-        2,
-        0,
-        6,
-        4,
-        5
-      ],
-      [
-        1,
-        7,
-        3,
-        2,
-        6,
-        0,
-        4,
-        5
-      ],
-      [
-        1,
-        7,
-        3,
-        2,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        1,
-        7,
-        3,
-        2,
-        6,
-        4,
-        5,
-        0
-      ],
-      [
-        7,
-        1,
-        2,
-        3,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        7,
-        1,
-        2,
-        3,
-        6,
-        4,
-        5,
-        0
-      ],
-      [
-        7,
-        1,
-        3,
-        2,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        7,
-        1,
-        3,
-        2,
-        6,
-        4,
-        5,
-        0
-      ],
-      [
-        7,
-        2,
-        1,
-        3,
-        6,
-        4,
-        0,
-        5
-      ],
-      [
-        7,
-        2,
-        1,
-        3,
-        6,
-        4,
-        5,
-        0
-      ]
-    ],
     "solvedWithRulesVersion": 2,
     "winnable": true,
     "witness": [
@@ -375,6 +176,70 @@
       "v6",
       "v4",
       "v5"
+    ],
+    "solutionCount": "18",
+    "solutionCountCapped": false,
+    "metrics": {
+      "legalFirstMoves": 2,
+      "winningFirstMoves": 2,
+      "losingFirstMoves": 0,
+      "reachableStates": 80,
+      "winningStates": 59,
+      "losingStates": 21,
+      "decisionStates": 58,
+      "forcedStates": 41,
+      "trapStates": 6,
+      "autoFinishStates": 24,
+      "maxSolutionDepth": 8
+    },
+    "allWinnable": false,
+    "solutionFormat": "losing_indices_v1",
+    "solutions": [
+      [
+        7,
+        1,
+        2,
+        3,
+        0
+      ],
+      [
+        7,
+        1,
+        2,
+        3,
+        6,
+        0
+      ],
+      [
+        7,
+        1,
+        3,
+        2,
+        0
+      ],
+      [
+        7,
+        1,
+        3,
+        2,
+        6,
+        0
+      ],
+      [
+        7,
+        2,
+        1,
+        3,
+        0
+      ],
+      [
+        7,
+        2,
+        1,
+        3,
+        6,
+        0
+      ]
     ]
   },
   "tier": "legendary",

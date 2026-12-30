@@ -18,6 +18,7 @@ extends SceneTree
 
 const LevelPipeline = preload("res://tools/level_pipeline.gd")
 const LayoutGenerator = preload("res://tools/layout_generator.gd")
+const ProofBuilder = preload("res://tools/proof_builder.gd")
 const LevelDef = preload("res://src/core/level_def.gd")
 const Rules = preload("res://src/core/rules.gd")
 const Solver = preload("res://src/core/solver.gd")
@@ -171,79 +172,28 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 			continue
 		var solver_cache = Solver.new_cache()
 		var metrics: Dictionary = Solver.collect_metrics(lvl, init_state, solver_cache)
-		var all_winnable: bool = int(metrics.get("losingStates", 0)) == 0
-		var sequences: Array = []
-		var capped: bool = false
-		var solution_count_value: String = ""
-		if all_winnable:
-			# No losing state: any legal move wins, so the complete sequence
-			# list is never stored (witness + allWinnable flag suffice). Count
-			# solutions only for reporting/capped metadata without keeping them.
-			var count_res: Dictionary = Solver.count_solutions(lvl, init_state, max_solutions, solver_cache)
-			solution_count_value = str(count_res["count"])
-			capped = bool(count_res["capped"])
-			if capped and not allow_all_winnable:
-				w_failures.append({
-					"w": w,
-					"reason": "excessive_solutions",
-					"cap": max_solutions,
-					"allWinnable": true,
-				})
-				continue
-		else:
-			var enum_res: Dictionary = _enumerate_winning_sequences(lvl, init_state, max_solutions)
-			sequences = enum_res["sequences"]
-			capped = bool(enum_res["capped"])
-			if capped:
-				w_failures.append({
-					"w": w,
-					"reason": "excessive_solutions",
-					"cap": max_solutions,
-					"reachable": int(metrics.get("reachableStates", 0)),
-					"losing": int(metrics.get("losingStates", 0)),
-					"winning": int(metrics.get("winningStates", 0)),
-				})
-				continue
-			solution_count_value = str(sequences.size())
+		var proof_res: Dictionary = ProofBuilder.build_solver_block(
+			lvl, init_state, max_solutions, solver_cache, metrics, allow_all_winnable
+		)
+		if not bool(proof_res.get("ok", false)):
+			var failure: Dictionary = {
+				"w": w,
+				"reason": str(proof_res.get("reason", "excessive_solutions")),
+				"cap": max_solutions,
+				"reachable": int(metrics.get("reachableStates", 0)),
+				"losing": int(metrics.get("losingStates", 0)),
+				"winning": int(metrics.get("winningStates", 0)),
+				"enumeratedSolutions": int(proof_res.get("enumeratedSolutions", 0)),
+				"enumeratedLosingConditions": int(proof_res.get("enumeratedLosingConditions", 0)),
+				"winningCapped": bool(proof_res.get("winningCapped", false)),
+				"losingCapped": bool(proof_res.get("losingCapped", false)),
+			}
+			if bool(proof_res.get("allWinnable", false)):
+				failure["allWinnable"] = true
+			w_failures.append(failure)
+			continue
 
-		var witness_ids: Array[String] = []
-		if all_winnable:
-			witness_ids = Solver.witness(lvl, init_state, solver_cache)
-		else:
-			var witness_indices: Array = []
-			if not sequences.is_empty():
-				witness_indices = sequences[0]
-			else:
-				var wit_ids: Array[String] = Solver.witness(lvl, init_state, solver_cache)
-				var witness_id_to_index: Dictionary = {}
-				for vi in range(lvl.vehicles.size()):
-					witness_id_to_index[lvl.vehicles[vi].id] = vi
-				for wid in wit_ids:
-					witness_indices.append(int(witness_id_to_index.get(wid, 0)))
-			for raw_idx in witness_indices:
-				var idx: int = int(raw_idx)
-				if idx >= 0 and idx < lvl.vehicles.size():
-					witness_ids.append(lvl.vehicles[idx].id)
-
-		var solutions_out: Array = []
-		if not all_winnable:
-			for raw_seq in sequences:
-				var seq: Array = []
-				for raw_idx2 in raw_seq:
-					seq.append(int(raw_idx2))
-				solutions_out.append(seq)
-
-		var solver_block: Dictionary = {
-			"solvedWithRulesVersion": int(lvl.rules_version),
-			"winnable": true,
-			"witness": witness_ids,
-			"solutionCount": solution_count_value,
-			"solutionCountCapped": capped,
-			"metrics": metrics,
-			"allWinnable": all_winnable,
-			"solutionFormat": "vehicle_indices_v1",
-			"solutions": solutions_out,
-		}
+		var solver_block: Dictionary = proof_res["solver"]
 		data_w["solver"] = solver_block
 		data_w["contentHash"] = lvl.content_hash()
 		return {
@@ -251,43 +201,14 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 			"data": data_w,
 			"seed": seed,
 			"waitingSlots": w,
-			"solutionCount": int(solution_count_value),
-			"enumeratedSolutions": 0 if all_winnable else sequences.size(),
-			"solutionCountCapped": capped,
-			"allWinnable": all_winnable,
+			"solutionCount": int(str(proof_res["solutionCount"])),
+			"enumeratedSolutions": int(proof_res.get("enumeratedSolutions", 0)),
+			"enumeratedLosingConditions": int(proof_res.get("enumeratedLosingConditions", 0)),
+			"solutionCountCapped": bool(proof_res["solutionCountCapped"]),
+			"allWinnable": bool(proof_res["allWinnable"]),
+			"solutionFormat": str(proof_res["solutionFormat"]),
+			"storedKind": str(proof_res["storedKind"]),
+			"storedCount": int(proof_res["storedCount"]),
 			"metrics": metrics,
 		}
 	return {"ok": false, "stage": "w_search", "reason": "no_w_solution", "failures": w_failures}
-
-
-func _enumerate_winning_sequences(level: LevelDef, initial, cap: int) -> Dictionary:
-	## Complete enumeration up to cap+1 entries. If more than cap exist,
-	## capped=true and enumeration stops early; otherwise the returned list is
-	## the complete set of winning vehicle-index sequences.
-	var out: Array = []
-	var path: Array[int] = []
-	var limit: int = cap + 1
-	_enum_rec(level, initial, path, out, limit)
-	var capped: bool = out.size() > cap
-	if capped and out.size() > cap + 1:
-		out.resize(cap + 1)
-	return {"sequences": out, "capped": capped}
-
-
-func _enum_rec(level: LevelDef, state, path: Array[int], out: Array, limit: int) -> bool:
-	if out.size() >= limit:
-		return false
-	if state.is_won():
-		out.append(path.duplicate())
-		return out.size() < limit
-	var actions: Array[int] = Rules.legal_vehicle_indices_structural(level, state)
-	for idx in actions:
-		var child = Rules.dispatch_fast(level, state, idx)
-		if child == null:
-			continue
-		path.append(idx)
-		var keep_going: bool = _enum_rec(level, child, path, out, limit)
-		path.pop_back()
-		if not keep_going:
-			return false
-	return true

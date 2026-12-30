@@ -4,7 +4,7 @@ Offline level-generation pipeline, validation/reporting tools and release script
 
 ## Level generator (random ranges + persistent Godot bridge)
 
-`tools/generate_levels.php` samples all level parameters from `tools/generator_ranges.json` (vehicle count/type mix, colours, parking bays, garage bounds, feed strategy/queue configuration, waiting-slot candidates), sends candidates to one persistent headless Godot process (`tools/rules_bridge.gd`) using length-framed base64 JSON over stdin/stdout, validates the oriented layout via the canonical GDScript rules/geometry/solver, checks W=1 as a cheap prefilter, then tests a shuffled copy of `waitingCandidates` (default 10..30). It writes a level only when a W candidate has a complete winning sequence set within `--max-solutions`, or when proven all-winnable (`losingStates == 0`; witness + `allWinnable` flag suffice and no full `solutions` list is stored).
+`tools/generate_levels.php` samples all level parameters from `tools/generator_ranges.json` (vehicle count/type mix, colours, parking bays, garage bounds, feed strategy/queue configuration, waiting-slot candidates), sends candidates to one persistent headless Godot process (`tools/rules_bridge.gd`) using length-framed base64 JSON over stdin/stdout, validates the oriented layout via the canonical GDScript rules/geometry/solver, checks W=1 as a cheap prefilter, then tests a shuffled copy of `waitingCandidates` (default 10..30). For each W candidate it enumerates both the complete winning sequence set and the complete minimal losing-prefix cut within `--max-solutions` and stores the smaller complete cut; it rejects only when both cuts exceed the cap (or when proven all-winnable while capped is disallowed). All-winnable levels (`losingStates == 0`) store an empty losing cut (`witness` + `allWinnable` flag suffice).
 
 ```sh
 GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
@@ -15,7 +15,7 @@ Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (d
 
 `tools/generator_ranges.json` controls sampled candidates. `garage.width`/`height` are design-space bounds; generator places each bus centre inside them, rejects footprints leaving bounds, and sweeps forward exit corridors to boundary (camera fits the rectangle, scaling buses on screen). `layout.min_clearance` (default 20 design units) enforces minimum edge-to-edge gap; `placement_attempts`/`max_attempts` control placement effort. Each attempt prints a `TRY` line unless `--quiet`; reachable-state cap is checked before full solve/enumeration.
 
-Generated levels use schema/rules v2 and solver metadata: `witness` (vehicle IDs), `solutionFormat: "vehicle_indices_v1"`, `allWinnable`, `metrics` (needed by `index_levels.php`/scoring); non-all-winnable levels also store complete `solutions` vehicle-index sequences (rejected above solution cap). Levels with `losingStates == 0` store empty `solutions` lists.
+Generated levels use schema/rules v2 and solver metadata: `witness` (vehicle IDs), `solutionFormat`, `allWinnable`, `metrics` (needed by `index_levels.php`/scoring), and a single `solutions` list. `solutionFormat: "losing_indices_v1"` means `solutions` is the complete minimal losing-prefix antichain (empty when `allWinnable`; early doom triggers when a run extends one; anything off the trie is winning). `solutionFormat: "vehicle_indices_v1"` means complete winning full sequences. The generator stores whichever complete cut is smaller; `solutionCount` may be capped on losing-format non-all-winnable levels because the losing cut is independent of the solution count.
 
 ### Index and redistribute levels
 
@@ -40,7 +40,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd -- data/levels/paid/level-0001.json
 
-# Recompute and store contentHash + solver proof for a level (does not edit gameplay fields)
+# Recompute and store contentHash + adaptive winning/losing solver proof (does not edit gameplay fields)
 "$GODOT" --headless --path . --script res://tools/update_level_proof.gd -- data/levels/paid/level-0001.json
 
 # Solve a level and print proof/metrics/next winning action

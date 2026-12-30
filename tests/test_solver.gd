@@ -97,6 +97,11 @@ static func run(t) -> void:
 		t.eq(int(solve_json["solvedWithRulesVersion"]), 2, "solver json rules version")
 		t.eq(solve_json["winnable"], true, "solver json winnable")
 		t.eq(solve_json["solutionCount"], "1", "solver json solutionCount string")
+		var example_win_enum: Dictionary = Solver.enumerate_winning_sequences(example, initial, 1000)
+		t.eq(example_win_enum["sequences"], [[0, 1, 2, 3]], "example winning enumeration")
+		var example_lose_enum: Dictionary = Solver.enumerate_losing_conditions(example, initial, 1000)
+		t.arr_eq(example_lose_enum["conditions"], [], "example has no losing conditions (allWinnable)")
+		t.eq(bool(example_lose_enum["capped"]), false, "example losing enumeration uncapped")
 
 		# Mid-game state solving and next actions.
 		var st = initial
@@ -220,6 +225,12 @@ static func run(t) -> void:
 		t.check(int(ed_solve.metrics["trapStates"]) > 0, "early-doom has trap states")
 		var next_ed: Dictionary = Solver.next_winning_action(early_doom, init_ed)
 		t.eq(str(next_ed.get("vehicle_id", "")), "B", "early-doom next winning action is B not A")
+		var ed_win_enum: Dictionary = Solver.enumerate_winning_sequences(early_doom, init_ed, 1000)
+		t.eq(ed_win_enum["sequences"], [[1, 2, 0]], "early-doom winning enumeration")
+		t.eq(bool(ed_win_enum["capped"]), false, "early-doom winning enumeration uncapped")
+		var ed_lose_enum: Dictionary = Solver.enumerate_losing_conditions(early_doom, init_ed, 1000)
+		t.eq(ed_lose_enum["conditions"], [[0], [1, 0]], "early-doom minimal losing conditions")
+		t.eq(bool(ed_lose_enum["capped"]), false, "early-doom losing enumeration uncapped")
 		# Bad move A leads to a doomed state that still has legal move B.
 		var raw_bad = Core.apply_action(early_doom, init_ed, "A", {"auto_finish": true, "early_doom": false})
 		t.check(raw_bad.ok, "early-doom bad move A accepted without doom shortcut")

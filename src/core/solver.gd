@@ -206,6 +206,100 @@ static func count_solutions(level: LevelDef, state: GameState = null, cap: int =
 	return {"count": str(result["count"]), "capped": bool(result["capped"])}
 
 
+static func enumerate_winning_sequences(level: LevelDef, state: GameState = null, cap: int = 1000000, cache: Variant = null) -> Dictionary:
+	## Complete winning vehicle-index sequences up to cap+1 entries. When cap > 0
+	## and more sequences exist, capped=true and enumeration stops early.
+	var c: Dictionary = _normalise_cache(cache)
+	var initial: GameState = state if state != null else Rules.initial_state(level)
+	var out: Array = []
+	var path: Array[int] = []
+	var limit: int = cap + 1 if cap > 0 else 0
+	_enum_winning_rec(level, initial, path, out, limit, c)
+	var capped: bool = cap > 0 and out.size() > cap
+	if capped and out.size() > cap + 1:
+		out.resize(cap + 1)
+	return {"sequences": out, "capped": capped}
+
+
+static func _enum_winning_rec(level: LevelDef, state: GameState, path: Array[int], out: Array, limit: int, cache: Dictionary) -> bool:
+	if limit > 0 and out.size() >= limit:
+		return false
+	if state.is_won():
+		out.append(path.duplicate())
+		return limit <= 0 or out.size() < limit
+	for idx in Rules.legal_vehicle_indices_structural(level, state):
+		var child: GameState = Rules.dispatch_fast(level, state, idx)
+		if child == null:
+			continue
+		if not child.is_won() and not is_winnable(level, child, cache):
+			continue
+		path.append(idx)
+		var keep_going: bool = _enum_winning_rec(level, child, path, out, limit, cache)
+		path.pop_back()
+		if not keep_going:
+			return false
+	return true
+
+
+static func enumerate_losing_conditions(level: LevelDef, state: GameState = null, cap: int = 1000000, cache: Variant = null) -> Dictionary:
+	## Complete minimal losing-prefix cut up to cap+1 entries: every returned
+	## vehicle-index prefix is legal, does not end in WIN, leaves an unwinnable
+	## state, and all shorter prefixes leave winnable states. Conditions are an
+	## antichain; any run that does not extend one is winning.
+	var c: Dictionary = _normalise_cache(cache)
+	var initial: GameState = state if state != null else Rules.initial_state(level)
+	var out: Array = []
+	var path: Array[int] = []
+	var limit: int = cap + 1 if cap > 0 else 0
+	var has_losing_memo: Dictionary = {}
+	if is_winnable(level, initial, c):
+		_enum_losing_rec(level, initial, path, out, limit, c, has_losing_memo)
+	var capped: bool = cap > 0 and out.size() > cap
+	if capped and out.size() > cap + 1:
+		out.resize(cap + 1)
+	return {"conditions": out, "capped": capped}
+
+
+static func _has_losing_descendant(level: LevelDef, state: GameState, cache: Dictionary, memo: Dictionary) -> bool:
+	var key: String = Rules.canonical_key(level, state)
+	if memo.has(key):
+		return bool(memo[key])
+	memo[key] = false
+	var result: bool = false
+	for idx in Rules.legal_vehicle_indices_structural(level, state):
+		var child: GameState = Rules.dispatch_fast(level, state, idx)
+		if child == null or child.is_won():
+			continue
+		if not is_winnable(level, child, cache):
+			result = true
+			break
+		if _has_losing_descendant(level, child, cache, memo):
+			result = true
+			break
+	memo[key] = result
+	return result
+
+
+static func _enum_losing_rec(level: LevelDef, state: GameState, path: Array[int], out: Array, limit: int, cache: Dictionary, has_losing_memo: Dictionary) -> bool:
+	if limit > 0 and out.size() >= limit:
+		return false
+	for idx in Rules.legal_vehicle_indices_structural(level, state):
+		if limit > 0 and out.size() >= limit:
+			return false
+		var child: GameState = Rules.dispatch_fast(level, state, idx)
+		if child == null or child.is_won():
+			continue
+		path.append(idx)
+		if not is_winnable(level, child, cache):
+			out.append(path.duplicate())
+		elif _has_losing_descendant(level, child, cache, has_losing_memo):
+			if not _enum_losing_rec(level, child, path, out, limit, cache, has_losing_memo):
+				path.pop_back()
+				return false
+		path.pop_back()
+	return true
+
+
 static func _max_winning_depth(level: LevelDef, state: GameState, cache: Dictionary) -> int:
 	if state.is_won():
 		return 0
