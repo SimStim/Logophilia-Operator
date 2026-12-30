@@ -30,16 +30,16 @@ static func _single_clear_data() -> Dictionary:
 		"id": "single-clear",
 		"title": "Single Clear",
 		"tier": "common",
-		"colors": ["red"],
+		"colors": ["color-1"],
 		"garage": {"width": 600, "height": 600},
-		"feed": {"pattern": [0], "queues": [["red", "red", "red", "red"]]},
+		"feed": {"pattern": [0], "queues": [["color-1", "color-1", "color-1", "color-1"]]},
 		"waitingSlots": 1,
 		"parkingBays": 1,
 		"vehicles": [
 			{
 				"id": "v0",
 				"type": "car",
-				"color": "red",
+				"color": "color-1",
 				"capacity": 4,
 				"exitPaths": [],
 				"pose": {"x": 300, "y": 300, "angle": 270, "length": 100, "width": 50},
@@ -55,16 +55,16 @@ static func _unwinnable_data() -> Dictionary:
 		"id": "unwinnable-test",
 		"title": "Unwinnable Test",
 		"tier": "common",
-		"colors": ["red", "blue"],
+		"colors": ["color-1", "color-2"],
 		"garage": {"width": 600, "height": 400},
-		"feed": {"pattern": [0], "queues": [["red", "blue", "blue", "red"]]},
+		"feed": {"pattern": [0], "queues": [["color-1", "color-2", "color-2", "color-1"]]},
 		"waitingSlots": 1,
 		"parkingBays": 1,
 		"vehicles": [
 			{
 				"id": "r0",
 				"type": "t",
-				"color": "red",
+				"color": "color-1",
 				"capacity": 2,
 				"exitPaths": [],
 				"pose": {"x": 150, "y": 100, "angle": 270, "length": 100, "width": 50},
@@ -72,7 +72,7 @@ static func _unwinnable_data() -> Dictionary:
 			{
 				"id": "b0",
 				"type": "t",
-				"color": "blue",
+				"color": "color-2",
 				"capacity": 2,
 				"exitPaths": [],
 				"pose": {"x": 400, "y": 100, "angle": 270, "length": 100, "width": 50},
@@ -120,7 +120,7 @@ static func run(t) -> void:
 
 	# --- Structural/count/feed rejection paths ---
 	var duplicate_color: Dictionary = raw.duplicate(true)
-	duplicate_color["colors"].append("red")
+	duplicate_color["colors"].append("color-1")
 	t.check(not bool(Validator.validate_dict(duplicate_color, caps, structural_opts)["ok"]), "rejects duplicate color")
 
 	var bad_type_capacity: Dictionary = raw.duplicate(true)
@@ -134,17 +134,17 @@ static func run(t) -> void:
 	t.check("\n".join(bad_sum_val["errors"]).find("sum of vehicle capacities") >= 0, "capacity sum error message")
 
 	var per_color_mismatch: Dictionary = raw.duplicate(true)
-	per_color_mismatch["vehicles"][1]["color"] = "red"
+	per_color_mismatch["vehicles"][1]["color"] = "color-1"
 	var pcm_val: Dictionary = Validator.validate_dict(per_color_mismatch, caps, structural_opts)
 	t.check(not bool(pcm_val["ok"]), "rejects per-colour capacity/tourist mismatch")
 	t.check("\n".join(pcm_val["errors"]).find("does not equal tourist count") >= 0, "per-colour mismatch error")
 
 	var missing_color_listed: Dictionary = raw.duplicate(true)
-	missing_color_listed["colors"] = ["red", "green"]
+	missing_color_listed["colors"] = ["color-1", "color-3"]
 	t.check(not bool(Validator.validate_dict(missing_color_listed, caps, structural_opts)["ok"]), "rejects vehicle/tourist colour missing from colors")
 
 	var unused_color: Dictionary = raw.duplicate(true)
-	unused_color["colors"].append("purple")
+	unused_color["colors"].append("color-6")
 	t.check(not bool(Validator.validate_dict(unused_color, caps, structural_opts)["ok"]), "rejects listed colour unused")
 
 	var bad_pattern_index: Dictionary = raw.duplicate(true)

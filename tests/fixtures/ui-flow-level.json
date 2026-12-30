@@ -1,151 +1,151 @@
 {
-  "schemaVersion": 2,
-  "rulesVersion": 2,
+  "schemaVersion": 2.0,
+  "rulesVersion": 2.0,
   "id": "ui-flow-level",
   "title": "UI Flow Level",
   "tier": "uncommon",
   "colors": [
-    "red",
-    "blue",
-    "green"
+    "color-1",
+    "color-2",
+    "color-3"
   ],
   "garage": {
-    "width": 1200,
-    "height": 1200
+    "width": 1200.0,
+    "height": 1200.0
   },
   "feed": {
     "pattern": [
-      0,
-      1
+      0.0,
+      1.0
     ],
     "queues": [
       [
-        "blue",
-        "red",
-        "green",
-        "red",
-        "red",
-        "red",
-        "red",
-        "blue",
-        "green",
-        "green",
-        "green",
-        "blue"
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-1",
+        "color-1",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-2"
       ],
       [
-        "blue",
-        "green",
-        "green",
-        "blue",
-        "red",
-        "red",
-        "red",
-        "blue",
-        "blue",
-        "green",
-        "green",
-        "blue"
+        "color-2",
+        "color-3",
+        "color-3",
+        "color-2",
+        "color-1",
+        "color-1",
+        "color-1",
+        "color-2",
+        "color-2",
+        "color-3",
+        "color-3",
+        "color-2"
       ]
     ]
   },
-  "waitingSlots": 4,
-  "parkingBays": 4,
+  "waitingSlots": 4.0,
+  "parkingBays": 4.0,
   "vehicles": [
     {
       "id": "v0",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 361,
-        "y": 286,
-        "angle": 242,
-        "length": 170,
-        "width": 75
+        "x": 361.0,
+        "y": 286.0,
+        "angle": 242.0,
+        "length": 170.0,
+        "width": 75.0
       }
     },
     {
       "id": "v1",
       "type": "car",
-      "color": "green",
-      "capacity": 4,
+      "color": "color-3",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 839,
-        "y": 914,
-        "angle": 62,
-        "length": 170,
-        "width": 75
+        "x": 839.0,
+        "y": 914.0,
+        "angle": 62.0,
+        "length": 170.0,
+        "width": 75.0
       }
     },
     {
       "id": "v2",
       "type": "car",
-      "color": "green",
-      "capacity": 4,
+      "color": "color-3",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 192,
-        "y": 737,
-        "angle": 152,
-        "length": 170,
-        "width": 75
+        "x": 192.0,
+        "y": 737.0,
+        "angle": 152.0,
+        "length": 170.0,
+        "width": 75.0
       }
     },
     {
       "id": "v3",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [
         "v0"
       ],
       "pose": {
-        "x": 465,
-        "y": 481,
-        "angle": 242,
-        "length": 170,
-        "width": 75
+        "x": 465.0,
+        "y": 481.0,
+        "angle": 242.0,
+        "length": 170.0,
+        "width": 75.0
       }
     },
     {
       "id": "v4",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [
         "v1"
       ],
       "pose": {
-        "x": 735,
-        "y": 719,
-        "angle": 62,
-        "length": 170,
-        "width": 75
+        "x": 735.0,
+        "y": 719.0,
+        "angle": 62.0,
+        "length": 170.0,
+        "width": 75.0
       }
     },
     {
       "id": "v5",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [
         "v2"
       ],
       "pose": {
-        "x": 387,
-        "y": 633,
-        "angle": 152,
-        "length": 170,
-        "width": 75
+        "x": 387.0,
+        "y": 633.0,
+        "angle": 152.0,
+        "length": 170.0,
+        "width": 75.0
       }
     }
   ],
-  "contentHash": "71f7723ee732d7ca52facf4780025f0558ccc9d789764e48a97e03a9091caf0f",
+  "contentHash": "8f757fa7a43abc47b5df49f06230cb3c674650a0203beffae8c93772701773ee",
   "solver": {
-    "solvedWithRulesVersion": 2,
+    "solvedWithRulesVersion": 2.0,
     "winnable": true,
     "witness": [
       "v0",
@@ -158,17 +158,17 @@
     "solutionCount": "30",
     "solutionCountCapped": false,
     "metrics": {
-      "legalFirstMoves": 3,
-      "winningFirstMoves": 3,
-      "losingFirstMoves": 0,
-      "reachableStates": 85,
-      "winningStates": 42,
-      "losingStates": 43,
-      "decisionStates": 41,
-      "forcedStates": 19,
-      "trapStates": 27,
-      "autoFinishStates": 1,
-      "maxSolutionDepth": 6
+      "legalFirstMoves": 3.0,
+      "winningFirstMoves": 3.0,
+      "losingFirstMoves": 0.0,
+      "reachableStates": 85.0,
+      "winningStates": 42.0,
+      "losingStates": 43.0,
+      "decisionStates": 41.0,
+      "forcedStates": 19.0,
+      "trapStates": 27.0,
+      "autoFinishStates": 1.0,
+      "maxSolutionDepth": 6.0
     }
   }
 }

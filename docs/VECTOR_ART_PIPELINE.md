@@ -137,7 +137,7 @@ The goal is to replace the current code-drawn placeholder designs with
 editable **vector SVG masters** that offer better artistic control while
 remaining **inkable**:
 
-- Gameplay supplies a logical `color_id` (red/blue/green/yellow/purple/orange).
+- Gameplay supplies a generic logical `color_id` (`color-1`…`color-6`); visible hues are assigned centrally in `Palette.COLOR_VISUALS`.
 - Art provides neutral layers, ink regions, and optional logical-shape anchors.
 - Themes remap a neutral palette and logical ink colours without changing
   gameplay or level data.

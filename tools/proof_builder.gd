@@ -45,21 +45,21 @@ static func build_solver_block(
 	var witness_ids: Array[String] = []
 
 	if all_winnable:
-		var count_res: Dictionary = Solver.count_solutions(level, initial, max_solutions, cache)
-		var solution_count: String = str(count_res["count"])
-		var capped: bool = bool(count_res["capped"])
-		if capped and not allow_all_winnable:
+		if not allow_all_winnable:
 			return {
 				"ok": false,
-				"reason": "excessive_solutions",
+				"reason": "all_winnable",
 				"allWinnable": true,
-				"solutionCountCapped": capped,
-				"winningCapped": capped,
+				"solutionCountCapped": false,
+				"winningCapped": false,
 				"losingCapped": false,
-				"enumeratedSolutions": max_solutions,
+				"enumeratedSolutions": 0,
 				"enumeratedLosingConditions": 0,
 				"metrics": m,
 			}
+		var count_res: Dictionary = Solver.count_solutions(level, initial, max_solutions, cache)
+		var solution_count: String = str(count_res["count"])
+		var capped: bool = bool(count_res["capped"])
 		witness_ids = Solver.witness(level, initial, cache)
 		var all_block: Dictionary = {
 			"solvedWithRulesVersion": int(level.rules_version),

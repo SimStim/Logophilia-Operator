@@ -19,12 +19,12 @@ const STRUCTURAL_ONLY: Dictionary = {
 
 static func _template_data(n: int) -> Dictionary:
 	var vehicles: Array = []
-	var colors: Array = ["red", "blue"]
+	var colors: Array = ["color-1", "color-2"]
 	for i in range(n):
 		vehicles.append({
 			"id": "v%d" % i,
 			"type": "test",
-			"color": "red" if i % 2 == 0 else "blue",
+			"color": "color-1" if i % 2 == 0 else "color-2",
 			"capacity": 1,
 			"exitPaths": [],
 			"pose": {
@@ -33,21 +33,21 @@ static func _template_data(n: int) -> Dictionary:
 				"width": 34,
 			},
 		})
-	var red: int = 0
-	var blue: int = 0
+	var color1_count: int = 0
+	var color2_count: int = 0
 	for i2 in range(n):
 		if i2 % 2 == 0:
-			red += 1
+			color1_count += 1
 		else:
-			blue += 1
+			color2_count += 1
 	var tourists: Array = []
-	while red > 0 or blue > 0:
-		if red > 0:
-			tourists.append("red")
-			red -= 1
-		if blue > 0:
-			tourists.append("blue")
-			blue -= 1
+	while color1_count > 0 or color2_count > 0:
+		if color1_count > 0:
+			tourists.append("color-1")
+			color1_count -= 1
+		if color2_count > 0:
+			tourists.append("color-2")
+			color2_count -= 1
 	return {
 		"schemaVersion": 2,
 		"rulesVersion": 2,

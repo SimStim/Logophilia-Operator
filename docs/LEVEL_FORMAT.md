@@ -180,9 +180,9 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
   "title": "Example Level",
   "tier": "common",
   "colors": [
-    "red",
-    "blue",
-    "green"
+    "color-1",
+    "color-2",
+    "color-3"
   ],
   "garage": {
     "width": 1000,
@@ -195,24 +195,24 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
     ],
     "queues": [
       [
-        "red",
-        "blue",
-        "red",
-        "green",
-        "red",
-        "blue",
-        "red",
-        "green"
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3"
       ],
       [
-        "red",
-        "blue",
-        "red",
-        "green",
-        "red",
-        "blue",
-        "red",
-        "green"
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3"
       ]
     ]
   },
@@ -222,7 +222,7 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
     {
       "id": "v0",
       "type": "car",
-      "color": "red",
+      "color": "color-1",
       "capacity": 4,
       "exitPaths": [],
       "pose": {
@@ -236,7 +236,7 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
     {
       "id": "v1",
       "type": "car",
-      "color": "blue",
+      "color": "color-2",
       "capacity": 4,
       "exitPaths": [
         "v0"
@@ -252,7 +252,7 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
     {
       "id": "v2",
       "type": "car",
-      "color": "green",
+      "color": "color-3",
       "capacity": 4,
       "exitPaths": [
         "v0",
@@ -269,7 +269,7 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
     {
       "id": "v3",
       "type": "car",
-      "color": "red",
+      "color": "color-1",
       "capacity": 4,
       "exitPaths": [
         "v0",
@@ -285,7 +285,7 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
       }
     }
   ],
-  "contentHash": "85deae96bceab67cbf194e9f30807274d03ae6b188139875ae3e24a7ec672bc1",
+  "contentHash": "71c46d5c244e27ecaae639142a24231586d2eeee3f052120944d231303bbd515",
   "solver": {
     "solvedWithRulesVersion": 2,
     "winnable": true,
@@ -316,11 +316,11 @@ This tiny hand-checked example is an illustrative schema/rules v2 level, generat
 
 Feed produced by the example: `red, red, blue, blue, red, red, green, green, red, red, blue, blue, red, red, green, green`.
 
-- Totals: 16 seats, 16 tourists; red 8/8, blue 4/4, green 4/4.
+- Totals: 16 seats, 16 tourists; color-1 8/8, color-2 4/4, color-3 4/4.
 - Garage: four cars in a vertical lane at angle `270°` (up), centers `y = 130, 360, 590, 820`, length `200`, width `80`, in a `1000×1000` garage. `v0`'s forward corridor is clear; `v1` is blocked by `v0`, `v2` by `v0` and `v1`, and `v3` by `v0`, `v1` and `v2`. Only `v0` is initially unblocked, so the only legal dispatch order is `v0, v1, v2, v3`. Once dispatched, a car leaves the garage set and no longer blocks remaining garage vehicles even while parked.
-- Initial waiting row: `red, red, blue`.
+- Initial waiting row: `color-1, color-1, color-2`.
 - The example witness/proof is illustrative of the event-driven SQ/WA transition (existing shipped level proofs still need re-solving; schema/data unchanged):
-  - During `v2`'s dispatch, `v1` (blue, older) boards a blue tourist produced by a refill, fills and departs before the cascade ends.
+  - During `v2`'s dispatch, `v1` (color-2, older) boards a color-2 tourist produced by a refill, fills and departs before the cascade ends.
   - During `v3`'s dispatch, `v3` and the already-parked `v2` are both eligible; SQ FIFO serves older `v2` seats first, `v2` fills/departs, then `v3` finishes and departs. See GAME_RULES §4.
 - **Auto-finish in real UI play:** after `v2`'s cascade completes, `v0` and `v1` are gone from the garage and only unblocked `v3` remains with free parking space. The game stops the timer and automatically sends `v3` (overlapped exit animation), then plays the final cascade to a win. The stored witness remains the full four-dispatch sequence for solver validation.
 - The initial state does **not** satisfy auto-finish (three of four vehicles are blocked), so the example is valid.

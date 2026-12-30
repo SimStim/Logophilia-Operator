@@ -148,7 +148,7 @@ static func _split_queues(sequence: Array[String], queue_count: int, split_mode:
 
 
 static func build_template_data(spec: Dictionary, caps: Dictionary, seed: int) -> Dictionary:
-	var colors: Array = spec.get("colors", ["red", "blue"])
+	var colors: Array = spec.get("colors", ["color-1", "color-2"])
 	var colors_json: Array = []
 	for c in colors:
 		colors_json.append(str(c))
@@ -161,7 +161,7 @@ static func build_template_data(spec: Dictionary, caps: Dictionary, seed: int) -
 		if not caps.has(type_id):
 			return {"ok": false, "reason": "unknown_vehicle_type:" + type_id}
 		var capacity: int = int(caps[type_id])
-		var color: String = str(vs.get("color", colors_json[0] if not colors_json.is_empty() else "red"))
+		var color: String = str(vs.get("color", colors_json[0] if not colors_json.is_empty() else "color-1"))
 		var footprint: Vector2i = TYPE_FOOTPRINTS.get(type_id, Vector2i(170, 75))
 		var length: int = int(vs.get("length", footprint.x))
 		var width: int = int(vs.get("width", footprint.y))

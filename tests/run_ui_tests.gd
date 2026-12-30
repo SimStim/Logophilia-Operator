@@ -16,6 +16,9 @@ const Solver = preload("res://src/core/solver.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
+const VehicleArt = preload("res://src/presentation/vehicle_art.gd")
+const FlagArt = preload("res://src/presentation/flag_art.gd")
+const TokenArt = preload("res://src/presentation/token_art.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
@@ -225,6 +228,7 @@ func _assert_visual_sync(screen: Control, label: String) -> void:
 			# No persistent blocked/unblocked state marker or chevron in M5.
 			t.eq(vv.get("unblocked"), null, "%s: %s has no unblocked marker property" % [label, v.id])
 			t.check(not vv.has_method("_draw_chevron"), "%s: %s has no chevron drawing" % [label, v.id])
+			t.check(not vv.has_method("_draw_type_body"), "%s: %s has no vector body drawing" % [label, v.id])
 		elif parked_by_idx.has(i):
 			var p = parked_by_idx[i]
 			t.eq(str(vs.get("location", "")), "parking", "%s: %s visual parking" % [label, v.id])
@@ -325,6 +329,45 @@ func _test_graphics_assets() -> void:
 	t.eq(AssetArt.GODOT_ICON.get_size(), Vector2(1024, 1024), "official Godot icon keeps square aspect")
 	t.eq(bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), false, "Godot boot splash shows plain color only")
 	t.eq(str(ProjectSettings.get_setting("application/boot_splash/image", "")), "", "boot splash has no Frank image")
+	# Real raster language flags from public-domain Wikimedia Commons sources.
+	for flag_kind in ["usa", "germany", "bolivia", "brazil"]:
+		var flag_tex: Texture2D = FlagArt.texture_for(flag_kind)
+		t.check(flag_tex != null and flag_tex.get_width() > 0 and flag_tex.get_height() > 0, "%s flag texture loads" % flag_kind)
+	t.check(absf(float(FlagArt.texture_for("usa").get_width()) / float(FlagArt.texture_for("usa").get_height()) - 1.9) < 0.02, "USA flag has official 1.9:1 aspect")
+	t.check(absf(float(FlagArt.texture_for("germany").get_width()) / float(FlagArt.texture_for("germany").get_height()) - 5.0 / 3.0) < 0.02, "Germany flag has official 5:3 aspect")
+	t.check(absf(float(FlagArt.texture_for("bolivia").get_width()) / float(FlagArt.texture_for("bolivia").get_height()) - 22.0 / 15.0) < 0.02, "Bolivia flag has official 22:15 aspect")
+	t.check(absf(float(FlagArt.texture_for("brazil").get_width()) / float(FlagArt.texture_for("brazil").get_height()) - 10.0 / 7.0) < 0.02, "Brazil flag has official 10:7 aspect")
+	# Raster vehicle sprites: 2CV for car, SUV temporarily for larger types.
+	t.eq(VehicleArt.design_for_vehicle_type("car"), "2cv", "car maps to 2CV raster design")
+	for larger_type in ["minibus", "coaster", "long_bus", "double_decker"]:
+		t.eq(VehicleArt.design_for_vehicle_type(larger_type), "suv", "%s temporarily maps to SUV" % larger_type)
+	for vehicle_type in ["car", "minibus", "coaster", "long_bus", "double_decker"]:
+		for color_id in Palette.COLOR_IDS:
+			var car_tex: Texture2D = VehicleArt.texture_for(vehicle_type, color_id)
+			t.check(car_tex != null and car_tex.get_width() > 0 and car_tex.get_height() > 0, "%s %s car sprite loads" % [vehicle_type, color_id])
+	t.eq(VehicleArt.texture_for("car", "color-1").get_size(), Vector2(560, 1422), "cropped 2CV source size preserved")
+	t.eq(VehicleArt.texture_for("double_decker", "color-5").get_size(), Vector2(448, 924), "cropped SUV source size preserved")
+	var car_box := Rect2(Vector2.ZERO, Vector2(170, 75))
+	var car_tex_size: Vector2 = VehicleArt.texture_for("car", "color-1").get_size()
+	var car_fit: Vector2 = VehicleArt.fit_size(car_tex_size, car_box.size)
+	t.check(car_fit.x <= car_box.size.x + 0.001 and car_fit.y <= car_box.size.y + 0.001, "raster car fits inside footprint box")
+	t.check(is_equal_approx(car_fit.x / car_fit.y, car_tex_size.y / car_tex_size.x), "raster car preserves image ratio after rotation")
+	var car_fit_rect: Rect2 = VehicleArt.fit_rect(car_tex_size, car_box)
+	t.check(car_box.encloses(car_fit_rect), "raster fit rect centered and enclosed")
+	t.check(absf(car_fit_rect.get_center().x - car_box.get_center().x) < 0.001 and absf(car_fit_rect.get_center().y - car_box.get_center().y) < 0.001, "raster car centered in footprint")
+	var suv_fit: Vector2 = VehicleArt.fit_size(VehicleArt.texture_for("minibus", "color-1").get_size(), Vector2(210, 85))
+	var suv_tex_size: Vector2 = VehicleArt.texture_for("minibus", "color-1").get_size()
+	t.check(is_equal_approx(suv_fit.x / suv_fit.y, suv_tex_size.y / suv_tex_size.x), "SUV temporary fit preserves ratio")
+	for color_id2 in Palette.COLOR_IDS:
+		var token_tex: Texture2D = TokenArt.texture_for(color_id2)
+		t.check(token_tex != null and token_tex.get_size() == Vector2(128, 128), "raster tourist token %s loads" % color_id2)
+	t.eq(Palette.COLOR_IDS.size(), 6, "exactly six logical colours")
+	t.eq(Palette.visual_name("color-1"), "red", "color-1 assigned red")
+	t.eq(Palette.visual_name("color-2"), "blue", "color-2 assigned blue")
+	t.eq(Palette.visual_name("color-3"), "green", "color-3 assigned green")
+	t.eq(Palette.visual_name("color-4"), "yellow", "color-4 assigned yellow")
+	t.eq(Palette.visual_name("color-5"), "teal", "color-5 assigned teal")
+	t.eq(Palette.visual_name("color-6"), "purple", "color-6 assigned purple")
 	var screen = await _spawn_screen()
 	var m: Dictionary = screen.board_view.layout_metrics()
 	var queue_rect: Rect2 = m["queue_rect"]
@@ -335,6 +378,12 @@ func _test_graphics_assets() -> void:
 	t.check(absf(bb.size.x / bb.size.y - 3.0) < 0.01, "billboard rect matches 3:1 image aspect")
 	t.check(absf(door.size.x - door.size.y) < 0.01, "vault door rect is square")
 	t.check(not bb.intersects(door), "billboard and vault door rects do not overlap")
+	var gfx_level = screen.level
+	for i in range(gfx_level.vehicles.size()):
+		var lv = gfx_level.vehicles[i]
+		var vv: Control = screen._vehicle_views[lv.id]
+		t.check(VehicleArt.texture_for(vv.vehicle_type, vv.logical_color) != null, "%s vehicle view has raster sprite" % lv.id)
+		t.eq(int(vv.texture_filter), int(CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS), "%s vehicle view uses mipmapped texture filter" % lv.id)
 	await _free_screen(screen)
 
 

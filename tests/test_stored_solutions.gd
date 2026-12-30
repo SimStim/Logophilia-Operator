@@ -324,10 +324,10 @@ static func run(t) -> void:
 	# losing cut [[0]] is smaller than winning cut [[1, 0]].
 	var small_lv = Helpers.simple_level(
 		[
-			{"id": "a", "color": "red", "capacity": 1},
-			{"id": "b", "color": "blue", "capacity": 1},
+			{"id": "a", "color": "color-1", "capacity": 1},
+			{"id": "b", "color": "color-2", "capacity": 1},
 		],
-		[["blue", "red"]],
+		[["color-2", "color-1"]],
 		[0],
 		1,
 		1
@@ -344,14 +344,14 @@ static func run(t) -> void:
 			"id": "small-losing-proof",
 			"title": "Small Losing Proof",
 			"tier": "common",
-			"colors": ["red", "blue"],
+			"colors": ["color-1", "color-2"],
 			"garage": {"width": 230, "height": 200},
-			"feed": {"pattern": [0], "queues": [["blue", "red"]]},
+			"feed": {"pattern": [0], "queues": [["color-2", "color-1"]]},
 			"waitingSlots": 1,
 			"parkingBays": 1,
 			"vehicles": [
-				{"id": "a", "type": "test", "color": "red", "capacity": 1, "exitPaths": [], "pose": {"x": 50, "y": 100, "angle": 270, "length": 60, "width": 30}},
-				{"id": "b", "type": "test", "color": "blue", "capacity": 1, "exitPaths": [], "pose": {"x": 105, "y": 100, "angle": 270, "length": 60, "width": 30}},
+				{"id": "a", "type": "test", "color": "color-1", "capacity": 1, "exitPaths": [], "pose": {"x": 50, "y": 100, "angle": 270, "length": 60, "width": 30}},
+				{"id": "b", "type": "test", "color": "color-2", "capacity": 1, "exitPaths": [], "pose": {"x": 105, "y": 100, "angle": 270, "length": 60, "width": 30}},
 			],
 			"solver": small_res["solver"],
 		}
@@ -366,3 +366,7 @@ static func run(t) -> void:
 		t.eq(str(pb_ex_res["solutionFormat"]), "losing_indices_v1", "allWinnable uses empty losing format")
 		t.eq((pb_ex_res["solver"]["solutions"] as Array).size(), 0, "allWinnable stores empty solutions")
 		t.eq(pb_ex_res["solver"]["witness"], ["v0", "v1", "v2", "v3"], "allWinnable witness retained")
+		var pb_ex_rejected: Dictionary = ProofBuilder.build_solver_block(pb_ex, pb_ex_init, 1000, null, null, false)
+		t.check(not bool(pb_ex_rejected.get("ok", true)), "proof builder rejects allWinnable when disallowed")
+		t.eq(str(pb_ex_rejected.get("reason", "")), "all_winnable", "allWinnable rejection reason")
+		t.check(bool(pb_ex_rejected.get("allWinnable", false)), "allWinnable rejection flagged")

@@ -24,8 +24,8 @@ static func run(t) -> void:
 
 	# --- Single bus boards multiple matching tourists incl. refills, departs ---
 	var single = Helpers.simple_level(
-		[{"id": "v0", "color": "red", "capacity": 4}],
-		[["red", "red", "red", "red"]],
+		[{"id": "v0", "color": "color-1", "capacity": 4}],
+		[["color-1", "color-1", "color-1", "color-1"]],
 		[0],
 		1,
 		1
@@ -67,10 +67,10 @@ static func run(t) -> void:
 	# --- Refill triggers older parked bus; chain across vehicles/departures ---
 	var chain = Helpers.simple_level(
 		[
-			{"id": "A", "color": "red", "capacity": 2},
-			{"id": "B", "color": "blue", "capacity": 1},
+			{"id": "A", "color": "color-1", "capacity": 2},
+			{"id": "B", "color": "color-2", "capacity": 1},
 		],
-		[["red", "blue", "red"]],
+		[["color-1", "color-2", "color-1"]],
 		[0],
 		1,
 		2
@@ -81,7 +81,7 @@ static func run(t) -> void:
 		var step1 = Core.apply_action(chain, state_c, "A", NO_SHORTCUTS)
 		t.check(step1.ok, "chain step A accepted")
 		t.eq(step1.outcome, GameState.OUTCOME_ONGOING, "chain step A ongoing")
-		t.arr_eq(step1.state_after.waiting_slots, ["blue"], "step A refill blue")
+		t.arr_eq(step1.state_after.waiting_slots, ["color-2"], "step A refill blue")
 		t.eq(step1.state_after.parked.size(), 1, "A remains parked partially filled")
 		t.eq(int(step1.state_after.parked[0].onboard), 1, "A boarded one red")
 		var step2 = Core.apply_action(chain, step1.state_after, "B", NO_SHORTCUTS)
@@ -114,10 +114,10 @@ static func run(t) -> void:
 	# --- Parallel cycle: all waiting slots board in one cycle before full buses leave ---
 	var cycle_level = Helpers.simple_level(
 		[
-			{"id": "A", "color": "blue", "capacity": 2},
-			{"id": "B", "color": "red", "capacity": 2},
+			{"id": "A", "color": "color-2", "capacity": 2},
+			{"id": "B", "color": "color-1", "capacity": 2},
 		],
-		[["blue", "blue", "red", "red"]],
+		[["color-2", "color-2", "color-1", "color-1"]],
 		[0],
 		2,
 		2
@@ -138,18 +138,18 @@ static func run(t) -> void:
 		t.eq(int(counts_cy.get("tourist_claimed", 0)), 2, "both waiting slots matched concurrently")
 		t.eq(int(counts_cy.get("feed_requested", 0)), 2, "both emptied slots request feed")
 		t.eq(int(counts_cy.get("vehicle_departed", 0)), 1, "full A departs once")
-		t.arr_eq(res_cy.state_after.waiting_slots, ["red", "red"], "both slots refilled in slot order")
+		t.arr_eq(res_cy.state_after.waiting_slots, ["color-1", "color-1"], "both slots refilled in slot order")
 		t.eq(res_cy.state_after.feed_cursor, 4, "feed cursor advanced for both refills")
 		t.eq(res_cy.state_after.parked.size(), 0, "A departed from parking")
 
 	# --- SQ FIFO: older parked bus seats are served first (not fewest remaining) ---
 	var priority = Helpers.simple_level(
 		[
-			{"id": "A", "color": "blue", "capacity": 4},
-			{"id": "B", "color": "blue", "capacity": 2},
-			{"id": "C", "color": "red", "capacity": 1},
+			{"id": "A", "color": "color-2", "capacity": 4},
+			{"id": "B", "color": "color-2", "capacity": 2},
+			{"id": "C", "color": "color-1", "capacity": 1},
 		],
-		[["blue", "red"]],
+		[["color-2", "color-1"]],
 		[0],
 		1,
 		3
@@ -160,7 +160,7 @@ static func run(t) -> void:
 			ParkedVehicle.new(0, 2, 0),  # A rem 2, older
 			ParkedVehicle.new(1, 1, 1),  # B rem 1, newer
 		]
-		var st_p = GameState.new(["blue"], 1, 1 << 2, parked_p, GameState.OUTCOME_ONGOING, 2)
+		var st_p = GameState.new(["color-2"], 1, 1 << 2, parked_p, GameState.OUTCOME_ONGOING, 2)
 		var res_p = Core.apply_action(priority, st_p, "C", NO_SHORTCUTS)
 		t.check(res_p.ok, "priority dispatch C accepted")
 		var first_board: Dictionary = {}
@@ -185,11 +185,11 @@ static func run(t) -> void:
 	# --- SQ FIFO tie: equal remaining seats still serves oldest parked first ---
 	var tie_priority = Helpers.simple_level(
 		[
-			{"id": "A", "color": "blue", "capacity": 3},
-			{"id": "B", "color": "blue", "capacity": 2},
-			{"id": "C", "color": "red", "capacity": 1},
+			{"id": "A", "color": "color-2", "capacity": 3},
+			{"id": "B", "color": "color-2", "capacity": 2},
+			{"id": "C", "color": "color-1", "capacity": 1},
 		],
-		[["blue", "red"]],
+		[["color-2", "color-1"]],
 		[0],
 		1,
 		3
@@ -200,7 +200,7 @@ static func run(t) -> void:
 			ParkedVehicle.new(0, 1, 0),  # A rem 2, older
 			ParkedVehicle.new(1, 0, 1),  # B rem 2, newer
 		]
-		var st_t = GameState.new(["blue"], 1, 1 << 2, parked_t, GameState.OUTCOME_ONGOING, 2)
+		var st_t = GameState.new(["color-2"], 1, 1 << 2, parked_t, GameState.OUTCOME_ONGOING, 2)
 		var res_t = Core.apply_action(tie_priority, st_t, "C", NO_SHORTCUTS)
 		t.check(res_t.ok, "tie priority dispatch C accepted")
 		var first_board_t: Dictionary = {}
@@ -223,10 +223,10 @@ static func run(t) -> void:
 	# --- Newly arriving vehicle is newest; older A unclaimed seat is served first ---
 	var newest = Helpers.simple_level(
 		[
-			{"id": "A", "color": "blue", "capacity": 2},
-			{"id": "B", "color": "blue", "capacity": 2},
+			{"id": "A", "color": "color-2", "capacity": 2},
+			{"id": "B", "color": "color-2", "capacity": 2},
 		],
-		[["blue"]],
+		[["color-2"]],
 		[0],
 		1,
 		2
@@ -234,7 +234,7 @@ static func run(t) -> void:
 	t.check(newest != null, "newest level parses")
 	if newest != null:
 		var parked_n: Array = [ParkedVehicle.new(0, 1, 0)]  # A rem 1
-		var st_n = GameState.new(["blue"], 1, 1 << 1, parked_n, GameState.OUTCOME_ONGOING, 1)
+		var st_n = GameState.new(["color-2"], 1, 1 << 1, parked_n, GameState.OUTCOME_ONGOING, 1)
 		var res_n = Core.apply_action(newest, st_n, "B", NO_SHORTCUTS)
 		t.check(res_n.ok, "newest dispatch B accepted")
 		var board_vehicle: String = ""
@@ -250,11 +250,11 @@ static func run(t) -> void:
 	# --- Parked unmatched vehicle stays parked across multiple dispatches ---
 	var stay = Helpers.simple_level(
 		[
-			{"id": "A", "color": "blue", "capacity": 1},
-			{"id": "B", "color": "red", "capacity": 1},
-			{"id": "C", "color": "red", "capacity": 1},
+			{"id": "A", "color": "color-2", "capacity": 1},
+			{"id": "B", "color": "color-1", "capacity": 1},
+			{"id": "C", "color": "color-1", "capacity": 1},
 		],
-		[["red", "red", "blue"]],
+		[["color-1", "color-1", "color-2"]],
 		[0],
 		1,
 		2
@@ -276,10 +276,10 @@ static func run(t) -> void:
 	# --- Departure frees bay; parking never exceeds P ---
 	var free_bay = Helpers.simple_level(
 		[
-			{"id": "red0", "color": "red", "capacity": 1},
-			{"id": "blue0", "color": "blue", "capacity": 1},
+			{"id": "red0", "color": "color-1", "capacity": 1},
+			{"id": "blue0", "color": "color-2", "capacity": 1},
 		],
-		[["red", "blue"]],
+		[["color-1", "color-2"]],
 		[0],
 		1,
 		1
@@ -296,10 +296,10 @@ static func run(t) -> void:
 	# --- Full parking at rest and not won -> immediate deadlock loss ---
 	var jam = Helpers.simple_level(
 		[
-			{"id": "red0", "color": "red", "capacity": 1},
-			{"id": "blue0", "color": "blue", "capacity": 1},
+			{"id": "red0", "color": "color-1", "capacity": 1},
+			{"id": "blue0", "color": "color-2", "capacity": 1},
 		],
-		[["blue", "red"]],
+		[["color-2", "color-1"]],
 		[0],
 		1,
 		1
@@ -322,8 +322,8 @@ static func run(t) -> void:
 
 	# --- Garage empty with unfinished parked vehicle -> immediate deadlock loss ---
 	var unfinished = Helpers.simple_level(
-		[{"id": "v0", "color": "red", "capacity": 2}],
-		[["red", "red"]],
+		[{"id": "v0", "color": "color-1", "capacity": 2}],
+		[["color-1", "color-1"]],
 		[0],
 		1,
 		2
@@ -367,7 +367,7 @@ static func run(t) -> void:
 
 	if jam != null:
 		var jam_state = GameState.new(
-			["blue"], 1, 1 << 1, [ParkedVehicle.new(0, 0, 0)], GameState.OUTCOME_ONGOING, 1
+			["color-2"], 1, 1 << 1, [ParkedVehicle.new(0, 0, 0)], GameState.OUTCOME_ONGOING, 1
 		)
 		t.eq(Rules.rejection_reason(jam, jam_state, "blue0"), "", "unblocked vehicle with full parking is dispatchable")
 		var full_res = Core.apply_action(jam, jam_state, "blue0", NO_SHORTCUTS)
@@ -380,8 +380,8 @@ static func run(t) -> void:
 
 	# --- Empty feed / exhausted slots ---
 	var tiny = Helpers.simple_level(
-		[{"id": "v0", "color": "green", "capacity": 1}],
-		[["green"]],
+		[{"id": "v0", "color": "color-3", "capacity": 1}],
+		[["color-3"]],
 		[0],
 		1,
 		1
@@ -466,10 +466,10 @@ static func run(t) -> void:
 	# --- Tiny-level auto-finish: free bays < garage count prevents trigger ---
 	var small_two = Helpers.simple_level(
 		[
-			{"id": "a", "color": "red", "capacity": 1},
-			{"id": "b", "color": "red", "capacity": 1},
+			{"id": "a", "color": "color-1", "capacity": 1},
+			{"id": "b", "color": "color-1", "capacity": 1},
 		],
-		[["red", "red"]],
+		[["color-1", "color-1"]],
 		[0],
 		1,
 		1

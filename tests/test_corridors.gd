@@ -39,16 +39,16 @@ static func _line137_data() -> Dictionary:
 		"id": "oriented-line",
 		"title": "Oriented Line",
 		"tier": "common",
-		"colors": ["red"],
+		"colors": ["color-1"],
 		"garage": {"width": 2000, "height": 2000},
-		"feed": {"pattern": [0], "queues": [["red", "red", "red", "red"]]},
+		"feed": {"pattern": [0], "queues": [["color-1", "color-1", "color-1", "color-1"]]},
 		"waitingSlots": 1,
 		"parkingBays": 1,
 		"vehicles": [
-			_base_vehicle("c0", "red", 1, 1000, 1000, 137, 120, 50),
-			_base_vehicle("c1", "red", 1, 854, 1136, 137, 120, 50),
-			_base_vehicle("c2", "red", 1, 708, 1272, 137, 120, 50),
-			_base_vehicle("c3", "red", 1, 562, 1408, 137, 120, 50),
+			_base_vehicle("c0", "color-1", 1, 1000, 1000, 137, 120, 50),
+			_base_vehicle("c1", "color-1", 1, 854, 1136, 137, 120, 50),
+			_base_vehicle("c2", "color-1", 1, 708, 1272, 137, 120, 50),
+			_base_vehicle("c3", "color-1", 1, 562, 1408, 137, 120, 50),
 		],
 	}
 	return Helpers.fill_exit_paths(data)
@@ -61,15 +61,15 @@ static func _side_offset_data() -> Dictionary:
 		"id": "side-offset",
 		"title": "Side Offset",
 		"tier": "common",
-		"colors": ["red"],
+		"colors": ["color-1"],
 		"garage": {"width": 1000, "height": 1000},
-		"feed": {"pattern": [0], "queues": [["red", "red", "red"]]},
+		"feed": {"pattern": [0], "queues": [["color-1", "color-1", "color-1"]]},
 		"waitingSlots": 1,
 		"parkingBays": 1,
 		"vehicles": [
-			_base_vehicle("c0", "red", 1, 300, 300, 0, 100, 40),
-			_base_vehicle("c1", "red", 1, 600, 300, 0, 100, 40),
-			_base_vehicle("c2", "red", 1, 600, 700, 0, 100, 40),
+			_base_vehicle("c0", "color-1", 1, 300, 300, 0, 100, 40),
+			_base_vehicle("c1", "color-1", 1, 600, 300, 0, 100, 40),
+			_base_vehicle("c2", "color-1", 1, 600, 700, 0, 100, 40),
 		],
 	}
 	return Helpers.fill_exit_paths(data)
@@ -82,14 +82,14 @@ static func _mutual_data() -> Dictionary:
 		"id": "mutual-block",
 		"title": "Mutual Block",
 		"tier": "common",
-		"colors": ["red", "blue"],
+		"colors": ["color-1", "color-2"],
 		"garage": {"width": 1000, "height": 1000},
-		"feed": {"pattern": [0], "queues": [["red", "blue"]]},
+		"feed": {"pattern": [0], "queues": [["color-1", "color-2"]]},
 		"waitingSlots": 1,
 		"parkingBays": 1,
 		"vehicles": [
-			_base_vehicle("a", "red", 1, 400, 500, 0, 100, 40),
-			_base_vehicle("b", "blue", 1, 600, 500, 180, 100, 40),
+			_base_vehicle("a", "color-1", 1, 400, 500, 0, 100, 40),
+			_base_vehicle("b", "color-2", 1, 600, 500, 180, 100, 40),
 		],
 	}
 	return Helpers.fill_exit_paths(data)

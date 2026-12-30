@@ -49,6 +49,7 @@ var vault_target: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(queue_redraw)
 	set_process(false)
 
@@ -160,6 +161,24 @@ func queue_token_center(queue_index: int, depth: int = 0) -> Vector2:
 	return Vector2(col.get_center().x, tokens_rect.end.y - bottom_pad - token_d * 0.5 - float(depth) * step)
 
 
+func queue_token_visual_center(queue_index: int, depth: int) -> Vector2:
+	## Queue token draw center including stable per-token horizontal jitter.
+	var center: Vector2 = queue_token_center(queue_index, depth)
+	if level == null:
+		return center
+	var q_count: int = max(1, level.queues.size())
+	var q: int = clampi(queue_index, 0, q_count - 1)
+	if q >= level.queues.size():
+		return center
+	var tokens: Array = queues_remaining[q] if q < queues_remaining.size() else []
+	var original_index: int = depth
+	var queue_size: int = (level.queues[q] as Array).size()
+	if not tokens.is_empty():
+		original_index = max(0, queue_size - tokens.size() + depth)
+	center.x += BoardLayout.queue_token_jitter(q, original_index)
+	return center
+
+
 func queue_token_step() -> float:
 	return BoardLayout.QUEUE_TOKEN_DIAMETER * 1.12
 
@@ -259,7 +278,7 @@ func _draw_queues(queue_rect: Rect2) -> void:
 		var tokens: Array = queues_remaining[q2] if q2 < queues_remaining.size() else []
 		var q_offset: float = queue_visual_offset(q2)
 		for i in range(tokens.size()):
-			var center: Vector2 = queue_token_center(q2, i) + Vector2(0.0, q_offset)
+			var center: Vector2 = queue_token_visual_center(q2, i) + Vector2(0.0, q_offset)
 			if center.y - token_d * 0.5 < tokens_rect.position.y + 2.0:
 				break
 			var adjusted: Dictionary = _apply_vault_suction(center, i, token_d)
@@ -272,7 +291,7 @@ func _array_size(arr: Variant) -> int:
 	return 0
 
 
-func _draw_cover_texture(tex: Texture2D, target: Rect2, fallback: Color) -> void:
+func _draw_cover_texture(tex: Texture2D, target: Rect2, fallback: Color, anchor_y: float = 0.5) -> void:
 	if tex == null:
 		draw_rect(target, fallback, true)
 		return
@@ -282,7 +301,8 @@ func _draw_cover_texture(tex: Texture2D, target: Rect2, fallback: Color) -> void
 		return
 	var cover_scale: float = maxf(target.size.x / tex_size.x, target.size.y / tex_size.y)
 	var visible: Vector2 = Vector2(target.size.x / cover_scale, target.size.y / cover_scale)
-	var src := Rect2((tex_size - visible) * 0.5, visible)
+	var src_pos := Vector2((tex_size.x - visible.x) * 0.5, (tex_size.y - visible.y) * anchor_y)
+	var src := Rect2(src_pos, visible)
 	draw_texture_rect_region(tex, target, src)
 
 
@@ -301,7 +321,7 @@ func _draw_waiting_row(_waiting_rect: Rect2) -> void:
 	for i in range(w_count):
 		var slot_rect: Rect2 = waiting_slot_rect(i)
 		if i < waiting_visual.size() and waiting_visual[i] != "":
-			var d: float = min(slot_rect.size.x, slot_rect.size.y) * 0.72
+			var d: float = BoardLayout.waiting_token_diameter(slot_rect)
 			var adjusted2: Dictionary = _apply_vault_suction(slot_rect.get_center(), 40 + i, d)
 			TokenArt.draw_tourist(self, adjusted2["center"], float(adjusted2["size"]), waiting_visual[i])
 
@@ -311,7 +331,9 @@ func _draw_terminal_panel(parking_rect: Rect2) -> void:
 	# abstract gameplay slots only: no painted parking boxes are overlaid, so
 	# buses park freely on the concrete upper part.
 	var target := Rect2(parking_rect.position, parking_rect.size)
-	_draw_cover_texture(AssetArt.BUS_PLATFORMS, target, Palette.TERMINAL_BG)
+	# Anchor the compact terminal crop to the bottom so the painted bus lane
+	# stays aligned with the approach lane while excess concrete is cropped above.
+	_draw_cover_texture(AssetArt.BUS_PLATFORMS, target, Palette.TERMINAL_BG, 1.0)
 
 
 func _draw_parking(parking_rect: Rect2) -> void:

@@ -20,10 +20,10 @@ static func run(t) -> void:
 	# --- Bus arrival announces seats, matches WA left-to-right, requests feed ---
 	var lv1 = Helpers.simple_level(
 		[
-			{"id": "A", "color": "red", "capacity": 2},
-			{"id": "B", "color": "blue", "capacity": 2},
+			{"id": "A", "color": "color-1", "capacity": 2},
+			{"id": "B", "color": "color-2", "capacity": 2},
 		],
-		[["red", "blue", "blue"], ["blue", "red", "red"]],
+		[["color-1", "color-2", "color-2"], ["color-2", "color-1", "color-1"]],
 		[0, 1],
 		2,
 		2
@@ -31,11 +31,11 @@ static func run(t) -> void:
 	t.check(lv1 != null, "model level fixture parses")
 	if lv1 != null:
 		var m = BoardingModel.new(lv1)
-		t.arr_eq(m.waiting_slots, ["red", "blue"], "initial WA holds first W feed tourists")
+		t.arr_eq(m.waiting_slots, ["color-1", "color-2"], "initial WA holds first W feed tourists")
 		t.eq(m.feed_cursor, 2, "initial feed cursor past WA")
 		var disp: Dictionary = m.dispatch("A")
 		t.check(bool(disp.get("ok", false)), "dispatch A removed from garage")
-		t.arr_eq(m.waiting_slots, ["red", "blue"], "dispatch does not board before arrival")
+		t.arr_eq(m.waiting_slots, ["color-1", "color-2"], "dispatch does not board before arrival")
 		t.eq(m.seats.size(), 0, "no seats announced before arrival")
 		var ev_a: Array = m.bus_arrived("A")
 		t.eq(_effects_of(ev_a, "bus_arrived").size(), 1, "bus arrival announces seats once")
@@ -43,7 +43,7 @@ static func run(t) -> void:
 		t.eq(board_a.size(), 1, "one matching WA slot board on arrival")
 		t.eq(int(board_a[0].get("slot", -1)), 0, "first WA slot matched")
 		t.eq(str(board_a[0].get("bus_id", "")), "A", "tourist sent to arriving bus")
-		t.eq(str(board_a[0].get("color", "")), "red", "matched colour")
+		t.eq(str(board_a[0].get("color", "")), "color-1", "matched colour")
 		t.eq(m.seats.size(), 2, "SQ holds both announced seats")
 		t.check(bool(m.seats[0]["claimed"]), "matched seat marked claimed")
 		t.check(not bool(m.seats[1]["claimed"]), "unmatched seat stays unclaimed")
@@ -51,10 +51,10 @@ static func run(t) -> void:
 		t.eq(feed_a.size(), 1, "emptied WA slot immediately requests feed")
 		t.eq(int(feed_a[0].get("slot", -1)), 0, "feed request addressed to emptied slot")
 		t.eq(int(feed_a[0].get("feed_index", -1)), 2, "feed index advanced atomically")
-		t.eq(str(feed_a[0].get("color", "")), "blue", "feed tourist colour")
+		t.eq(str(feed_a[0].get("color", "")), "color-2", "feed tourist colour")
 		t.eq(int(feed_a[0].get("source_queue", -1)), 0, "feed source queue recorded")
 		t.eq(m.feed_cursor, 3, "feed cursor advanced immediately (no animation)")
-		t.arr_eq(m.waiting_slots, ["", "blue"], "slot emptied during in-flight feed refill")
+		t.arr_eq(m.waiting_slots, ["", "color-2"], "slot emptied during in-flight feed refill")
 
 		# --- Claimed seat removal / onboard / full departure ---
 		var leave_a: Array = m.tourist_reached_bus("A")
@@ -76,7 +76,7 @@ static func run(t) -> void:
 		t.eq(int(feed_b[0].get("feed_index", -1)), 3, "next feed tourist reserved")
 
 		# --- Feed token landing fills slot and immediately claims an SQ seat ---
-		var land: Array = m.tourist_reached_wa(0, "blue", 2)
+		var land: Array = m.tourist_reached_wa(0, "color-2", 2)
 		var land_board: Array = _effects_of(land, "wa_to_bus")
 		t.eq(land_board.size(), 1, "feed landing immediately matches unclaimed SQ seat")
 		t.eq(str(land_board[0].get("bus_id", "")), "B", "blue tourist claims B seat")
@@ -103,30 +103,30 @@ static func run(t) -> void:
 	# --- Oldest SQ seat served first (no fewest-remaining-seats priority) ---
 	var lv2 = Helpers.simple_level(
 		[
-			{"id": "A", "color": "red", "capacity": 4},
-			{"id": "B", "color": "red", "capacity": 1},
+			{"id": "A", "color": "color-1", "capacity": 4},
+			{"id": "B", "color": "color-1", "capacity": 1},
 		],
-		[["red", "red", "red", "red", "red"]],
+		[["color-1", "color-1", "color-1", "color-1", "color-1"]],
 		[0],
 		1,
 		2
 	)
 	if lv2 != null:
 		var m2 = BoardingModel.new(lv2)
-		t.arr_eq(m2.waiting_slots, ["red"], "single-slot fixture initial WA")
+		t.arr_eq(m2.waiting_slots, ["color-1"], "single-slot fixture initial WA")
 		m2.dispatch("A")
 		m2.bus_arrived("A")  # claims A seat 0, requests feed index 1
 		m2.dispatch("B")
 		m2.bus_arrived("B")  # B seat (cap 1) unclaimed
-		var land2: Array = m2.tourist_reached_wa(0, "red", 1)
+		var land2: Array = m2.tourist_reached_wa(0, "color-1", 1)
 		var chosen: Array = _effects_of(land2, "wa_to_bus")
 		t.eq(chosen.size(), 1, "feed landing claims one seat")
 		t.eq(str(chosen[0].get("bus_id", "")), "A", "SQ FIFO serves oldest bus seat, not fewest-remaining B")
 
 	# --- One-to-one atomic matching across multiple slots/seats ---
 	var lv3 = Helpers.simple_level(
-		[{"id": "A", "color": "red", "capacity": 2}],
-		[["red", "red", "blue"]],
+		[{"id": "A", "color": "color-1", "capacity": 2}],
+		[["color-1", "color-1", "color-2"]],
 		[0],
 		2,
 		1
@@ -145,16 +145,16 @@ static func run(t) -> void:
 		t.arr_eq(m3.waiting_slots, ["", ""], "both slots stay empty until feed animations land")
 		t.eq(m3.feed_cursor, 3, "feed exhausted atomically")
 		# Feed landing without match stays in WA slot.
-		m3.tourist_reached_wa(0, "blue", 2)
+		m3.tourist_reached_wa(0, "color-2", 2)
 		m3.tourist_reached_bus("A")
 		var ev3b: Array = m3.tourist_reached_bus("A")
 		t.eq(_effects_of(ev3b, "departure_requested").size(), 1, "bus departs when last claimed seat arrives")
-		t.arr_eq(m3.waiting_slots, ["blue", ""], "unmatched refilled tourist remains in WA slot")
+		t.arr_eq(m3.waiting_slots, ["color-2", ""], "unmatched refilled tourist remains in WA slot")
 
 	# --- Feed exhausted: emptied slot stays empty; last bus wins ---
 	var lv4 = Helpers.simple_level(
-		[{"id": "A", "color": "red", "capacity": 1}],
-		[["red"]],
+		[{"id": "A", "color": "color-1", "capacity": 1}],
+		[["color-1"]],
 		[0],
 		1,
 		1

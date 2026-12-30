@@ -48,7 +48,7 @@ static func _generate_fixture(seed: int) -> Dictionary:
 		var n: int = 3 + (_next(rng) % 2)  # 3..4 vehicles
 		var specs: Array = []
 		for i in range(n):
-			var color: String = "red" if (i % 2 == 0) else "blue"
+			var color: String = "color-1" if (i % 2 == 0) else "color-2"
 			var cap: int = 1 + (_next(rng) % 2)
 			specs.append({
 				"id": "v%d" % i,
@@ -70,7 +70,7 @@ static func _generate_fixture(seed: int) -> Dictionary:
 		var vehicles_json: Array = []
 		for i2 in range(n):
 			var spec2: Dictionary = specs[i2]
-			if str(spec2["color"]) == "red":
+			if str(spec2["color"]) == "color-1":
 				red_count += int(spec2["capacity"])
 			else:
 				blue_count += int(spec2["capacity"])
@@ -85,10 +85,10 @@ static func _generate_fixture(seed: int) -> Dictionary:
 		var tourist_colors: Array = []
 		while red_count > 0 or blue_count > 0:
 			if red_count > 0:
-				tourist_colors.append("red")
+				tourist_colors.append("color-1")
 				red_count -= 1
 			if blue_count > 0:
-				tourist_colors.append("blue")
+				tourist_colors.append("color-2")
 				blue_count -= 1
 		var total_tourists: int = tourist_colors.size()
 		for i3 in range(total_tourists - 1, 0, -1):
@@ -114,7 +114,7 @@ static func _generate_fixture(seed: int) -> Dictionary:
 			"id": "fuzz-%d" % seed,
 			"title": "Fuzz %d" % seed,
 			"tier": "common",
-			"colors": ["red", "blue"],
+			"colors": ["color-1", "color-2"],
 			"garage": {"width": 800, "height": 500},
 			"feed": {"pattern": pattern, "queues": queues},
 			"waitingSlots": 1 + (_next(rng) % min(3, total_tourists)),

@@ -38,7 +38,18 @@ static func _rects_overlap(a: Rect2, b: Rect2, eps: float = 0.01) -> bool:
 
 static func run(t) -> void:
 	t.begin("calibration")
-	t.eq(BoardLayout.QUEUE_TOKEN_DIAMETER, 44.0, "queue tourist diameter is fixed independent of feed length")
+	t.eq(BoardLayout.QUEUE_TOKEN_DIAMETER, 22.0, "queue tourist diameter is compact half-size and fixed independent of feed length")
+	t.check(BoardLayout.QUEUE_TOKEN_DIAMETER * 1.12 > BoardLayout.QUEUE_TOKEN_DIAMETER, "queue token spacing leaves a non-overlap gap")
+	t.eq(BoardLayout.QUEUE_TOKEN_HORIZONTAL_JITTER, 10.0, "queue token horizontal jitter is +/-10 logical px")
+	var jitter_seen: Dictionary = {}
+	for qi in range(3):
+		for ti in range(20):
+			var j1: float = BoardLayout.queue_token_jitter(qi, ti)
+			var j2: float = BoardLayout.queue_token_jitter(qi, ti)
+			t.check(absf(j1) <= BoardLayout.QUEUE_TOKEN_HORIZONTAL_JITTER + 0.001, "queue jitter bounds q%d t%d" % [qi, ti])
+			t.eq(j1, j2, "queue jitter deterministic q%d t%d" % [qi, ti])
+			jitter_seen[snappedf(j1, 0.01)] = true
+	t.check(jitter_seen.size() >= 20, "queue jitter varies across tokens")
 	var header_metrics: Dictionary = BoardLayout.header_metrics(Vector2(720, 1600))
 	t.eq(float(header_metrics["top_bar"]), float(header_metrics["row_h"]) * 2.0, "header reserves title row + top menu row")
 	t.check(float(header_metrics["menu_center_y"]) > float(header_metrics["title_center_y"]), "top menu sits below title line")
@@ -116,6 +127,32 @@ static func run(t) -> void:
 			for prev in w_rects:
 				t.check(not _rects_overlap(wr, prev), "%s waiting slots do not overlap" % label)
 			w_rects.append(wr)
+		# Waiting tokens are significantly larger than feed tokens and tightly
+		# packed with a gap, never overlapping neighbouring tokens.
+		for w_count in [7, 14, 22, 30]:
+			var diameter_sum: float = 0.0
+			var token_rects: Array[Rect2] = []
+			for slot2 in range(w_count):
+				var wr2: Rect2 = BoardLayout.waiting_slot_rect(waiting_rect, w_count, float(m["gap"]), slot2)
+				var d2: float = BoardLayout.waiting_token_diameter(wr2)
+				t.check(d2 > BoardLayout.QUEUE_TOKEN_DIAMETER * 1.5, "%s W=%d waiting token larger than feed token" % [label, w_count])
+				t.check(d2 <= min(wr2.size.x, wr2.size.y) + 0.01, "%s W=%d waiting token fits slot" % [label, w_count])
+				var token_rect := Rect2(wr2.get_center() - Vector2(d2, d2) * 0.5, Vector2(d2, d2))
+				t.check(waiting_rect.grow(0.05).encloses(token_rect), "%s W=%d waiting token inside row" % [label, w_count])
+				for prev_token in token_rects:
+					t.check(not _rects_overlap(token_rect, prev_token), "%s W=%d waiting tokens do not overlap" % [label, w_count])
+				token_rects.append(token_rect)
+				diameter_sum += d2
+			t.check(diameter_sum > 0.0, "%s W=%d waiting tokens have positive size" % [label, w_count])
+		# Compact two-row spacing check: centre pitch stays close to token size.
+		var ws22: Rect2 = BoardLayout.waiting_slot_rect(waiting_rect, 22, float(m["gap"]), 0)
+		var ws22_next: Rect2 = BoardLayout.waiting_slot_rect(waiting_rect, 22, float(m["gap"]), 1)
+		var ws22_below: Rect2 = BoardLayout.waiting_slot_rect(waiting_rect, 22, float(m["gap"]), 11)
+		var d22: float = BoardLayout.waiting_token_diameter(ws22)
+		var pitch_x22: float = ws22_next.position.x - ws22.position.x
+		var pitch_y22: float = ws22_below.position.y - ws22.position.y
+		t.check(pitch_x22 / d22 <= 1.5, "%s W=22 waiting horizontal pitch <= 1.5x token" % label)
+		t.check(pitch_y22 / d22 <= 1.5, "%s W=22 waiting vertical pitch <= 1.5x token" % label)
 		var q_rects: Array[Rect2] = []
 		for qi in range(4):
 			var qr: Rect2 = BoardLayout.queue_column_rect(queue_rect, 4, float(m["gap"]), qi)
@@ -125,6 +162,9 @@ static func run(t) -> void:
 				t.check(not _rects_overlap(qr, prev2), "%s queue columns do not overlap" % label)
 			q_rects.append(qr)
 
+		t.check(parking_rect.size.y <= size.y * 0.21, "%s compact terminal height" % label)
+		var row_h: float = float(BoardLayout.header_metrics(size)["row_h"])
+		t.check(queue_rect.size.y >= size.y * 0.215 - row_h + size.y * 0.06, "%s feed queue reclaims terminal height" % label)
 		for p in range(ContentBounds.PARKING_BAYS_MIN, ContentBounds.PARKING_BAYS_MAX + 1):
 			var info: Dictionary = BoardLayout.parking_bay_layout(parking_rect, p, float(m["gap"]))
 			t.eq(int(info["rows"]), 1, "%s P=%d terminal calibrated to one row" % [label, p])
@@ -132,6 +172,14 @@ static func run(t) -> void:
 			var lane: Rect2 = BoardLayout.parking_lane_rect(parking_rect, p, float(m["gap"]))
 			t.check(parking_rect.grow(0.01).encloses(lane), "%s P=%d drive lane inside terminal" % [label, p])
 			t.check(lane.position.y >= parking_rect.position.y + float(info["platform_h"]) - 1.0, "%s P=%d lane below platforms" % [label, p])
+			# Compact vertical gaps around the widest parked vehicle bbox:
+			# waiting row -> bbox top and bbox bottom -> approach lane top.
+			var max_fp: Vector2i = TYPE_FOOTPRINTS["double_decker"]
+			var max_bbox: Rect2 = BoardLayout.parking_vehicle_rect(parking_rect, p, float(m["gap"]), 0, max_fp)
+			var gap_top: float = max_bbox.position.y - waiting_rect.end.y
+			var gap_bottom: float = lane.position.y - max_bbox.end.y
+			t.check(gap_top >= 0.0 and gap_top <= 22.0, "%s P=%d waiting-to-vehicle gap compact (%.1f)" % [label, p, gap_top])
+			t.check(gap_bottom >= 0.0 and gap_bottom <= 22.0, "%s P=%d vehicle-to-lane gap compact (%.1f)" % [label, p, gap_bottom])
 			var bay_rects: Array[Rect2] = []
 			var centers_y: Array[float] = []
 			for bay in range(p):

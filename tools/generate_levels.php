@@ -10,9 +10,9 @@ declare(strict_types=1);
  * validate it, checks W=1 as a prefilter, then tests W candidates (default
  * 10..30). A level is written only when a W candidate has either a complete
  * winning sequence set or a complete minimal losing-prefix cut within
- * --max-solutions (or is proven all-winnable and stored with just a witness +
- * allWinnable flag). Both cuts are enumerated; the smaller complete one is
- * stored in solver.solutions.
+ * --max-solutions (or, unless --require-losing is passed, is proven
+ * all-winnable and stored with just a witness + allWinnable flag). Both cuts
+ * are enumerated; the smaller complete one is stored in solver.solutions.
  *
  * Output level JSON keeps the existing v2 gameplay format and adds:
  *   solver.witness                 one winning sequence of vehicle IDs
@@ -28,10 +28,10 @@ declare(strict_types=1);
  * Usage:
  *   php tools/generate_levels.php [--count=N] [--out-dir=PATH] [--seed=N]
  *       [--max-solutions=N] [--max-reachable-states=N] [--attempts=N]
- *       [--ranges=PATH] [--godot=PATH] [--quiet]
+ *       [--require-losing] [--ranges=PATH] [--godot=PATH] [--quiet]
  */
 
-const COLOR_PALETTE = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'];
+const COLOR_IDS = ['color-1', 'color-2', 'color-3', 'color-4', 'color-5', 'color-6'];
 const SENTINEL = '@@BRIDGE@@';
 
 $root = dirname(__DIR__);
@@ -51,6 +51,8 @@ Options:
                             (default from ranges file, usually 5000)
   --max-reachable-states=N  Reject W candidates above this reachable-state
                             budget before full metrics/enumeration
+  --require-losing          Discard all-winnable candidates and only write
+                            levels that have losing states (losingStates > 0)
   --attempts=N              Max candidates per requested level (default 100)
   --request-timeout=N       Seconds to wait for one bridge response before
                             killing/restarting the bridge (default 60)
@@ -72,6 +74,7 @@ function parse_cli(array $argv): array {
         'seed' => null,
         'max-solutions' => null,
         'max-reachable-states' => null,
+        'require-losing' => false,
         'attempts' => 100,
         'request-timeout' => 60,
         'ranges' => null,
@@ -85,6 +88,10 @@ function parse_cli(array $argv): array {
         }
         if ($arg === '--quiet') {
             $opts['quiet'] = true;
+            continue;
+        }
+        if ($arg === '--require-losing') {
+            $opts['require-losing'] = true;
             continue;
         }
         if (!str_starts_with($arg, '--')) {
@@ -262,10 +269,10 @@ function pick_int(array $range): int {
 
 function build_random_spec(array $ranges): array {
     $vehicleCount = pick_int($ranges['vehicles'] ?? [8, 30]);
-    $maxColors = min(count(COLOR_PALETTE), $vehicleCount);
+    $maxColors = min(count(COLOR_IDS), $vehicleCount);
     $colorRange = $ranges['colors'] ?? [2, 6];
     $colorCount = max(1, min($maxColors, pick_int($colorRange)));
-    $palette = COLOR_PALETTE;
+    $palette = COLOR_IDS;
     shuffle($palette);
     $colors = array_slice($palette, 0, $colorCount);
 
@@ -382,6 +389,7 @@ if (!is_array($layoutOpts)) {
     $layoutOpts = [];
 }
 $seedBase = $opts['seed'] !== null ? (int)$opts['seed'] : null;
+$requireLosing = (bool)$opts['require-losing'];
 $existingHashes = scan_existing_hashes($outDir);
 $bridge = bridge_start($godot, $root, $requestTimeout);
 register_shutdown_function(static function () use (&$bridge): void {
@@ -424,7 +432,7 @@ try {
                 'w_candidates' => $wOrder,
                 'max_solutions' => $maxSolutions,
                 'max_reachable_states' => $maxReachable,
-                'allow_all_winnable' => true,
+                'allow_all_winnable' => !$requireLosing,
             ];
             if (!$opts['quiet']) {
                 echo "TRY attempt=$attemptCounter seed=$seed vehicles=" . count($spec['vehicles']) . "\n";

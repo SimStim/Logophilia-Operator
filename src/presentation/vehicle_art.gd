@@ -1,0 +1,63 @@
+extends RefCounted
+## Raster vehicle sprite library (derived/cropped from art-src/images/cars).
+## Logical colour IDs are generic; Palette.COLOR_VISUALS maps them to the
+## visible hue asset suffix. Source sprites are authored front-facing up;
+## VehicleView rotates them +90° so the front points along local +x. Sprites
+## are fitted inside the vehicle footprint box preserving image aspect ratio.
+
+const Palette = preload("res://src/themes/default_palette.gd")
+
+## 2CV is the smallest car type. Until the other bus designs arrive, the SUV
+## sprite is temporarily reused for every larger vehicle footprint.
+const TYPE_TO_DESIGN: Dictionary = {
+	"car": "2cv",
+	"minibus": "suv",
+	"coaster": "suv",
+	"long_bus": "suv",
+	"double_decker": "suv",
+}
+const DEFAULT_DESIGN: String = "suv"
+const DEFAULT_COLOR: String = "color-1"
+
+static var _texture_cache: Dictionary = {}
+
+
+static func design_for_vehicle_type(vehicle_type: String) -> String:
+	return str(TYPE_TO_DESIGN.get(vehicle_type, DEFAULT_DESIGN))
+
+
+static func texture_for(vehicle_type: String, color_id: String) -> Texture2D:
+	var design: String = design_for_vehicle_type(vehicle_type)
+	var visual: String = Palette.visual_name(color_id)
+	if visual == "":
+		visual = Palette.visual_name(DEFAULT_COLOR)
+	var cache_key: String = design + "|" + visual
+	if _texture_cache.has(cache_key):
+		return _texture_cache[cache_key] as Texture2D
+	var path: String = "res://assets/cars/%s_%s.webp" % [design, visual]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_texture_cache[cache_key] = tex
+	return tex
+
+
+static func rotated_draw_size(tex_size: Vector2) -> Vector2:
+	## Source art is portrait/front-up; after +90° rotation the length runs
+	## along local +x and the width along local +y.
+	return Vector2(tex_size.y, tex_size.x)
+
+
+static func fit_size(tex_size: Vector2, box_size: Vector2) -> Vector2:
+	## Aspect-preserving fit of the rotated sprite inside the footprint box.
+	var rotated: Vector2 = rotated_draw_size(tex_size)
+	if rotated.x <= 0.0 or rotated.y <= 0.0:
+		return Vector2.ZERO
+	var fit_scale: float = minf(box_size.x / rotated.x, box_size.y / rotated.y)
+	return rotated * maxf(0.0, fit_scale)
+
+
+static func fit_rect(tex_size: Vector2, box: Rect2) -> Rect2:
+	var draw_size: Vector2 = fit_size(tex_size, box.size)
+	var offset: Vector2 = (box.size - draw_size) * 0.5
+	return Rect2(box.position + offset, draw_size)

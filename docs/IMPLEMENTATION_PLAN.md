@@ -74,7 +74,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ### 6.2 Board and visual language
 
-- Board is portrait 720×1600 logical layout from pure `BoardLayout` math: full-height feed queues behind billboard on terminal-indoors background with 44px tokens; compact borderless waiting row (5.5% height, two rows above 14); single-row 45° terminal above drive lane (lane 137.5px, no painted parking boxes); CRT monitor overlay masks clipped garage camera viewport; garage vehicles use 2D top-down directional art (windshield/mirrors/headlights front, louvred engine/exhaust/tail lights rear), no chevrons/block markers. One shared terminal vehicle scale preserves true relative footprints.
+- Board is portrait 720×1600 logical layout from pure `BoardLayout` math: full-height feed queues behind billboard on terminal-indoors background with 22px tokens; compact borderless waiting row (~7.2% height, two rows above 14) with terminal platform padding reclaimed into the feed queues; single-row 45° terminal above drive lane (lane 137.5px, no painted parking boxes); CRT monitor overlay masks clipped garage camera viewport; garage vehicles use 2D top-down directional art (windshield/mirrors/headlights front, louvred engine/exhaust/tail lights rear), no chevrons/block markers. One shared terminal vehicle scale preserves true relative footprints.
 - Level explorer: five star-only ARPG tier tabs, vertically scrollable JetBrains Mono card grid with next-playable auto-focus, tourist/bus counts, solved/score, lock/vault emblems; vaulted cards visible non-selectable; per-tier first level always playable, sequential unlock within tier.
 - Themes/typography and accessibility as §4.3.
 
@@ -113,7 +113,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 10. Testing and quality
 
-- `tests/run_tests.gd`: 8,933 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
+- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,372 checks pass.
 - `tests/run_ui_tests.gd`: 7,870 checks currently pass (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests and free/paid PCK dry-run exports + artifact scans; temporary shipped levels are intentionally not validated/proof-gated in CI.
 - Manual QA checklist: fresh install/onboarding, Vault/Call Frank discoverability, demo usefulness, terminal/CRT/audio feel, themes/font scale, lifecycle/background/process death, small/large phones, physical device, signed release AAB Play Console upload.

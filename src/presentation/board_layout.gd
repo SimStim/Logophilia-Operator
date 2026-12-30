@@ -21,10 +21,28 @@ const LANE_HEIGHT: float = MAX_BUS_WIDTH * 1.25
 ## Shared terminal/approach scale fractions: the widest frozen bus fills at
 ## most this fraction of the perpendicular slot pitch and platform height.
 const PARKING_SLOT_WIDTH_FRACTION: float = 0.80
-const PARKING_PLATFORM_HEIGHT_FRACTION: float = 0.86
-## Fixed logical diameter for every queue tourist: queue columns do not shrink
-## tokens as the feed grows; overflow simply stays out of view at the top.
-const QUEUE_TOKEN_DIAMETER: float = 44.0
+const PARKING_PLATFORM_HEIGHT_FRACTION: float = 0.98
+## Compact terminal platform zone (fraction of board height). The reclaimed
+## terminal height is added to the feed queue; the waiting row shifts down and
+## the garage viewport stays in place.
+const PARKING_PLATFORM_ZONE_FRACTION: float = 0.092
+const PARKING_INNER_GAP_FRACTION: float = 0.25
+const PARKING_INNER_GAP_MIN: float = 2.0
+const PARKING_INNER_GAP_MAX: float = 4.0
+## Fixed logical diameter for every feed/queue tourist: compact announcement
+## tokens so more upcoming colours fit vertically; overflow stays clipped at
+## the top. Waiting-row tokens are larger and fill their compact slot cells.
+const QUEUE_TOKEN_DIAMETER: float = 22.0
+## Small deterministic horizontal jitter for feed token visuals so instant
+## vertical queue shifts are easier to perceive.
+const QUEUE_TOKEN_HORIZONTAL_JITTER: float = 10.0
+## Waiting row height fraction and token fill of its slot cell (leaves a small
+## visible gap; slots never overlap).
+const WAITING_ROW_HEIGHT_FRACTION: float = 0.0715
+const WAITING_TOKEN_FILL: float = 0.94
+const WAITING_SLOT_GAP_FRACTION: float = 0.006
+const WAITING_SLOT_GAP_MIN: float = 2.0
+const WAITING_SLOT_GAP_MAX: float = 5.0
 ## Cropped CRT monitor overlay art and the semi-transparent glass aperture
 ## inside it (texture pixels). The overlay is cover-fitted into garage_rect.
 const CRT_MONITOR_SIZE: Vector2 = Vector2(780.0, 670.0)
@@ -60,6 +78,10 @@ static func header_metrics(host_size: Vector2) -> Dictionary:
 	}
 
 
+static func parking_inner_gap(gap: float) -> float:
+	return clampf(gap * PARKING_INNER_GAP_FRACTION, PARKING_INNER_GAP_MIN, PARKING_INNER_GAP_MAX)
+
+
 static func layout_metrics(board_size: Vector2) -> Dictionary:
 	var w: float = max(1.0, board_size.x)
 	var h: float = max(1.0, board_size.y)
@@ -69,21 +91,22 @@ static func layout_metrics(board_size: Vector2) -> Dictionary:
 	var top_bar: float = float(header["top_bar"])
 	var row_h: float = float(header["row_h"])
 	# Cut off the top of the queue panel to make room for the title line + menu
-	# row: the lower board (waiting/parking/garage) keeps its original position
-	# and scale instead of being shifted/skewed or rescaled.
-	var queue_h: float = max(1.0, h * 0.215 - row_h)
-	var waiting_h: float = h * 0.055
-	# Keep the platform zone height identical to the old terminal layout while
-	# trading waiting-row height for a full bus-width approach lane.
-	var lane_gap: float = clampf(gap * 0.5, 4.0, 10.0)
-	var old_parking_h: float = h * 0.20
-	var old_lane_h: float = clampf(old_parking_h * 0.18, 26.0, 52.0)
-	var platform_zone_h: float = max(1.0, old_parking_h - old_lane_h - lane_gap)
-	var parking_h: float = platform_zone_h + lane_gap + LANE_HEIGHT
+	# row. Terminal vertical padding is compact: the reclaimed height extends
+	# the feed queue, shifting the waiting row downward while keeping the
+	# parking bottom and garage viewport position unchanged.
+	var waiting_h: float = h * WAITING_ROW_HEIGHT_FRACTION
+	var inner_gap: float = parking_inner_gap(gap)
+	var platform_zone_h: float = h * PARKING_PLATFORM_ZONE_FRACTION
+	var parking_h: float = platform_zone_h + inner_gap + LANE_HEIGHT
+	var old_platform_h: float = h * 0.20
+	var old_lane_h: float = clampf(old_platform_h * 0.18, 26.0, 52.0)
+	var old_parking_h: float = old_platform_h - old_lane_h + LANE_HEIGHT
+	var reclaimed: float = max(0.0, old_parking_h - parking_h) + max(0.0, gap - inner_gap)
+	var queue_h: float = max(1.0, h * 0.215 - row_h + reclaimed)
 	var y: float = top_bar + margin * 0.25
 	var queue_rect := Rect2(margin, y, w - margin * 2.0, queue_h)
 	var waiting_rect := Rect2(margin, queue_rect.end.y + gap, w - margin * 2.0, waiting_h)
-	var parking_rect := Rect2(margin, waiting_rect.end.y + gap, w - margin * 2.0, parking_h)
+	var parking_rect := Rect2(margin, waiting_rect.end.y + inner_gap, w - margin * 2.0, parking_h)
 	var garage_top: float = parking_rect.end.y + gap
 	var garage_rect := Rect2(margin, garage_top, w - margin * 2.0, max(1.0, h - garage_top - margin * 0.8))
 	return {
@@ -187,7 +210,7 @@ static func parking_bay_layout(parking_rect: Rect2, parking_bays: int, gap: floa
 	var lane_h: float = minf(LANE_HEIGHT, maxf(1.0, parking_rect.size.y - 1.0))
 	var platform_h: float = max(1.0, parking_rect.size.y - lane_h)
 	var bay_w: float = (parking_rect.size.x - gap * float(p - 1)) / float(p)
-	var lane_gap: float = clampf(gap * 0.5, 4.0, 10.0)
+	var lane_gap: float = parking_inner_gap(gap)
 	var platform_zone_h: float = max(1.0, platform_h - lane_gap)
 	return {
 		"rows": 1,
@@ -326,28 +349,52 @@ static func parking_vehicle_rect(parking_rect: Rect2, parking_bays: int, gap: fl
 	return Rect2(center - half, half * 2.0)
 
 
-static func waiting_slot_rect(waiting_rect: Rect2, waiting_slots: int, gap: float, slot: int) -> Rect2:
+static func queue_token_jitter(queue_index: int, token_index: int) -> float:
+	## Deterministic pseudo-random offset in [-10, +10] logical px, stable per
+	## original queue token so it scrolls with the token.
+	var h: int = (queue_index * 73856093 + token_index * 19349663) & 0x7fffffff
+	h = (h * 1103515245 + 12345) & 0x7fffffff
+	var unit: float = float(h % 20001) / 20000.0
+	return (unit * 2.0 - 1.0) * QUEUE_TOKEN_HORIZONTAL_JITTER
+
+
+static func waiting_slot_gap(waiting_rect: Rect2) -> float:
+	## Waiting-row slots are packed much tighter than main board sections; the
+	## gap stays small but non-zero so neighbouring sprites never touch.
+	return clampf(
+		waiting_rect.size.x * WAITING_SLOT_GAP_FRACTION,
+		WAITING_SLOT_GAP_MIN,
+		WAITING_SLOT_GAP_MAX
+	)
+
+
+static func waiting_token_diameter(slot_rect: Rect2) -> float:
+	return minf(slot_rect.size.x, slot_rect.size.y) * WAITING_TOKEN_FILL
+
+
+static func waiting_slot_rect(waiting_rect: Rect2, waiting_slots: int, _gap: float, slot: int) -> Rect2:
 	var w_count: int = max(1, waiting_slots)
 	var safe_slot: int = clampi(slot, 0, w_count - 1)
+	var slot_gap: float = waiting_slot_gap(waiting_rect)
 	if w_count <= 14:
-		var single_w: float = (waiting_rect.size.x - gap * float(w_count - 1)) / float(w_count)
+		var single_w: float = (waiting_rect.size.x - slot_gap * float(w_count - 1)) / float(w_count)
 		return Rect2(
-			waiting_rect.position.x + float(safe_slot) * (single_w + gap),
+			waiting_rect.position.x + float(safe_slot) * (single_w + slot_gap),
 			waiting_rect.position.y,
 			single_w,
 			waiting_rect.size.y
 		)
 	# More than 14 slots: split into two rows inside the same vertical space.
 	var cols: int = int(ceil(float(w_count) / 2.0))
-	var row_gap: float = clampf(gap * 0.35, 3.0, 6.0)
+	var row_gap: float = clampf(slot_gap * 0.8, 2.0, 4.0)
 	var slot_h: float = max(1.0, (waiting_rect.size.y - row_gap) / 2.0)
-	var slot_w: float = max(1.0, (waiting_rect.size.x - gap * float(cols - 1)) / float(cols))
+	var slot_w: float = max(1.0, (waiting_rect.size.x - slot_gap * float(cols - 1)) / float(cols))
 	var row: int = safe_slot / cols
 	var col: int = safe_slot % cols
 	var row_count: int = cols if row == 0 else w_count - cols
 	var centered_offset: float = float(cols - row_count) * 0.5
 	return Rect2(
-		waiting_rect.position.x + (float(col) + centered_offset) * (slot_w + gap),
+		waiting_rect.position.x + (float(col) + centered_offset) * (slot_w + slot_gap),
 		waiting_rect.position.y + float(row) * (slot_h + row_gap),
 		slot_w,
 		slot_h

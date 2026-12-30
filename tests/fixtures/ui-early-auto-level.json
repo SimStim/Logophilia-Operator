@@ -1,67 +1,67 @@
 {
-  "schemaVersion": 2,
-  "rulesVersion": 2,
+  "schemaVersion": 2.0,
+  "rulesVersion": 2.0,
   "id": "ui-early-auto-level",
   "title": "UI Early Auto Level",
   "tier": "common",
   "colors": [
-    "red"
+    "color-1"
   ],
   "garage": {
-    "width": 240,
-    "height": 260
+    "width": 240.0,
+    "height": 260.0
   },
   "feed": {
     "pattern": [
-      0,
-      1
+      0.0,
+      1.0
     ],
     "queues": [
       [
-        "red",
-        "red",
-        "red",
-        "red"
+        "color-1",
+        "color-1",
+        "color-1",
+        "color-1"
       ],
       [
-        "red",
-        "red",
-        "red",
-        "red"
+        "color-1",
+        "color-1",
+        "color-1",
+        "color-1"
       ]
     ]
   },
-  "waitingSlots": 2,
-  "parkingBays": 4,
+  "waitingSlots": 2.0,
+  "parkingBays": 4.0,
   "vehicles": [
     {
       "id": "a",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 100,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 100.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     },
     {
       "id": "b",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [
         "a"
       ],
       "pose": {
-        "x": 100,
-        "y": 180,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 100.0,
+        "y": 180.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     }
   ]

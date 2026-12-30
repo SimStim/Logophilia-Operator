@@ -1,118 +1,118 @@
 {
-  "schemaVersion": 2,
-  "rulesVersion": 2,
+  "schemaVersion": 2.0,
+  "rulesVersion": 2.0,
   "id": "test-example",
   "title": "Test Example",
   "tier": "common",
   "colors": [
-    "red",
-    "blue",
-    "green"
+    "color-1",
+    "color-2",
+    "color-3"
   ],
   "garage": {
-    "width": 1000,
-    "height": 1000
+    "width": 1000.0,
+    "height": 1000.0
   },
   "feed": {
     "pattern": [
-      0,
-      1
+      0.0,
+      1.0
     ],
     "queues": [
       [
-        "red",
-        "blue",
-        "red",
-        "green",
-        "red",
-        "blue",
-        "red",
-        "green"
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3"
       ],
       [
-        "red",
-        "blue",
-        "red",
-        "green",
-        "red",
-        "blue",
-        "red",
-        "green"
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3"
       ]
     ]
   },
-  "waitingSlots": 3,
-  "parkingBays": 4,
+  "waitingSlots": 3.0,
+  "parkingBays": 4.0,
   "vehicles": [
     {
       "id": "v0",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 702,
-        "y": 190,
-        "angle": 303,
-        "length": 200,
-        "width": 80
+        "x": 702.0,
+        "y": 190.0,
+        "angle": 303.0,
+        "length": 200.0,
+        "width": 80.0
       }
     },
     {
       "id": "v1",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [
         "v0"
       ],
       "pose": {
-        "x": 576,
-        "y": 383,
-        "angle": 303,
-        "length": 200,
-        "width": 80
+        "x": 576.0,
+        "y": 383.0,
+        "angle": 303.0,
+        "length": 200.0,
+        "width": 80.0
       }
     },
     {
       "id": "v2",
       "type": "car",
-      "color": "green",
-      "capacity": 4,
+      "color": "color-3",
+      "capacity": 4.0,
       "exitPaths": [
         "v0",
         "v1"
       ],
       "pose": {
-        "x": 451,
-        "y": 575,
-        "angle": 303,
-        "length": 200,
-        "width": 80
+        "x": 451.0,
+        "y": 575.0,
+        "angle": 303.0,
+        "length": 200.0,
+        "width": 80.0
       }
     },
     {
       "id": "v3",
       "type": "car",
-      "color": "red",
-      "capacity": 4,
+      "color": "color-1",
+      "capacity": 4.0,
       "exitPaths": [
         "v0",
         "v1",
         "v2"
       ],
       "pose": {
-        "x": 326,
-        "y": 768,
-        "angle": 303,
-        "length": 200,
-        "width": 80
+        "x": 326.0,
+        "y": 768.0,
+        "angle": 303.0,
+        "length": 200.0,
+        "width": 80.0
       }
     }
   ],
-  "contentHash": "baaabec1276540348e4f7bc0ffb12b23b73e140bc4a8754b8f8149a1304c6e4b",
+  "contentHash": "71c46d5c244e27ecaae639142a24231586d2eeee3f052120944d231303bbd515",
   "solver": {
-    "solvedWithRulesVersion": 2,
+    "solvedWithRulesVersion": 2.0,
     "winnable": true,
     "witness": [
       "v0",
@@ -123,17 +123,17 @@
     "solutionCount": "1",
     "solutionCountCapped": false,
     "metrics": {
-      "legalFirstMoves": 1,
-      "winningFirstMoves": 1,
-      "losingFirstMoves": 0,
-      "reachableStates": 5,
-      "winningStates": 5,
-      "losingStates": 0,
-      "decisionStates": 4,
-      "forcedStates": 4,
-      "trapStates": 0,
-      "autoFinishStates": 1,
-      "maxSolutionDepth": 4
+      "legalFirstMoves": 1.0,
+      "winningFirstMoves": 1.0,
+      "losingFirstMoves": 0.0,
+      "reachableStates": 5.0,
+      "winningStates": 5.0,
+      "losingStates": 0.0,
+      "decisionStates": 4.0,
+      "forcedStates": 4.0,
+      "trapStates": 0.0,
+      "autoFinishStates": 1.0,
+      "maxSolutionDepth": 4.0
     }
   }
 }

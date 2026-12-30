@@ -5,6 +5,7 @@ extends Node
 
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const BoardingModel = preload("res://src/core/boarding_model.gd")
+const BoardLayout = preload("res://src/presentation/board_layout.gd")
 
 const BOARDING_FLIGHT_SECONDS: float = 0.72
 const REFILL_FLIGHT_SECONDS: float = 0.48 / 1.5
@@ -169,10 +170,9 @@ func _process_wa_to_bus(eff: Dictionary) -> void:
 	if slot_rect.size.x <= 0.0:
 		_event_queue.append(completion)
 		return
-	var d: float = min(slot_rect.size.x, slot_rect.size.y) * 0.72
-	var from: Vector2 = slot_rect.get_center() - Vector2(d, d) * 0.5
+	var d: float = BoardLayout.waiting_token_diameter(slot_rect)
 	var target_center: Vector2 = screen._parking_target_center(vid)
-	_spawn_token_flight(from, target_center - Vector2(d, d) * 0.5, d, color, BOARDING_FLIGHT_SECONDS, completion)
+	_spawn_token_flight(slot_rect.get_center(), target_center, d, d, color, BOARDING_FLIGHT_SECONDS, completion)
 
 
 func _process_feed_to_wa(eff: Dictionary) -> void:
@@ -206,7 +206,7 @@ func _process_feed_to_wa(eff: Dictionary) -> void:
 	var source_center: Vector2 = slot_rect.get_center()
 	if source_queue >= 0 and source_queue < board_view.queues_remaining.size() \
 			and (board_view.queues_remaining[source_queue] as Array).size() > 0:
-		source_center = board_view.queue_token_center(source_queue, 0)
+		source_center = board_view.queue_token_visual_center(source_queue, 0)
 	if screen != null:
 		screen._visual_feed_cursor = clampi(feed_index + 1, 0, level.feed_stream.size()) \
 			if feed_index >= 0 else screen._visual_feed_cursor
@@ -215,25 +215,24 @@ func _process_feed_to_wa(eff: Dictionary) -> void:
 	if screen.instant_animations:
 		_event_queue.append(completion)
 		return
-	var d: float = min(slot_rect.size.x, slot_rect.size.y) * 0.72
-	var from: Vector2 = source_center - Vector2(d, d) * 0.5
-	var to: Vector2 = slot_rect.get_center() - Vector2(d, d) * 0.5
-	_spawn_token_flight(from, to, d, color, REFILL_FLIGHT_SECONDS, completion)
+	var slot_d: float = BoardLayout.waiting_token_diameter(slot_rect)
+	_spawn_token_flight(source_center, slot_rect.get_center(), BoardLayout.QUEUE_TOKEN_DIAMETER, slot_d, color, REFILL_FLIGHT_SECONDS, completion)
 
 
-func _spawn_token_flight(from: Vector2, to: Vector2, diameter: float, color: String, base_seconds: float, completion_event: Dictionary) -> void:
+func _spawn_token_flight(from_center: Vector2, to_center: Vector2, start_diameter: float, end_diameter: float, color: String, base_seconds: float, completion_event: Dictionary) -> void:
 	var gen: int = _gen
 	_begin_animation()
 	var token: Control = TouristToken.new()
 	token.color_id = color
-	token.size = Vector2(diameter, diameter)
-	token.position = from
+	token.size = Vector2(start_diameter, start_diameter)
+	token.position = from_center - Vector2(start_diameter, start_diameter) * 0.5
 	board_view.add_child(token)
 	var tscale: float = maxf(0.05, screen._anim_speed()) * TOURIST_ANIMATION_SPEEDUP
 	var move_time: float = base_seconds * TOURIST_ANIMATION_SLOWDOWN / tscale
 	var tw: Tween = screen._make_tween()
 	tw.set_parallel(true)
-	tw.tween_property(token, "position", to, move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(token, "position", to_center - Vector2(end_diameter, end_diameter) * 0.5, move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(token, "size", Vector2(end_diameter, end_diameter), move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(token, "modulate", Color(1, 1, 1, 0), 0.06 / tscale).set_delay(maxf(0.0, move_time - 0.05 / tscale))
 	tw.finished.connect(_on_token_tween_finished.bind(gen, token, completion_event))
 

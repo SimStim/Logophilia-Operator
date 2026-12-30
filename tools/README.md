@@ -11,7 +11,7 @@ GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
   php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/paid
 ```
 
-Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
+Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--require-losing` (discard all-winnable candidates; only write levels with `losingStates > 0`), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
 
 `tools/generator_ranges.json` controls sampled candidates. `garage.width`/`height` are design-space bounds; generator places each bus centre inside them, rejects footprints leaving bounds, and sweeps forward exit corridors to boundary (camera fits the rectangle, scaling buses on screen). `layout.min_clearance` (default 20 design units) enforces minimum edge-to-edge gap; `placement_attempts`/`max_attempts` control placement effort. Each attempt prints a `TRY` line unless `--quiet`; reachable-state cap is checked before full solve/enumeration.
 
@@ -55,6 +55,10 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 ```
 
 **Current proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. All current `data/levels/` files are temporary development content (free every 10th / paid all) to be replaced when the generator is locked down; their stored proofs are not re-solved or CI-gated. Newly generated levels with `generate_levels.php` include current-rule proofs.
+
+## Art import
+
+`python3 tools/import_car_sprites.py` (requires Pillow) crops the alpha bounding box of every `art-src/images/cars/<Design> alpha <color>.webp` and writes lossless `assets/cars/<design>_<color>.webp` using the source hue suffix. Logical colour IDs are generic `color-1`…`color-6`; `src/themes/default_palette.gd` centrally maps them to visible hues (currently red, blue, green, yellow, teal, purple). Run `godot --headless --path . --import` afterwards to regenerate `.import` sidecars (the committed sidecars enable mipmaps for downscaled sprites). `assets/tourists/tourist_*.webp` are temporary raster placeholder tokens that can be overwritten directly when final tourist art arrives.
 
 ## Remote music API config
 

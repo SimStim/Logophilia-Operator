@@ -66,8 +66,8 @@ static func run(t) -> void:
 	if level == null:
 		return
 	var expected_stream: Array[String] = [
-		"red", "red", "blue", "blue", "red", "red", "green", "green",
-		"red", "red", "blue", "blue", "red", "red", "green", "green",
+		"color-1", "color-1", "color-2", "color-2", "color-1", "color-1", "color-3", "color-3",
+		"color-1", "color-1", "color-2", "color-2", "color-1", "color-1", "color-3", "color-3",
 	]
 	t.arr_eq(level.feed_stream, expected_stream, "example feed stream matches documented merge")
 	t.eq(level.feed_stream.size(), 16, "example feed length")
@@ -75,9 +75,9 @@ static func run(t) -> void:
 	var counts: Dictionary = {}
 	for c in level.feed_stream:
 		counts[c] = int(counts.get(c, 0)) + 1
-	t.eq(int(counts.get("red", 0)), 8, "example red tourist count")
-	t.eq(int(counts.get("blue", 0)), 4, "example blue tourist count")
-	t.eq(int(counts.get("green", 0)), 4, "example green tourist count")
+	t.eq(int(counts.get("color-1", 0)), 8, "example red tourist count")
+	t.eq(int(counts.get("color-2", 0)), 4, "example blue tourist count")
+	t.eq(int(counts.get("color-3", 0)), 4, "example green tourist count")
 
 	var source_counts: Dictionary = {}
 	for s in level.feed_sources:
@@ -86,7 +86,7 @@ static func run(t) -> void:
 	t.eq(int(source_counts.get(1, 0)), 8, "queue 1 consumed exactly once")
 
 	var initial = Rules.initial_state(level)
-	t.arr_eq(initial.waiting_slots, ["red", "red", "blue"], "initial waiting row is first W feed tourists")
+	t.arr_eq(initial.waiting_slots, ["color-1", "color-1", "color-2"], "initial waiting row is first W feed tourists")
 	t.eq(initial.feed_cursor, 3, "initial feed cursor equals W")
 	t.eq(initial.garage_mask, level.all_vehicles_mask, "initial garage has every vehicle")
 	t.eq(initial.parked.size(), 0, "initial parking empty")
@@ -96,8 +96,8 @@ static func run(t) -> void:
 
 	# W == N fills every waiting slot and exhausts feed; W > N rejected in validator tests.
 	var w_eq_n = Helpers.simple_level(
-		[{"id": "v0", "color": "red", "capacity": 3}],
-		[["red", "red", "red"]],
+		[{"id": "v0", "color": "color-1", "capacity": 3}],
+		[["color-1", "color-1", "color-1"]],
 		[0],
 		3,
 		1
@@ -105,5 +105,5 @@ static func run(t) -> void:
 	t.check(w_eq_n != null, "W == N level parses")
 	if w_eq_n != null:
 		var init_full = Rules.initial_state(w_eq_n)
-		t.arr_eq(init_full.waiting_slots, ["red", "red", "red"], "W == N initial row full")
+		t.arr_eq(init_full.waiting_slots, ["color-1", "color-1", "color-1"], "W == N initial row full")
 		t.eq(init_full.feed_cursor, 3, "W == N feed exhausted initially")

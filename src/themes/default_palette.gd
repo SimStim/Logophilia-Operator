@@ -4,31 +4,45 @@ extends RefCounted
 ##   Dark  — Bright Cobalt surface ladder with Pearled Ivory text and Rich Gold accent.
 ##   C64   — exact Pepto Commodore 64 palette: Light blue border / Blue background.
 ##   ZX    — exact ZX Spectrum palette: Black ink on Bright white background.
-## Logical colour IDs map to ink colours plus distinct non-hue shapes; art stays
-## neutral and only ink masks take the logical colour. Retro themes use only
-## exact palette hex codes (no shading/lightening/lerping).
+## Logical colour IDs map to ink colours plus distinct non-hue shapes for UI
+## tokens; raster vehicle/tourist sprites use authored colour variants selected
+## by colour ID. Retro themes use only exact palette hex codes for palette
+## tokens (no shading/lightening/lerping).
 
 const THEME_MODES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const DEFAULT_THEME: String = "system"
 const RETRO_THEME_KEYS: Array[String] = ["c64", "zx"]
 
+const DEFAULT_COLOR_ID: String = "color-1"
+const COLOR_IDS: Array[String] = ["color-1", "color-2", "color-3", "color-4", "color-5", "color-6"]
+## Logical colour IDs are generic; actual visible hue assignments are centralized
+## here so level data and gameplay stay colour-name agnostic.
+const COLOR_VISUALS: Dictionary = {
+	"color-1": "red",
+	"color-2": "blue",
+	"color-3": "green",
+	"color-4": "yellow",
+	"color-5": "teal",
+	"color-6": "purple",
+}
+
 const SHAPES: Dictionary = {
-	"red": "circle",
-	"blue": "square",
-	"green": "triangle",
-	"yellow": "diamond",
-	"purple": "hexagon",
-	"orange": "cross",
+	"color-1": "circle",
+	"color-2": "square",
+	"color-3": "triangle",
+	"color-4": "diamond",
+	"color-5": "cross",
+	"color-6": "hexagon",
 }
 
 const LIGHT_THEME: Dictionary = {
 	"ink": {
-		"red": Color("#b33b32"),
-		"blue": Color("#416392"),
-		"green": Color("#36482e"),
-		"yellow": Color("#9a7b2e"),
-		"purple": Color("#7a4fa8"),
-		"orange": Color("#a85a36"),
+		"color-1": Color("#b33b32"),
+		"color-2": Color("#416392"),
+		"color-3": Color("#36482e"),
+		"color-4": Color("#9a7b2e"),
+		"color-5": Color("#2f7f7f"),
+		"color-6": Color("#7a4fa8"),
 	},
 	"neutral_body": Color("#dfe2e6"),
 	"neutral_dark": Color("#3e4837"),
@@ -53,12 +67,12 @@ const LIGHT_THEME: Dictionary = {
 
 const DARK_THEME: Dictionary = {
 	"ink": {
-		"red": Color("#f28b82"),
-		"blue": Color("#8fb4e0"),
-		"green": Color("#9cc49a"),
-		"yellow": Color("#e6d08f"),
-		"purple": Color("#c4a0ec"),
-		"orange": Color("#e0a07e"),
+		"color-1": Color("#f28b82"),
+		"color-2": Color("#8fb4e0"),
+		"color-3": Color("#9cc49a"),
+		"color-4": Color("#e6d08f"),
+		"color-5": Color("#7ac7c7"),
+		"color-6": Color("#c4a0ec"),
 	},
 	"neutral_body": Color("#dfe2e6"),
 	"neutral_dark": Color("#1e2e46"),
@@ -83,12 +97,12 @@ const DARK_THEME: Dictionary = {
 
 const C64_THEME: Dictionary = {
 	"ink": {
-		"red": Color("#9A6759"),     # Light red
-		"blue": Color("#6C5EB5"),    # Light blue
-		"green": Color("#9AD284"),   # Light green
-		"yellow": Color("#B8C76F"),  # Yellow
-		"purple": Color("#6F3D86"),  # Purple
-		"orange": Color("#6F4F25"),  # Orange
+		"color-1": Color("#9A6759"),     # Light red
+		"color-2": Color("#6C5EB5"),     # Light blue
+		"color-3": Color("#9AD284"),     # Light green
+		"color-4": Color("#B8C76F"),     # Yellow
+		"color-5": Color("#70A4B2"),     # Cyan
+		"color-6": Color("#6F3D86"),     # Purple
 	},
 	"neutral_body": Color("#959595"), # Light gray
 	"neutral_dark": Color("#444444"), # Dark gray
@@ -108,17 +122,17 @@ const C64_THEME: Dictionary = {
 	"terminal_lane_bg": Color("#352879"), # Blue
 	"terminal_slot_bg": Color("#352879"), # Blue
 	"warning": Color("#B8C76F"),      # Yellow
-	"warning_bg": Color("#6F4F25"),   # Orange
+	"warning_bg": Color("#6F4F25"),   # Brown
 }
 
 const ZX_THEME: Dictionary = {
 	"ink": {
-		"red": Color("#FF0000"),      # Bright red
-		"blue": Color("#0000D7"),     # Blue
-		"green": Color("#00D700"),    # Green
-		"yellow": Color("#D7D700"),   # Yellow
-		"purple": Color("#D700D7"),   # Magenta
-		"orange": Color("#D70000"),   # Red (no orange in palette)
+		"color-1": Color("#FF0000"),      # Bright red
+		"color-2": Color("#0000D7"),      # Blue
+		"color-3": Color("#00D700"),      # Green
+		"color-4": Color("#D7D700"),      # Yellow
+		"color-5": Color("#00D7D7"),      # Cyan
+		"color-6": Color("#D700D7"),      # Magenta
 	},
 	"neutral_body": Color("#D7D7D7"), # White
 	"neutral_dark": Color("#000000"), # Black
@@ -187,6 +201,10 @@ static var _palette_applied: bool = false
 
 static func ink(color_id: String) -> Color:
 	return (INK as Dictionary).get(color_id, NEUTRAL_MID)
+
+
+static func visual_name(color_id: String) -> String:
+	return str(COLOR_VISUALS.get(color_id, COLOR_VISUALS.get(DEFAULT_COLOR_ID, "")))
 
 
 static func shape(color_id: String) -> String:

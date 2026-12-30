@@ -1,119 +1,119 @@
 {
-  "schemaVersion": 2,
-  "rulesVersion": 2,
+  "schemaVersion": 2.0,
+  "rulesVersion": 2.0,
   "id": "ui-approach-level",
   "title": "UI Approach Level",
   "tier": "common",
   "colors": [
-    "blue"
+    "color-2"
   ],
   "garage": {
-    "width": 400,
-    "height": 200
+    "width": 400.0,
+    "height": 200.0
   },
   "feed": {
     "pattern": [
-      0,
-      1
+      0.0,
+      1.0
     ],
     "queues": [
       [
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue"
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2"
       ],
       [
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue",
-        "blue"
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2"
       ]
     ]
   },
-  "waitingSlots": 2,
-  "parkingBays": 4,
+  "waitingSlots": 2.0,
+  "parkingBays": 4.0,
   "vehicles": [
     {
       "id": "v0",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 40,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 40.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     },
     {
       "id": "v1",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 110,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 110.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     },
     {
       "id": "v2",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 180,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 180.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     },
     {
       "id": "v3",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 250,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 250.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     },
     {
       "id": "v4",
       "type": "car",
-      "color": "blue",
-      "capacity": 4,
+      "color": "color-2",
+      "capacity": 4.0,
       "exitPaths": [],
       "pose": {
-        "x": 320,
-        "y": 100,
-        "angle": 270,
-        "length": 60,
-        "width": 30
+        "x": 320.0,
+        "y": 100.0,
+        "angle": 270.0,
+        "length": 60.0,
+        "width": 30.0
       }
     }
   ]

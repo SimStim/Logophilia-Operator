@@ -131,10 +131,10 @@ static func run(t) -> void:
 	var oracle_levels: Array = []
 	var multi_solution = Helpers.simple_level(
 		[
-			{"id": "v0", "color": "red", "capacity": 1},
-			{"id": "v1", "color": "red", "capacity": 1},
+			{"id": "v0", "color": "color-1", "capacity": 1},
+			{"id": "v1", "color": "color-1", "capacity": 1},
 		],
-		[["red", "red"]],
+		[["color-1", "color-1"]],
 		[0],
 		1,
 		1
@@ -142,10 +142,10 @@ static func run(t) -> void:
 	oracle_levels.append({"name": "multi_solution", "level": multi_solution})
 	var jam = Helpers.simple_level(
 		[
-			{"id": "red0", "color": "red", "capacity": 1},
-			{"id": "blue0", "color": "blue", "capacity": 1},
+			{"id": "red0", "color": "color-1", "capacity": 1},
+			{"id": "blue0", "color": "color-2", "capacity": 1},
 		],
-		[["blue", "red"]],
+		[["color-2", "color-1"]],
 		[0],
 		1,
 		1
