@@ -337,16 +337,28 @@ func _test_graphics_assets() -> void:
 	t.check(absf(float(FlagArt.texture_for("germany").get_width()) / float(FlagArt.texture_for("germany").get_height()) - 5.0 / 3.0) < 0.02, "Germany flag has official 5:3 aspect")
 	t.check(absf(float(FlagArt.texture_for("bolivia").get_width()) / float(FlagArt.texture_for("bolivia").get_height()) - 22.0 / 15.0) < 0.02, "Bolivia flag has official 22:15 aspect")
 	t.check(absf(float(FlagArt.texture_for("brazil").get_width()) / float(FlagArt.texture_for("brazil").get_height()) - 10.0 / 7.0) < 0.02, "Brazil flag has official 10:7 aspect")
-	# Raster vehicle sprites: 2CV for car, SUV temporarily for larger types.
-	t.eq(VehicleArt.design_for_vehicle_type("car"), "2cv", "car maps to 2CV raster design")
-	for larger_type in ["minibus", "coaster", "long_bus", "double_decker"]:
-		t.eq(VehicleArt.design_for_vehicle_type(larger_type), "suv", "%s temporarily maps to SUV" % larger_type)
-	for vehicle_type in ["car", "minibus", "coaster", "long_bus", "double_decker"]:
+	# Raster vehicle sprites: five designs in ascending capacity order.
+	var expected_designs: Dictionary = {
+		"car": "2cv",
+		"minibus": "suv",
+		"coaster": "cybertruck",
+		"long_bus": "ford_tourneo",
+		"double_decker": "truck",
+	}
+	var expected_design_sizes: Dictionary = {
+		"2cv": Vector2(560, 1422),
+		"suv": Vector2(448, 924),
+		"cybertruck": Vector2(465, 1074),
+		"ford_tourneo": Vector2(580, 1158),
+		"truck": Vector2(361, 976),
+	}
+	for vehicle_type in expected_designs.keys():
+		var design: String = str(expected_designs[vehicle_type])
+		t.eq(VehicleArt.design_for_vehicle_type(vehicle_type), design, "%s maps to %s raster design" % [vehicle_type, design])
 		for color_id in Palette.COLOR_IDS:
 			var car_tex: Texture2D = VehicleArt.texture_for(vehicle_type, color_id)
 			t.check(car_tex != null and car_tex.get_width() > 0 and car_tex.get_height() > 0, "%s %s car sprite loads" % [vehicle_type, color_id])
-	t.eq(VehicleArt.texture_for("car", "color-1").get_size(), Vector2(560, 1422), "cropped 2CV source size preserved")
-	t.eq(VehicleArt.texture_for("double_decker", "color-5").get_size(), Vector2(448, 924), "cropped SUV source size preserved")
+			t.eq(car_tex.get_size(), expected_design_sizes[design], "%s %s cropped source size preserved" % [vehicle_type, color_id])
 	var car_box := Rect2(Vector2.ZERO, Vector2(170, 75))
 	var car_tex_size: Vector2 = VehicleArt.texture_for("car", "color-1").get_size()
 	var car_fit: Vector2 = VehicleArt.fit_size(car_tex_size, car_box.size)
@@ -357,7 +369,7 @@ func _test_graphics_assets() -> void:
 	t.check(absf(car_fit_rect.get_center().x - car_box.get_center().x) < 0.001 and absf(car_fit_rect.get_center().y - car_box.get_center().y) < 0.001, "raster car centered in footprint")
 	var suv_fit: Vector2 = VehicleArt.fit_size(VehicleArt.texture_for("minibus", "color-1").get_size(), Vector2(210, 85))
 	var suv_tex_size: Vector2 = VehicleArt.texture_for("minibus", "color-1").get_size()
-	t.check(is_equal_approx(suv_fit.x / suv_fit.y, suv_tex_size.y / suv_tex_size.x), "SUV temporary fit preserves ratio")
+	t.check(is_equal_approx(suv_fit.x / suv_fit.y, suv_tex_size.y / suv_tex_size.x), "SUV fit preserves ratio")
 	for color_id2 in Palette.COLOR_IDS:
 		var token_tex: Texture2D = TokenArt.texture_for(color_id2)
 		t.check(token_tex != null and token_tex.get_size() == Vector2(128, 128), "raster tourist token %s loads" % color_id2)

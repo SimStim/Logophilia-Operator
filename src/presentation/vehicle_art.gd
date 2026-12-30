@@ -7,16 +7,17 @@ extends RefCounted
 
 const Palette = preload("res://src/themes/default_palette.gd")
 
-## 2CV is the smallest car type. Until the other bus designs arrive, the SUV
-## sprite is temporarily reused for every larger vehicle footprint.
+## Vehicle types map to the five available designs in ascending capacity order:
+## car(4)=2CV, minibus(8)=SUV, coaster(12)=Cybertruck, long_bus(16)=Ford Tourneo,
+## double_decker(24)=Truck.
 const TYPE_TO_DESIGN: Dictionary = {
 	"car": "2cv",
 	"minibus": "suv",
-	"coaster": "suv",
-	"long_bus": "suv",
-	"double_decker": "suv",
+	"coaster": "cybertruck",
+	"long_bus": "ford_tourneo",
+	"double_decker": "truck",
 }
-const DEFAULT_DESIGN: String = "suv"
+const DEFAULT_DESIGN: String = "truck"
 const DEFAULT_COLOR: String = "color-1"
 
 static var _texture_cache: Dictionary = {}

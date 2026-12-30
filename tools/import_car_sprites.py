@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Import cropped car sprites from art-src/images/cars into assets/cars.
 
-Source files are named "<Design> alpha <color>.webp" (lossless WebP, alpha,
-front facing up). Each sprite is cropped to its non-transparent alpha bounding
-box and written losslessly as assets/cars/<design>_<color>.webp using the
-source hue suffix. Runtime logical colour IDs (`color-1`..`color-6`) map to
-these visible hues centrally in src/themes/default_palette.gd.
+Source files are named "<Design> alpha <color>.webp" or "<Design> <color>.webp"
+(lossless WebP, alpha, front facing up; e.g. 2CV, SUV, Cybertruck, Ford Tourneo,
+Truck). Each sprite is cropped to its non-transparent alpha bounding box and
+written losslessly as assets/cars/<design>_<color>.webp (design lowercased with
+spaces as underscores) using the source hue suffix. Runtime logical colour IDs
+(`color-1`..`color-6`) map to these visible hues centrally in
+src/themes/default_palette.gd.
 
 Requires Pillow (offline art tooling only).
 """
@@ -13,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import pathlib
-import re
 import sys
 
 try:
@@ -22,8 +23,24 @@ except ImportError as exc:  # pragma: no cover
     print("Pillow is required: pip install pillow", file=sys.stderr)
     raise SystemExit(1) from exc
 
-PATTERN = re.compile(r"^(?P<design>.+?) alpha (?P<color>[a-z]+)\.webp$", re.IGNORECASE)
 ALPHA_CROP_THRESHOLD = 8
+
+
+def parse_sprite_name(path: pathlib.Path) -> tuple[str, str] | None:
+    stem = path.stem.strip()
+    parts = stem.split()
+    if len(parts) < 2:
+        return None
+    color = parts[-1].strip().lower()
+    if color == "alpha":
+        return None
+    design_parts = parts[:-1]
+    if design_parts and design_parts[-1].strip().lower() == "alpha":
+        design_parts = design_parts[:-1]
+    design = "_".join(design_parts).strip().lower().replace(" ", "_")
+    if not design:
+        return None
+    return design, color
 
 
 def crop_to_alpha(image: Image.Image, threshold: int = ALPHA_CROP_THRESHOLD) -> Image.Image:
@@ -52,11 +69,10 @@ def main() -> int:
     files = sorted(src_dir.glob("*.webp"))
     entries: list[tuple[str, str, pathlib.Path]] = []
     for path in files:
-        match = PATTERN.match(path.name)
-        if not match:
+        parsed = parse_sprite_name(path)
+        if parsed is None:
             continue
-        design = match.group("design").strip().lower()
-        color = match.group("color").strip().lower()
+        design, color = parsed
         entries.append((design, color, path))
     if not entries:
         print(f"no car sprites found in {src_dir}", file=sys.stderr)

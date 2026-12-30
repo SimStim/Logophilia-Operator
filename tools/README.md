@@ -58,7 +58,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 
 ## Art import
 
-`python3 tools/import_car_sprites.py` (requires Pillow) crops the alpha bounding box of every `art-src/images/cars/<Design> alpha <color>.webp` and writes lossless `assets/cars/<design>_<color>.webp` using the source hue suffix. Logical colour IDs are generic `color-1`…`color-6`; `src/themes/default_palette.gd` centrally maps them to visible hues (currently red, blue, green, yellow, teal, purple). Run `godot --headless --path . --import` afterwards to regenerate `.import` sidecars (the committed sidecars enable mipmaps for downscaled sprites). `assets/tourists/tourist_*.webp` are temporary raster placeholder tokens that can be overwritten directly when final tourist art arrives.
+`python3 tools/import_car_sprites.py` (requires Pillow) crops the alpha bounding box of every car sprite in `art-src/images/cars/` (accepts `<Design> alpha <color>.webp` and `<Design> <color>.webp`) and writes lossless `assets/cars/<design>_<color>.webp` using the source hue suffix. `art-src/` has a `.gdignore` so Godot never imports it or creates sidecars there. Logical colour IDs are generic `color-1`…`color-6`; `src/themes/default_palette.gd` centrally maps them to visible hues (currently red, blue, green, yellow, teal, purple). Run `godot --headless --path . --import` afterwards to regenerate `.import` sidecars (the committed sidecars enable mipmaps for downscaled sprites). `assets/tourists/tourist_*.webp` are temporary raster placeholder tokens that can be overwritten directly when final tourist art arrives.
 
 ## Remote music API config
 
