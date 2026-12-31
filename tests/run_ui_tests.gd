@@ -564,6 +564,50 @@ func _test_instructions() -> void:
 	home_view._handle_pointer(help_center)
 	home_view._handle_pointer(Vector2(4.0, home_view.size.y * 0.5))
 	t.check(not home_view.instructions_open, "backdrop dismisses instructions")
+	# Specialists rows include each editor's vehicle at 1/3 size with capacity.
+	var specialist_content: Rect2 = home_view._instructions_content_rect()
+	var expected_vehicle_types: Array[String] = ["double_decker", "long_bus", "coaster", "minibus", "car"]
+	var expected_capacities: Array[int] = [24, 16, 12, 8, 4]
+	var expected_length_ratios: Array[float] = [1.0, 290.0 / 330.0, 250.0 / 330.0, 210.0 / 330.0, 170.0 / 330.0]
+	var shared_car_box: Rect2 = Rect2()
+	for i in range(EditorArt.EDITORS.size()):
+		var editor_key: String = EditorArt.EDITORS[i]
+		t.eq(EditorArt.vehicle_type_for(editor_key), expected_vehicle_types[i],
+			"%s editor vehicle follows seniority size order" % editor_key)
+		t.eq(EditorArt.vehicle_capacity_for(editor_key), expected_capacities[i],
+			"%s editor vehicle capacity comes from vehicle_types.json" % editor_key)
+		t.check(EditorArt.vehicle_texture_for(editor_key) != null, "%s editor vehicle sprite loads" % editor_key)
+		var row: Dictionary = home_view._instructions_specialist_layout(specialist_content, i)
+		var genre_row: Dictionary = home_view._instructions_row_layout(specialist_content, EditorArt.EDITORS.size(), i, true)
+		var image_rect: Rect2 = row["image"]
+		var genre_image_rect: Rect2 = genre_row["image"]
+		var car_box: Rect2 = row["car_box"]
+		var genre_small_rect: Rect2 = genre_row["small"]
+		var text_rect: Rect2 = row["text"]
+		var genre_text_rect: Rect2 = genre_row["text"]
+		t.eq(image_rect, genre_image_rect, "%s editor image uses genre row image placement" % editor_key)
+		t.check(is_equal_approx(car_box.position.x, genre_small_rect.position.x),
+			"%s editor vehicle column starts at genre sprite x" % editor_key)
+		t.check(is_equal_approx(car_box.position.x - image_rect.end.x, genre_small_rect.position.x - genre_image_rect.end.x),
+			"%s editor image-to-vehicle spacing matches genres" % editor_key)
+		t.check(is_equal_approx(text_rect.position.x - car_box.end.x, genre_text_rect.position.x - genre_small_rect.end.x),
+			"%s vehicle-to-title spacing matches genres" % editor_key)
+		if i == 0:
+			shared_car_box = car_box
+		else:
+			t.check(is_equal_approx(car_box.size.x, shared_car_box.size.x) and is_equal_approx(car_box.size.y, shared_car_box.size.y),
+				"%s editor vehicle shares the same column bounding box" % editor_key)
+		var car_rect: Rect2 = row["car"]
+		var capacity_rect: Rect2 = row["capacity"]
+		t.check(is_equal_approx(car_rect.size.y / car_box.size.y, expected_length_ratios[i]),
+			"%s editor vehicle retains relative size ratio" % editor_key)
+		t.check(car_rect.position.x >= car_box.position.x - 0.01 and car_rect.end.x <= car_box.end.x + 0.01
+			and car_rect.position.y >= car_box.position.y - 0.01 and car_rect.end.y <= car_box.end.y + 0.01,
+			"%s editor vehicle fits inside the shared bounding box" % editor_key)
+		t.check(is_equal_approx(car_box.size.y, image_rect.size.y / 3.0),
+			"%s biggest editor vehicle fills 1/3 editor height" % editor_key)
+		t.check(capacity_rect.position.y >= car_box.end.y, "%s capacity sits on the second line" % editor_key)
+		t.eq(str(row["capacity_text"]), str(expected_capacities[i]), "%s capacity shown as number" % editor_key)
 	# Translated instruction strings are present.
 	I18n.apply_language("de")
 	t.eq(I18n.t(UiText.INSTRUCTIONS_SPECIALISTS), "Fachkräfte", "German Specialists title")

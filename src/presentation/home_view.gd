@@ -541,14 +541,72 @@ func _draw_instructions_row_text(text_rect: Rect2, text_key: String) -> void:
 		text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 
 
+func _instructions_specialist_layout(content: Rect2, row_index: int) -> Dictionary:
+	var base_row: Dictionary = _instructions_row_layout(content, EditorArt.EDITORS.size(), row_index, true)
+	var row_rect: Rect2 = base_row["row"]
+	var image_rect: Rect2 = base_row["image"]
+	var genre_small_rect: Rect2 = base_row["small"]
+	var genre_text_rect: Rect2 = base_row["text"]
+	var text_gap: float = maxf(0.0, genre_text_rect.position.x - genre_small_rect.end.x)
+	var editor_key: String = EditorArt.EDITORS[row_index]
+	var capacity_text: String = str(EditorArt.vehicle_capacity_for(editor_key))
+	var font: Font = Fonts.heading()
+	var max_car_height: float = genre_small_rect.size.y
+	var box_size: Vector2 = EditorArt.vehicle_column_box_size(max_car_height)
+	var capacity_size: int = 12
+	if font != null and capacity_text != "":
+		capacity_size = Fonts.fit_size(font, capacity_text,
+			int(clampf(row_rect.size.y * 0.13, 18.0, 24.0)),
+			maxf(box_size.x * 1.5, 1.0), 12)
+	var capacity_h: float = float(capacity_size) * 1.15
+	var line_gap: float = clampf(max_car_height * 0.10, 4.0, 9.0)
+	var total_h: float = box_size.y + line_gap + capacity_h
+	var group_top: float = row_rect.get_center().y - total_h * 0.5
+	var car_box := Rect2(genre_small_rect.position.x, group_top, box_size.x, box_size.y)
+	var car_size: Vector2 = EditorArt.vehicle_display_size_for(editor_key, max_car_height)
+	var car_rect := Rect2(
+		car_box.position.x + (car_box.size.x - car_size.x) * 0.5,
+		car_box.position.y + (car_box.size.y - car_size.y) * 0.5,
+		car_size.x,
+		car_size.y
+	)
+	var capacity_rect := Rect2(car_box.position.x, car_box.end.y + line_gap, car_box.size.x, capacity_h)
+	var text_x: float = car_box.end.x + text_gap
+	var text_rect := Rect2(text_x, row_rect.position.y, maxf(1.0, content.end.x - text_x), row_rect.size.y)
+	return {
+		"row": row_rect,
+		"image": image_rect,
+		"small": car_box,
+		"car_box": car_box,
+		"car": car_rect,
+		"capacity": capacity_rect,
+		"capacity_text": capacity_text,
+		"capacity_size": capacity_size,
+		"text": text_rect,
+		"text_gap": text_gap,
+	}
+
+
 func _draw_instructions_specialists(panel: Rect2) -> void:
 	_draw_instructions_title(panel, UiText.INSTRUCTIONS_SPECIALISTS)
 	var content: Rect2 = _instructions_content_rect()
+	var font: Font = Fonts.heading()
 	for i in range(EditorArt.EDITORS.size()):
-		var row: Dictionary = _instructions_row_layout(content, EditorArt.EDITORS.size(), i, false)
+		var editor_key: String = EditorArt.EDITORS[i]
+		var row: Dictionary = _instructions_specialist_layout(content, i)
 		var image_rect: Rect2 = row["image"]
-		var tex: Texture2D = EditorArt.texture_for(EditorArt.EDITORS[i])
+		var car_rect: Rect2 = row["car"]
+		var capacity_rect: Rect2 = row["capacity"]
+		var tex: Texture2D = EditorArt.texture_for(editor_key)
 		AssetArt.draw_fit(self, tex, image_rect)
+		AssetArt.draw_fit(self, EditorArt.vehicle_texture_for(editor_key), car_rect)
+		var capacity_text: String = str(row["capacity_text"])
+		if font != null and capacity_text != "":
+			var capacity_size: int = int(row["capacity_size"])
+			var baseline: float = Fonts.centered_baseline(font, capacity_size, capacity_rect.get_center().y)
+			var capacity_w: float = font.get_string_size(capacity_text, HORIZONTAL_ALIGNMENT_LEFT, -1, capacity_size).x
+			draw_string(font, Vector2(capacity_rect.get_center().x - capacity_w * 0.5, baseline), capacity_text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, capacity_size, Palette.WHITE)
 		_draw_instructions_row_text(row["text"], EditorArt.EDITOR_TITLE_KEYS[i])
 
 
