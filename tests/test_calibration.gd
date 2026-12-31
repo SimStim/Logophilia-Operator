@@ -180,8 +180,8 @@ static func run(t) -> void:
 			var max_bbox: Rect2 = BoardLayout.parking_vehicle_rect(parking_rect, p, float(m["gap"]), 0, max_fp)
 			var gap_top: float = max_bbox.position.y - waiting_rect.end.y
 			var gap_bottom: float = lane.position.y - max_bbox.end.y
-			t.check(gap_top >= 0.0 and gap_top <= 22.0, "%s P=%d waiting-to-vehicle gap compact (%.1f)" % [label, p, gap_top])
-			t.check(gap_bottom >= 0.0 and gap_bottom <= 22.0, "%s P=%d vehicle-to-lane gap compact (%.1f)" % [label, p, gap_bottom])
+			t.check(gap_top >= 0.0 and gap_top <= 22.0 + BoardLayout.PARKING_BOX_SHIFT, "%s P=%d waiting-to-vehicle gap compact (%.1f)" % [label, p, gap_top])
+			t.check(gap_bottom >= -(BoardLayout.PARKING_BOX_SHIFT + 0.5) and gap_bottom <= 22.0, "%s P=%d vehicle-to-lane gap compact (%.1f)" % [label, p, gap_bottom])
 			var bay_rects: Array[Rect2] = []
 			var centers_y: Array[float] = []
 			for bay in range(p):

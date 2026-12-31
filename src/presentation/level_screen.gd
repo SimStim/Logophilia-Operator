@@ -26,6 +26,7 @@ const VehicleView = preload("res://src/presentation/vehicle_view.gd")
 const OverlayView = preload("res://src/presentation/overlay_view.gd")
 const GarageFxView = preload("res://src/presentation/garage_fx.gd")
 const CrtMonitorView = preload("res://src/presentation/crt_monitor_view.gd")
+const WindowOverlay = preload("res://src/presentation/window_overlay.gd")
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
@@ -137,6 +138,9 @@ var _garage_layer: Control = null
 var _garage_fx: Control = null
 var _garage_monitor: Control = null
 var _parking_layer: Control = null
+var _window_overlay: Control = null
+var weather_mode: String = ""
+static var _last_random_weather: String = ""
 var _vehicle_views: Dictionary = {}
 var _visual_vehicle_state: Dictionary = {}
 var _visual_waiting: Array[String] = []
@@ -163,6 +167,15 @@ func _ready() -> void:
 	var cmd_args: PackedStringArray = OS.get_cmdline_args()
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	perf_probe_enabled = cmd_args.has("--operator-perf-probe") or user_args.has("--operator-perf-probe")
+	var weather_override: String = OS.get_environment("OPERATOR_WEATHER")
+	for raw_arg in cmd_args:
+		if str(raw_arg).begins_with("--operator-weather="):
+			weather_override = str(raw_arg).substr("--operator-weather=".length())
+	for raw_arg2 in user_args:
+		if str(raw_arg2).begins_with("--operator-weather="):
+			weather_override = str(raw_arg2).substr("--operator-weather=".length())
+	if weather_override != "" and WindowOverlay.WEATHER_MODES.has(weather_override):
+		weather_mode = weather_override
 	run_timer = RunTimer.new(timer_clock)
 	if save_store_override != null:
 		save_store = save_store_override
@@ -219,6 +232,19 @@ func _process(delta: float) -> void:
 		_perf_delta_max = 0.0
 
 
+func _pick_random_weather_mode() -> String:
+	var choices: Array[String] = [
+		WindowOverlay.WEATHER_HOT,
+		WindowOverlay.WEATHER_RAIN,
+		WindowOverlay.WEATHER_FREEZE,
+	]
+	if _last_random_weather != "":
+		choices.erase(_last_random_weather)
+	var picked: String = choices[randi() % choices.size()]
+	_last_random_weather = picked
+	return picked
+
+
 func _load_level() -> void:
 	var types_res: Dictionary = VehicleTypes.load_file(TYPES_PATH)
 	var capacities: Dictionary = types_res.get("capacities", {}) if bool(types_res.get("ok", false)) else {}
@@ -227,6 +253,8 @@ func _load_level() -> void:
 		push_error("LevelScreen failed to load level: " + str(parsed.get("errors", [])))
 		return
 	level = parsed["level"]
+	if weather_mode == "":
+		weather_mode = _pick_random_weather_mode()
 	solver_cache = Core.new_solver_cache()
 	solution_tracker = StoredSolutions.new_tracker(level)
 
@@ -239,8 +267,11 @@ func _load_level() -> void:
 	_parking_layer = Control.new()
 	_parking_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_view.add_child(_parking_layer)
-	# Future window weather/glass shader stack sits here, above the terminal
-	# board/parking layer and below the CRT monitor stack.
+	# Window weather/glass shader stack: above the terminal board/parking
+	# layer, below the CRT monitor stack.
+	_window_overlay = WindowOverlay.new()
+	_window_overlay.weather_mode = weather_mode
+	board_view.add_child(_window_overlay)
 	_garage_layer = Control.new()
 	_garage_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage_layer.clip_contents = true
@@ -2845,6 +2876,8 @@ func _position_vehicle_views_from_visual() -> void:
 		_garage_monitor.size = monitor_rect.size.max(Vector2(1.0, 1.0))
 	_parking_layer.position = Vector2.ZERO
 	_parking_layer.size = board_view.size
+	if _window_overlay != null:
+		_window_overlay.set_pane_geometry(board_view.window_pane_rect())
 	for vid in _vehicle_views.keys():
 		var vv: Control = _vehicle_views[vid]
 		var vs: Dictionary = _visual_vehicle_state.get(vid, {})

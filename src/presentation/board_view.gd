@@ -82,6 +82,16 @@ func garage_monitor_rect() -> Rect2:
 	return BoardLayout.garage_monitor_rect(m["garage_rect"] as Rect2)
 
 
+func window_pane_rect() -> Rect2:
+	var m: Dictionary = layout_metrics()
+	var queue_rect: Rect2 = m["queue_rect"]
+	var garage_rect: Rect2 = m["garage_rect"]
+	return Rect2(
+		queue_rect.position,
+		Vector2(queue_rect.size.x, maxf(1.0, garage_rect.position.y - queue_rect.position.y))
+	)
+
+
 func next_song_rect() -> Rect2:
 	var m: Dictionary = layout_metrics()
 	return BoardLayout.garage_next_song_rect(m["garage_rect"] as Rect2)
@@ -240,7 +250,7 @@ func _draw() -> void:
 	var parking_rect: Rect2 = m["parking_rect"]
 	var garage_rect: Rect2 = m["garage_rect"]
 
-	_draw_window_background(queue_rect, garage_rect)
+	_draw_window_background()
 
 	_draw_queues(queue_rect)
 	_draw_frank_billboard(queue_rect)
@@ -310,16 +320,25 @@ func _draw_cover_texture(tex: Texture2D, target: Rect2, fallback: Color, anchor_
 	draw_texture_rect_region(tex, target, src)
 
 
-func _draw_window_background(queue_rect: Rect2, garage_rect: Rect2) -> void:
+func _draw_window_background() -> void:
 	# Single window/street view inside the board margins, starting just below
 	# the top menu and running to the top of the CRT monitor. Bottom-anchored
-	# so the painted bus lane stays aligned with the terminal while taller
-	# phones reveal more wall above.
-	var target := Rect2(
-		queue_rect.position,
-		Vector2(queue_rect.size.x, maxf(1.0, garage_rect.position.y - queue_rect.position.y))
-	)
-	_draw_cover_texture(AssetArt.WINDOW_VIEW, target, Palette.TERMINAL_BG, 1.0)
+	# and nudged down by WINDOW_BACKGROUND_SHIFT so the counter band lines up
+	# with the waiting row.
+	var target: Rect2 = window_pane_rect()
+	var tex: Texture2D = AssetArt.WINDOW_VIEW
+	if tex == null:
+		draw_rect(target, Palette.TERMINAL_BG, true)
+		return
+	var tex_size: Vector2 = tex.get_size()
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		draw_rect(target, Palette.TERMINAL_BG, true)
+		return
+	var cover_scale: float = maxf(target.size.x / tex_size.x, target.size.y / tex_size.y)
+	var visible: Vector2 = Vector2(target.size.x / cover_scale, target.size.y / cover_scale)
+	var src_pos := Vector2((tex_size.x - visible.x) * 0.5, tex_size.y - visible.y)
+	src_pos.y = maxf(0.0, src_pos.y - BoardLayout.WINDOW_BACKGROUND_SHIFT / cover_scale)
+	draw_texture_rect_region(tex, target, Rect2(src_pos, visible))
 
 
 func _draw_waiting_row(_waiting_rect: Rect2) -> void:

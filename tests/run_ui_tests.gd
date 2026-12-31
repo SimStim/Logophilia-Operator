@@ -1240,7 +1240,7 @@ func _test_fonts_and_assets() -> void:
 	var expected_baseline: float = 100.0 + (app_font.get_ascent(58) - app_font.get_descent(58)) * 0.5
 	t.check(is_equal_approx(Fonts.centered_baseline(app_font, 58, 100.0), expected_baseline), "centered_baseline centers font box vertically")
 	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780 and AssetArt.CRT_MONITOR.get_height() == 690, "CRT monitor full-top cropped-bottom asset loads")
-	t.check(AssetArt.WINDOW_VIEW != null and AssetArt.WINDOW_VIEW.get_width() == 1192 and AssetArt.WINDOW_VIEW.get_height() == 1544, "window view background asset loads")
+	t.check(AssetArt.WINDOW_VIEW != null and AssetArt.WINDOW_VIEW.get_width() == 888 and AssetArt.WINDOW_VIEW.get_height() == 1152, "window view background asset loads")
 	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
 	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
 	t.check(AssetArt.LOGOPHILIA_LOGO != null and AssetArt.LOGOPHILIA_LOGO.get_width() == 480, "Logophilia logo SVG loads")
@@ -2225,6 +2225,24 @@ func _test_audio_and_coverage() -> void:
 	t.check(screen._garage_layer.get_index() < screen._garage_fx.get_index(), "garage layer draws before scanline overlay")
 	t.check(screen._garage_fx.get_index() < screen._garage_monitor.get_index(), "scanlines draw before CRT bezel overlay")
 	t.check(screen._parking_layer.get_index() < screen._garage_monitor.get_index(), "CRT monitor draws on top of terminal/parking stack")
+	t.check(screen._window_overlay != null and screen._window_overlay.get_parent() == screen.board_view, "window pane weather overlay sits on board")
+	t.check(screen._parking_layer.get_index() < screen._window_overlay.get_index() \
+		and screen._window_overlay.get_index() < screen._garage_layer.get_index(), \
+		"window shader stack lies between terminal board and CRT stack")
+	var pane_rect: Rect2 = screen.board_view.window_pane_rect()
+	t.check(screen._window_overlay.position.distance_to(pane_rect.position) < 0.01 \
+		and screen._window_overlay.size.distance_to(pane_rect.size) < 0.01, "window overlay matches pane rect")
+	var weather_mat: ShaderMaterial = screen._window_overlay.shader_material()
+	screen._window_overlay.set_weather_mode("hot")
+	t.check(is_equal_approx(float(weather_mat.get_shader_parameter("hot_amount")), 1.0), "hot weather shader mode set")
+	screen._window_overlay.set_weather_mode("freeze")
+	t.check(is_equal_approx(float(weather_mat.get_shader_parameter("freeze_amount")), 1.0), "freeze weather shader mode set")
+	screen._window_overlay.set_weather_mode("clear")
+	t.check(not screen._window_overlay.visible, "clear weather disables window overlay")
+	t.check(screen.weather_mode in ["hot", "rain", "freeze"], "level picks a randomized weather mode")
+	screen._window_overlay.set_weather_mode(screen.weather_mode)
+	var expected_param: String = screen.weather_mode + "_amount"
+	t.check(is_equal_approx(float(weather_mat.get_shader_parameter(expected_param)), 1.0), "randomized weather shader mode set")
 	var monitor_rect: Rect2 = screen.board_view.garage_monitor_rect()
 	var layout_garage_rect: Rect2 = screen.board_view.layout_metrics()["garage_rect"]
 	t.check(monitor_rect.position.y < layout_garage_rect.position.y, "restored CRT top bezel extends above old garage top")

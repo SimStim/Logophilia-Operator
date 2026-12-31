@@ -49,6 +49,13 @@ const WAITING_SLOT_GAP_MAX: float = 5.0
 ## band with only a small top extension over the window/lane.
 const CRT_MONITOR_SIZE: Vector2 = Vector2(780.0, 690.0)
 const CRT_MONITOR_APERTURE: Rect2 = Rect2(39.0, 114.0, 699.0, 529.0)
+## Vertical alignment tune for the Publisher window background/layout:
+## background content shifts down by WINDOW_BACKGROUND_SHIFT, parking bay
+## boxes follow down by twice that amount, and the approach-lane vehicle line
+## is raised slightly (8 px after the lane markings were moved up in art).
+const WINDOW_BACKGROUND_SHIFT: float = 14.0
+const PARKING_BOX_SHIFT: float = WINDOW_BACKGROUND_SHIFT * 2.0
+const APPROACH_LANE_UP_SHIFT: float = 8.0
 
 
 static func header_metrics(host_size: Vector2) -> Dictionary:
@@ -248,7 +255,7 @@ static func parking_lane_rect(parking_rect: Rect2, parking_bays: int, gap: float
 
 
 static func parking_lane_center_y(parking_rect: Rect2, parking_bays: int, gap: float) -> float:
-	return parking_lane_rect(parking_rect, parking_bays, gap).get_center().y
+	return parking_lane_rect(parking_rect, parking_bays, gap).get_center().y - APPROACH_LANE_UP_SHIFT
 
 
 static func parking_bay_rect(parking_rect: Rect2, parking_bays: int, gap: float, bay: int) -> Rect2:
@@ -258,7 +265,7 @@ static func parking_bay_rect(parking_rect: Rect2, parking_bays: int, gap: float,
 	var bay_w: float = float(info["bay_w"])
 	var x: float = parking_rect.position.x + float(safe_bay) * (bay_w + gap)
 	var zone_h: float = float(info["platform_zone_h"])
-	return Rect2(x, parking_rect.position.y, bay_w, zone_h)
+	return Rect2(x, parking_rect.position.y + PARKING_BOX_SHIFT, bay_w, zone_h)
 
 
 static func parking_platform_center(parking_rect: Rect2, parking_bays: int, gap: float, bay: int) -> Vector2:
