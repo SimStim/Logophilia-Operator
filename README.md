@@ -45,7 +45,7 @@ GODOT=/path/to/godot tools/build_release.sh android-paid aab      # build/operat
 GODOT=/path/to/godot tools/build_release.sh android-free release  # build/operator-free-release.apk
 ```
 
-AAB exports use Godot's Gradle Android build (`Android Free AAB` / `Android Paid AAB` presets, `android_source.zip` from the Godot export templates; generated `android/` and `export_presets.cfg` are git-ignored) with R8 minification enabled (`gradle_build/minification=true`). The R8 mapping is embedded in the AAB and copied beside each artifact as `build/operator-<flavor>-release-mapping.txt`. Every build runs `tools/scan_artifact.py` to enforce free/paid isolation.
+AAB exports use Godot's Gradle Android build (`Android Free AAB` / `Android Paid AAB` presets, `android_source.zip` from the Godot export templates; generated `android/` and `export_presets.cfg` are git-ignored) with R8 minification enabled (`gradle_build/minification=true`). The R8 mapping is embedded in the AAB and copied beside each artifact as `build/operator-<flavor>-release-mapping.txt`. Every release APK/AAB build also puts the matching official Godot Android native debug symbols zip beside the artifact as `build/operator-<flavor>-release-debug-symbols.zip` (downloaded once from the matching `godot-builds` release and cached under `build/debug-symbols/`; override with `OPERATOR_DEBUG_SYMBOLS_PATH`). Upload that zip under Native debug symbols in Play Console to resolve the missing-debug-symbols warning. Every build runs `tools/scan_artifact.py` to enforce free/paid isolation.
 
 | Document | Purpose |
 | --- | --- |

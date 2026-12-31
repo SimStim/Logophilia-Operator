@@ -71,6 +71,6 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 ## Release/build scripts
 
 - `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing. Free presets select `data/packs/free.json` + `data/levels/free/**` (excluding paid), paid presets select `data/packs/paid.json` + `data/levels/paid/**` (excluding free).
-- `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports the flavor's selected level set, scans artifact isolation, copies R8 mapping beside AAB.
+- `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports the flavor's selected level set, scans artifact isolation, copies R8 mapping beside AAB, and puts the matching official Godot Android release native debug symbols (`Godot_v<tag>_debugsymbols_android_release.zip`, cached in `build/debug-symbols/` or `OPERATOR_DEBUG_SYMBOLS_PATH`) beside every release APK/AAB as `<artifact>-debug-symbols.zip` for Play Console upload.
 - `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free level-set/code isolation (free forbids `data/levels/paid/`, paid requires it) and forbidden packaged music.
 - `tools/ci_checks.sh` — CI gate: core/UI tests, free/paid PCK dry-run exports + scans (no temporary-level validator gate, no Android templates required).

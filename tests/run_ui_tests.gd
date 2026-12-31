@@ -13,6 +13,7 @@ const ParkedVehicle = preload("res://src/core/parked_vehicle.gd")
 const Rules = preload("res://src/core/rules.gd")
 const Core = preload("res://src/core/core.gd")
 const Solver = preload("res://src/core/solver.gd")
+const StoredSolutions = preload("res://src/core/stored_solutions.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 const TouristToken = preload("res://src/presentation/tourist_token.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
@@ -141,8 +142,9 @@ func _audio_stream_peak(stream: AudioStreamWAV) -> float:
 
 
 func _find_doomed_catalog_action(app: Control) -> Dictionary:
-	## Pick a shipped non-all-winnable level with a losing opening move (for
-	## the fail-overlay vault flow) without hardcoding an old campaign level id.
+	## Pick a shipped non-all-winnable level and a losing dispatch sequence
+	## that fills terminal parking at an idle state (for the fail-overlay vault
+	## flow) without hardcoding an old campaign level id.
 	if app == null or app.catalog == null:
 		return {}
 	var count: int = app.catalog.count()
@@ -157,17 +159,58 @@ func _find_doomed_catalog_action(app: Control) -> Dictionary:
 		var lv = parsed["level"]
 		if bool(lv.solver_metadata.get("allWinnable", false)):
 			continue
-		var initial = Core.initial_state(lv)
-		for vid in Rules.legal_actions(lv, initial):
-			var res = Core.apply_action(lv, initial, vid, {"auto_finish": false})
-			if res.outcome == GameState.OUTCOME_DOOMED_LOSS:
-				var next_entry: Dictionary = app.catalog.level_entry_at(i + 1)
-				return {
-					"id": lid,
-					"action": vid,
-					"next_id": str(next_entry.get("id", "")),
-				}
+		var actions: Array = _find_full_parking_doom_actions(lv)
+		if not actions.is_empty():
+			var next_entry: Dictionary = app.catalog.level_entry_at(i + 1)
+			return {
+				"id": lid,
+				"actions": actions,
+				"next_id": str(next_entry.get("id", "")),
+			}
 	return {}
+
+
+func _find_full_parking_doom_actions(level: RefCounted) -> Array:
+	var tracker0: Dictionary = StoredSolutions.new_tracker(level)
+	var queue: Array = [{
+		"state": Core.initial_state(level),
+		"actions": [],
+		"tracker": tracker0,
+	}]
+	var seen: Dictionary = {}
+	var expanded: int = 0
+	while not queue.is_empty() and expanded < 3000:
+		var cur: Dictionary = queue.pop_front()
+		expanded += 1
+		var st = cur["state"]
+		if Core.is_parking_full(level, st) \
+				and not StoredSolutions.tracker_is_winnable(cur["tracker"]) \
+				and not Core.can_auto_finish(level, st):
+			return cur["actions"]
+		for idx in Rules.legal_vehicle_indices_structural(level, st):
+			var vid: String = level.vehicles[idx].id
+			var nt: Dictionary = (cur["tracker"] as Dictionary).duplicate()
+			StoredSolutions.advance_tracker(nt, idx)
+			if StoredSolutions.tracker_is_winnable(nt):
+				continue
+			var res = Core.apply_action(level, st, vid, {
+				"auto_finish": false,
+				"early_doom": false,
+			})
+			if not res.ok or res.outcome == GameState.OUTCOME_DEADLOCK_LOSS:
+				continue
+			var key: String = Rules.canonical_key(level, res.state_after)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var next_actions: Array = (cur["actions"] as Array).duplicate()
+			next_actions.append(vid)
+			queue.append({
+				"state": res.state_after,
+				"actions": next_actions,
+				"tracker": nt,
+			})
+	return []
 
 
 func _expected_after(level: RefCounted, state: RefCounted, vid: String, cache: Dictionary) -> Dictionary:
@@ -176,6 +219,9 @@ func _expected_after(level: RefCounted, state: RefCounted, vid: String, cache: D
 		return {"ok": false, "state": state, "outcome": state.outcome, "mode": UI.READY}
 	var final_state = result.state_after
 	var outcome: int = result.outcome
+	if outcome == GameState.OUTCOME_DOOMED_LOSS and not Core.is_parking_full(level, final_state):
+		outcome = GameState.OUTCOME_ONGOING
+		final_state.outcome = outcome
 	if outcome == GameState.OUTCOME_AUTO_FINISH:
 		var auto_res = Core.auto_finish(level, final_state)
 		if auto_res.ok:
@@ -818,13 +864,18 @@ func _test_early_doom_fail_overlay() -> void:
 	await screen.request_dispatch("v0")
 	now[0] += 200
 	await screen.request_dispatch("v3")
-	t.eq(screen.mode, UI.DOOMED_LOSS, "v0->v3 triggers early doom fail mode")
+	t.eq(screen.mode, UI.READY, "doomed branch with free parking is not ended early")
+	t.eq(screen.state.outcome, GameState.OUTCOME_ONGOING, "core state stays ongoing while parking is free")
+	await screen.request_dispatch("v1")
+	t.eq(screen.mode, UI.READY, "doomed branch still playable with one free bay")
+	await screen.request_dispatch("v2")
+	t.eq(screen.mode, UI.DOOMED_LOSS, "full parking at idle triggers early doom fail mode")
 	t.eq(screen.run_outcome, GameState.OUTCOME_DOOMED_LOSS, "early doom run outcome")
 	t.check(not screen.run_timer.is_running(), "timer stopped at early doom")
 	t.eq(screen.final_elapsed_ms, 200, "elapsed stops at logical early-doom outcome")
 	t.eq(screen.placeholder_score, 0, "failed run score zero")
 	t.eq(screen.overlay_view.mode, UI.DOOMED_LOSS, "doom fail overlay visible")
-	t.check(screen.state.action_count == 2, "doomed board frozen with both actions")
+	t.check(screen.state.action_count == 4, "doomed board frozen with all four actions")
 	_assert_visual_sync(screen, "early doom board")
 	# Fail panel is anchored in the upper queue region and leaves lower board free.
 	var fail_panel: Rect2 = screen.overlay_view._fail_panel_rect()
@@ -856,9 +907,52 @@ func _test_early_doom_fail_overlay() -> void:
 	await screen.request_dispatch("v0")
 	now[0] += 200
 	await screen.request_dispatch("v3")
-	t.eq(screen.mode, UI.DOOMED_LOSS, "replayed doomed branch reaches fail")
+	await screen.request_dispatch("v1")
+	await screen.request_dispatch("v2")
+	t.eq(screen.mode, UI.DOOMED_LOSS, "replayed doomed branch reaches fail at full parking")
 	screen._notification(screen.NOTIFICATION_WM_GO_BACK_REQUEST)
 	t.eq(screen.mode, UI.MENU, "Android Back from resolved fail exits directly")
+	await _free_screen(screen)
+
+	# Full parking only ends the run after the cascade settles to idle.
+	screen = await _spawn_screen(Callable(), false)
+	screen.animation_speed_scale = 4.0
+	for vid in ["v0", "v3", "v1", "v2"]:
+		screen.request_dispatch(vid)
+	var saw_full_busy: bool = false
+	var full_frames: int = 0
+	while full_frames < 2000 and screen.mode != UI.DOOMED_LOSS:
+		if Core.is_parking_full(screen.level, screen.state) and not screen._is_steady_idle():
+			saw_full_busy = true
+			t.check(screen.mode != UI.DOOMED_LOSS, "no early doom while cascade is active")
+		await process_frame
+		full_frames += 1
+	t.check(saw_full_busy, "full parking observed during active cascade")
+	t.eq(screen.mode, UI.DOOMED_LOSS, "full parking triggers doom once idle")
+	await _free_screen(screen)
+
+	# Stored-solution level: full parking latches doom immediately so remaining
+	# garage buses cannot be drained into the approach lane meanwhile.
+	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/free/level-0171.json")
+	screen.animation_speed_scale = 120.0
+	for vid in ["v3", "v4", "v5", "v0"]:
+		screen.request_dispatch(vid)
+		var pre_frames: int = 0
+		while pre_frames < 2000 and not screen._is_steady_idle():
+			await process_frame
+			pre_frames += 1
+	screen.request_dispatch("v7")
+	t.check(Core.is_parking_full(screen.level, screen.state), "fifth dispatch fills terminal parking")
+	t.check(screen.state.garage_mask != 0, "garage still has buses when parking fills")
+	screen.request_dispatch("v1")
+	t.eq(screen.state.action_count, 5, "dispatch during full-parking doom is locked")
+	t.eq(screen.state.garage_mask, 70, "remaining garage buses stay in garage")
+	var doom_frames: int = 0
+	while doom_frames < 4000 and screen.mode != UI.DOOMED_LOSS:
+		await process_frame
+		doom_frames += 1
+	t.eq(screen.mode, UI.DOOMED_LOSS, "stored full-parking doom reaches fail once idle")
+	t.eq(screen.state.garage_mask, 70, "fail board preserves remaining garage buses")
 	await _free_screen(screen)
 
 
@@ -1782,15 +1876,18 @@ func _test_vault_flow() -> void:
 	var doomed: Dictionary = _find_doomed_catalog_action(app)
 	t.check(not doomed.is_empty(), "found a shipped level with a losing opening move")
 	var doomed_id: String = str(doomed.get("id", ""))
-	var doomed_action: String = str(doomed.get("action", ""))
+	var doomed_actions: Array = doomed.get("actions", [])
 	var doomed_next_id: String = str(doomed.get("next_id", ""))
 	app._open_level(doomed_id)
 	await _wait_level_screen(app)
 	var fail_screen = app.level_screen
 	fail_screen.instant_animations = true
 	t.check(fail_screen != null, "opened doomed level for fail vault test")
-	await fail_screen.request_dispatch(doomed_action)
-	t.eq(fail_screen.mode, UI.DOOMED_LOSS, "doomed level losing move reaches early doom")
+	for doomed_vid in doomed_actions:
+		if fail_screen.mode != UI.READY:
+			break
+		await fail_screen.request_dispatch(str(doomed_vid))
+	t.eq(fail_screen.mode, UI.DOOMED_LOSS, "doomed level losing sequence reaches early doom at full parking")
 	var fail_door_center: Vector2 = fail_screen.board_view.vault_door_rect().get_center()
 	t.check(fail_screen._vault_door_at(fail_door_center), "fail vault-door hit area")
 	t.eq(fail_screen.overlay_view.button_at(fail_screen.overlay_view._hud_vault_center()), "vault", "fail top-bar vault active")

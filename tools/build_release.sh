@@ -4,6 +4,9 @@
 # Android exports; AAB builds also require the Android build template
 # (android_source.zip in the Godot export templates directory), enable R8
 # minification, and copy the generated R8 mapping beside the AAB.
+# Release/APK/AAB builds also place the matching official Godot Android native
+# debug symbols zip beside the artifact for Play Console upload (cached under
+# build/debug-symbols; override with OPERATOR_DEBUG_SYMBOLS_PATH).
 #
 # Usage:
 #   GODOT=/path/to/godot tools/build_release.sh android-free [debug|release|aab] [output]
@@ -77,6 +80,44 @@ if [ "$BUILD_KIND" = "aab" ]; then
   else
     echo "warning: R8 mapping not found at $MAPPING_SRC" >&2
   fi
+fi
+
+if [ "$BUILD_KIND" = "release" ] || [ "$BUILD_KIND" = "aab" ]; then
+  GODOT_VERSION="$("$GODOT" --version | head -n 1)"
+  if [[ "$GODOT_VERSION" =~ ^([0-9]+\.[0-9]+(\.[0-9]+)?)\.(stable|rc[0-9]+|beta[0-9]+|dev[0-9]+)\. ]]; then
+    GODOT_TAG="${BASH_REMATCH[1]}-${BASH_REMATCH[3]}"
+  else
+    echo "error: cannot derive Godot release tag from version '$GODOT_VERSION'" >&2
+    exit 1
+  fi
+  if [ -n "${OPERATOR_DEBUG_SYMBOLS_PATH:-}" ]; then
+    SYMBOLS_CACHE="$OPERATOR_DEBUG_SYMBOLS_PATH"
+    if [ ! -s "$SYMBOLS_CACHE" ]; then
+      echo "error: OPERATOR_DEBUG_SYMBOLS_PATH is missing or empty: $SYMBOLS_CACHE" >&2
+      exit 1
+    fi
+  else
+    SYMBOLS_ASSET="Godot_v${GODOT_TAG}_debugsymbols_android_release.zip"
+    SYMBOLS_CACHE_DIR="${OPERATOR_DEBUG_SYMBOLS_CACHE:-$ROOT/build/debug-symbols}"
+    SYMBOLS_CACHE="$SYMBOLS_CACHE_DIR/$SYMBOLS_ASSET"
+    if [ ! -s "$SYMBOLS_CACHE" ]; then
+      SYMBOLS_URL="${OPERATOR_DEBUG_SYMBOLS_URL:-https://github.com/godotengine/godot-builds/releases/download/${GODOT_TAG}/${SYMBOLS_ASSET}}"
+      mkdir -p "$SYMBOLS_CACHE_DIR"
+      echo "Downloading Godot ${GODOT_TAG} Android release debug symbols -> $SYMBOLS_CACHE"
+      SYMBOLS_TMP="${SYMBOLS_CACHE}.part"
+      rm -f "$SYMBOLS_TMP"
+      curl -fL --retry 3 --retry-delay 2 -o "$SYMBOLS_TMP" "$SYMBOLS_URL"
+      python3 -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); bad = z.testzip(); sys.exit(1 if bad else 0)' "$SYMBOLS_TMP"
+      mv "$SYMBOLS_TMP" "$SYMBOLS_CACHE"
+    fi
+  fi
+  case "$OUT" in
+    *.aab) SYMBOLS_OUT="${OUT%.aab}-debug-symbols.zip" ;;
+    *.apk) SYMBOLS_OUT="${OUT%.apk}-debug-symbols.zip" ;;
+    *) SYMBOLS_OUT="${OUT}-debug-symbols.zip" ;;
+  esac
+  cp -f "$SYMBOLS_CACHE" "$SYMBOLS_OUT"
+  echo "Copied Godot ${GODOT_TAG} native debug symbols -> $SYMBOLS_OUT"
 fi
 
 python3 tools/scan_artifact.py "$OUT" --edition "$EDITION"

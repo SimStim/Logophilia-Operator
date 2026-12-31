@@ -2134,6 +2134,7 @@ func request_dispatch(vehicle_id: String) -> void:
 		audio_service.play_cue("dispatch")
 	_sync_state_from_boarding_model(GameState.OUTCOME_ONGOING)
 	_preview_terminal = false
+	_maybe_mark_early_doom_at_full_parking()
 	state_changed.emit()
 	for raw_eff in (res.get("effects", []) as Array):
 		var eff: Dictionary = raw_eff
@@ -2164,6 +2165,7 @@ func _on_boarding_model_updated(effects: Array) -> void:
 		outcome = state.outcome
 	_sync_state_from_boarding_model(outcome)
 	_preview_terminal = false
+	_maybe_mark_early_doom_at_full_parking()
 	state_changed.emit()
 	if _pending_terminal_outcome == -1 and state.is_won() and run_outcome == GameState.OUTCOME_ONGOING:
 		state.outcome = GameState.OUTCOME_WIN
@@ -2248,13 +2250,50 @@ func _maybe_pause_modal_idle_timer() -> void:
 			_set_modal_pause_flag(mode, true)
 
 
+func _maybe_mark_early_doom_at_full_parking() -> bool:
+	## Latch early doom as soon as terminal parking is full (using the exact
+	## stored action tracker while cascades animate). This stops further garage
+	## dispatches from draining into the approach lane; the loss overlay still
+	## waits for active cascade/visual jobs before showing the final board.
+	if level == null or state == null:
+		return false
+	if _pending_terminal_outcome != -1 or run_outcome != GameState.OUTCOME_ONGOING:
+		return false
+	if state.outcome != GameState.OUTCOME_ONGOING:
+		return false
+	if mode == UI.MENU or mode == UI.VAULTING or mode == UI.WON \
+			or mode == UI.DEADLOCK_LOSS or mode == UI.DOOMED_LOSS:
+		return false
+	if not Core.is_parking_full(level, state):
+		return false
+	if not StoredSolutions.has_stored(level):
+		return false
+	var outcome: int = Core.evaluate_outcome(level, state, {
+		"auto_finish": false,
+		"early_doom": true,
+		"solution_tracker": solution_tracker,
+	})
+	if outcome != GameState.OUTCOME_DOOMED_LOSS:
+		return false
+	state.outcome = outcome
+	run_timer.stop()
+	_pending_terminal_outcome = outcome
+	return true
+
+
 func _evaluate_loss_at_idle() -> int:
 	if level == null or state == null or run_outcome != GameState.OUTCOME_ONGOING:
 		return GameState.OUTCOME_ONGOING
 	if state.is_won():
 		return GameState.OUTCOME_ONGOING
+	if not _is_steady_idle():
+		return GameState.OUTCOME_ONGOING
+	# Fallback idle evaluation for legacy levels; stored-solution levels latch
+	# early doom as soon as terminal parking fills, before further dispatches.
+	var early_doom_allowed: bool = Core.is_parking_full(level, state)
 	var outcome: int = Core.evaluate_outcome(level, state, {
 		"auto_finish": false,
+		"early_doom": early_doom_allowed,
 		"solver_cache": solver_cache,
 		"solution_tracker": solution_tracker,
 	})
