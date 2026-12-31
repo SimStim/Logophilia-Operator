@@ -93,11 +93,7 @@ func _draw() -> void:
 			Vector2(start_x, baseline_y),
 			prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
 		var glyph_c := Vector2(start_x + prefix_size.x + gap + glyph_w * 0.5, play_rect.get_center().y)
-		draw_colored_polygon(PackedVector2Array([
-			glyph_c + Vector2(-glyph_r * 0.55, -glyph_r * 0.80),
-			glyph_c + Vector2(-glyph_r * 0.55, glyph_r * 0.80),
-			glyph_c + Vector2(glyph_r * 0.85, 0.0),
-		]), Palette.WHITE)
+		IconArt.draw(self, glyph_c, glyph_r * 1.95, "play", Palette.WHITE)
 		draw_string(title_font,
 			Vector2(start_x + prefix_size.x + gap + glyph_w + gap, baseline_y),
 			suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
@@ -328,14 +324,7 @@ func _draw_home_help_button() -> void:
 	var radius: float = _home_help_radius()
 	draw_circle(center, radius, Palette.alpha(Palette.PANEL_LIGHT, 0.95))
 	draw_arc(center, radius, 0.0, TAU, 40, Palette.WHITE, 2.5, true)
-	var font: Font = Fonts.heading()
-	if font != null:
-		var label: String = "?"
-		var font_size: int = int(clampf(radius * 1.4, 26.0, 44.0))
-		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var baseline: float = Fonts.centered_baseline(font, font_size, center.y)
-		draw_string(font, Vector2(center.x - ts.x * 0.5, baseline),
-			label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+	IconArt.draw(self, center, radius * 1.25, "question", Palette.WHITE)
 
 
 func _open_instructions() -> void:
@@ -572,7 +561,7 @@ func _draw_instructions_genres(panel: Rect2) -> void:
 			small_rect.position + Vector2(small_rect.size.x * 0.035, small_rect.size.y * 0.05),
 			small_rect.size
 		)
-		AssetArt.draw_fit(self, manuscript_tex, manuscript_shadow_rect, Color(0.0, 0.0, 0.0, 0.30))
+		AssetArt.draw_fit(self, manuscript_tex, manuscript_shadow_rect, Color(0.0, 0.0, 0.0, 0.42))
 		AssetArt.draw_fit(self, manuscript_tex, small_rect)
 		_draw_instructions_row_text(row["text"], GenreArt.GENRE_TITLE_KEYS[i])
 
@@ -629,6 +618,7 @@ func _draw_instructions_policies(panel: Rect2) -> void:
 	var policy_keys: Array[String] = [
 		UiText.POLICY_PROCESS_ORDER,
 		UiText.POLICY_RIGHT_SPECIALIST,
+		UiText.POLICY_VAULT_BAD_DAYS,
 		UiText.POLICY_PUBLISH_ALL,
 	]
 	var policy_heights: Array[float] = []
@@ -640,7 +630,7 @@ func _draw_instructions_policies(panel: Rect2) -> void:
 		policy_lines.append(lines)
 		policy_heights.append(h)
 		total_h += h
-	var gap: float = maxf(0.0, (content.size.y - total_h) / 5.0)
+	var gap: float = maxf(0.0, (content.size.y - total_h) / float(policy_keys.size() + 2))
 	var cursor_y: float = content.position.y + gap
 	var head_rect := Rect2(text_x, cursor_y + (boss_h - head_side) * 0.5, head_side, head_side)
 	AssetArt.draw_fit(self, AssetArt.FRANK_HEADSHOT, head_rect)
@@ -677,14 +667,9 @@ func _draw_instructions_nav_button(rect: Rect2, points_left: bool, active: bool)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.85 if active else 0.35),
 		Palette.alpha(Palette.BORDER, alpha), int(clampf(rect.size.y * 0.28, 10.0, 20.0)), 2)
 	var center: Vector2 = rect.get_center()
-	var size: float = rect.size.y * 0.26
 	var color: Color = Palette.alpha(Palette.WHITE, alpha)
-	var dir: float = -1.0 if points_left else 1.0
-	draw_colored_polygon(PackedVector2Array([
-		center + Vector2(dir * size * 0.55, 0.0),
-		center + Vector2(-dir * size * 0.45, -size * 0.70),
-		center + Vector2(-dir * size * 0.45, size * 0.70),
-	]), color)
+	IconArt.draw(self, center, rect.size.y * 0.52,
+		"chevron_left" if points_left else "chevron_right", color)
 
 
 func _app_name_is_home_button() -> bool:

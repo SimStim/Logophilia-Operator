@@ -14,6 +14,7 @@ const FontScale = preload("res://src/app/font_scale.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
+const IconArt = preload("res://src/themes/icons.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
@@ -141,7 +142,8 @@ func _sync_settings_overlay() -> void:
 		int(s.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		bool(s.get("autoPlay", true)),
 		str(s.get("theme", "system")),
-		clampi(FontScale.index_for_value(s.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
+		clampi(FontScale.index_for_value(s.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1),
+		bool(s.get("weatherEffects", true))
 	)
 	settings_overlay.set_mode(UI.SETTINGS)
 	settings_overlay.queue_redraw()
@@ -916,6 +918,8 @@ func _handle_pointer(pos: Vector2) -> void:
 			match sbtn:
 				"settings_auto_play":
 					_toggle_setting("autoPlay")
+				"settings_weather_effects":
+					_toggle_setting("weatherEffects")
 				"settings_about":
 					_show_about_overlay()
 				"about_close":
@@ -1043,13 +1047,7 @@ func _draw_scrollbar(m: Dictionary) -> void:
 func _draw_levels_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	var r: float = radius * 0.48
-	var s: float = r * 0.52
-	var off: float = r * 0.56
-	for ix in range(-1, 2, 2):
-		for iy in range(-1, 2, 2):
-			var cc: Vector2 = center + Vector2(float(ix) * off, float(iy) * off)
-			draw_rect(Rect2(cc - Vector2(s, s) * 0.5, Vector2(s, s)), Palette.WHITE, true)
+	IconArt.draw(self, center, radius * 1.05, "levels", Palette.WHITE)
 
 
 func _draw_flag_button(center: Vector2, radius: float) -> void:
@@ -1064,30 +1062,13 @@ func _draw_flag_button(center: Vector2, radius: float) -> void:
 func _draw_about_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	var color: Color = Palette.WHITE
-	var r: float = radius * 0.48
-	var w: float = max(2.2, r * 0.18)
-	draw_arc(center, r * 0.82, 0.0, TAU, 28, color, w, true)
-	draw_circle(center + Vector2(0.0, -r * 0.34), max(1.8, r * 0.13), color)
-	draw_line(center + Vector2(0.0, -r * 0.06), center + Vector2(0.0, r * 0.48), color, max(2.4, r * 0.20), true)
+	IconArt.draw(self, center, radius * 1.05, "about", Palette.WHITE)
 
 
 func _draw_settings_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	var color: Color = Palette.WHITE
-	var r: float = radius * 0.48
-	var w: float = max(2.2, r * 0.18)
-	draw_arc(center, r * 0.44, 0.0, TAU, 20, color, w, true)
-	draw_circle(center, r * 0.16, color)
-	for i in range(8):
-		var ang: float = TAU * float(i) / 8.0
-		var d := Vector2(cos(ang), sin(ang))
-		var perp := Vector2(-d.y, d.x)
-		var inner: Vector2 = center + d * r * 0.54
-		var outer: Vector2 = center + d * r * 0.86
-		draw_line(inner, outer, color, max(2.0, r * 0.22), true)
-		draw_line(outer - perp * w * 0.2, outer + perp * w * 0.2, color, max(2.0, r * 0.22), true)
+	IconArt.draw(self, center, radius * 1.05, "gear", Palette.WHITE)
 
 
 func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
@@ -1108,20 +1089,7 @@ func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
 
 
 func _draw_vault_emblem(c: Vector2, r: float, alpha: float) -> void:
-	var color: Color = Palette.alpha(Palette.WHITE, alpha)
-	var frame_w: float = max(2.0, r * 0.14)
-	_draw_box(Rect2(c - Vector2(r * 0.92, r * 0.92), Vector2(r * 1.84, r * 1.84)),
-		Color.TRANSPARENT, color, int(max(4.0, r * 0.24)), int(ceil(frame_w)))
-	var door_r: float = r * 0.66
-	draw_arc(c, door_r, 0.0, TAU, 32, color, max(2.0, r * 0.11), true)
-	for i in range(6):
-		var ang: float = TAU * float(i) / 6.0
-		var d := Vector2(cos(ang), sin(ang))
-		draw_line(c + d * r * 0.22, c + d * door_r * 0.86, color, max(1.8, r * 0.075), true)
-	draw_circle(c, r * 0.17, color)
-	for k in range(4):
-		var corner := c + Vector2(-1.0 if k % 2 == 0 else 1.0, -1.0 if k < 2 else 1.0) * r * 0.78
-		draw_circle(corner, max(1.2, r * 0.055), color)
+	IconArt.draw(self, c, r * 1.85, "vault", Palette.alpha(Palette.WHITE, alpha))
 
 
 func _draw_card(display_index: int) -> void:
@@ -1261,40 +1229,19 @@ func _category_level_number(entry: Dictionary) -> int:
 
 
 func _draw_tourist_icon(c: Vector2, r: float, color: Color) -> void:
-	# Simple head + shoulders tourist silhouette.
-	draw_circle(c + Vector2(0.0, -r * 0.36), r * 0.38, color)
-	var torso := Rect2(c.x - r * 0.72, c.y + r * 0.02, r * 1.44, r * 0.86)
-	_draw_box(torso, color, color, int(max(2.0, r * 0.34)), 0)
+	IconArt.draw(self, c, r * 1.90, "tourist", color)
 
 
-func _draw_bus_icon(c: Vector2, r: float, color: Color, cut_color: Color) -> void:
-	# Small front-facing bus silhouette with windows and wheels.
-	var body := Rect2(c - Vector2(r * 0.95, r * 0.68), Vector2(r * 1.90, r * 1.36))
-	_draw_box(body, color, color, int(max(2.0, r * 0.30)), 0)
-	var win_w: float = r * 0.42
-	var win_h: float = r * 0.36
-	var win_y: float = body.position.y + r * 0.22
-	for i in range(3):
-		var wx: float = body.position.x + r * 0.22 + float(i) * r * 0.48
-		draw_rect(Rect2(wx, win_y, win_w, win_h), cut_color, true)
-	draw_circle(Vector2(body.position.x + r * 0.38, body.end.y), r * 0.20, color)
-	draw_circle(Vector2(body.end.x - r * 0.38, body.end.y), r * 0.20, color)
+func _draw_bus_icon(c: Vector2, r: float, color: Color, _cut_color: Color) -> void:
+	IconArt.draw(self, c, r * 1.90, "bus", color)
 
 
 func _draw_check_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.28)
-	draw_polyline(PackedVector2Array([
-		c + Vector2(-r * 0.72, 0.0),
-		c + Vector2(-r * 0.16, r * 0.58),
-		c + Vector2(r * 0.78, -r * 0.62),
-	]), color, w, true)
+	IconArt.draw(self, c, r * 1.75, "check", color)
 
 
 func _draw_lock_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.0, r * 0.22)
-	var body := Rect2(c + Vector2(-r * 0.66, -r * 0.08), Vector2(r * 1.32, r * 0.96))
-	draw_rect(body, color, true)
-	draw_arc(c + Vector2(0.0, -r * 0.10), r * 0.42, PI, TAU, 16, color, w, true)
+	IconArt.draw(self, c, r * 1.75, "lock", color)
 
 
 func _draw_star_icon(c: Vector2, r: float, color: Color) -> void:

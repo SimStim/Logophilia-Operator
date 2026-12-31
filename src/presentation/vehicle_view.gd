@@ -7,7 +7,7 @@ extends Control
 const Palette = preload("res://src/themes/default_palette.gd")
 const VehicleArt = preload("res://src/presentation/vehicle_art.gd")
 
-const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.32)
+const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.44)
 const SHADOW_WORLD_OFFSET: Vector2 = Vector2(4.5, 6.5)
 const SHADOW_SCALE: float = 1.025
 

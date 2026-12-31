@@ -14,6 +14,7 @@ const FontScale = preload("res://src/app/font_scale.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const UiText = preload("res://src/app/ui_text.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
+const IconArt = preload("res://src/themes/icons.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
 const THEME_CHOICES: Array[String] = ["system", "light", "dark", "c64", "zx"]
@@ -35,6 +36,7 @@ var settings_sound_volume: int = AudioSettings.DEFAULT_SOUND_VOLUME
 var settings_music_volume: int = AudioSettings.DEFAULT_MUSIC_VOLUME
 var settings_font_scale_index: int = FontScale.DEFAULT_INDEX
 var settings_auto_play: bool = true
+var settings_weather_effects: bool = true
 var settings_theme: String = "system"
 var vault_available: bool = true
 var vault_target_rect: Rect2 = Rect2()
@@ -116,10 +118,11 @@ func hide_frank_quip() -> void:
 	queue_redraw()
 
 
-func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX) -> void:
+func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX, weather_effects_on: bool = true) -> void:
 	settings_sound_volume = AudioSettings.normalize_volume(sound_percent, AudioSettings.DEFAULT_SOUND_VOLUME)
 	settings_music_volume = AudioSettings.normalize_volume(music_percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	settings_auto_play = auto_play_on
+	settings_weather_effects = weather_effects_on
 	settings_theme = theme_mode if THEME_CHOICES.has(theme_mode) else "system"
 	settings_font_scale_index = clampi(font_scale_index, 0, FontScale.VALUES.size() - 1)
 	queue_redraw()
@@ -337,7 +340,22 @@ func _settings_toggle_radius() -> float:
 
 func _settings_auto_play_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.725)
+	return Vector2(panel.position.x + panel.size.x * 0.30, panel.position.y + panel.size.y * 0.725)
+
+
+func _settings_weather_effects_center() -> Vector2:
+	var panel: Rect2 = _settings_panel_rect()
+	return Vector2(panel.position.x + panel.size.x * 0.70, panel.position.y + panel.size.y * 0.725)
+
+
+func _settings_auto_play_label_area() -> Rect2:
+	var panel: Rect2 = _settings_panel_rect()
+	return Rect2(panel.position.x + panel.size.x * 0.10, panel.position.y, panel.size.x * 0.40, panel.size.y)
+
+
+func _settings_weather_effects_label_area() -> Rect2:
+	var panel: Rect2 = _settings_panel_rect()
+	return Rect2(panel.position.x + panel.size.x * 0.50, panel.position.y, panel.size.x * 0.40, panel.size.y)
 
 
 func _settings_close_center() -> Vector2:
@@ -816,6 +834,8 @@ func button_at(pos: Vector2) -> String:
 			var toggle_r: float = _settings_toggle_radius() * 1.25
 			if _hud_button_rect(_settings_auto_play_center(), toggle_r).has_point(pos):
 				return "settings_auto_play"
+			if _hud_button_rect(_settings_weather_effects_center(), toggle_r).has_point(pos):
+				return "settings_weather_effects"
 			if _settings_close_rect().has_point(pos):
 				return "settings_close"
 			if not settings_panel.has_point(pos):
@@ -1079,22 +1099,13 @@ func _draw_win_next_button(panel: Rect2) -> void:
 func _draw_breakdown_icon(c: Vector2, r: float, kind: String, color: Color) -> void:
 	match kind:
 		"base":
-			# Medal / target icon for base score.
-			var w: float = max(2.0, r * 0.20)
-			draw_arc(c, r * 0.72, 0.0, TAU, 24, color, w, true)
-			draw_circle(c, r * 0.26, color)
+			IconArt.draw(self, c, r * 1.65, "medal", color)
 		"timeloss":
 			_draw_clock_icon(c, r * 0.92, color)
 			draw_line(c + Vector2(r * 0.55, r * 0.55), c + Vector2(r * 1.05, r * 1.05), Palette.PANEL, max(3.0, r * 0.42), false)
 			draw_line(c + Vector2(r * 0.55, r * 0.55), c + Vector2(r * 1.05, r * 1.05), color, max(1.8, r * 0.18), true)
 		"clean":
-			var w2: float = max(2.2, r * 0.24)
-			draw_arc(c, r * 0.76, 0.0, TAU, 24, color, max(1.8, r * 0.17), true)
-			draw_polyline(PackedVector2Array([
-				c + Vector2(-r * 0.38, 0.0),
-				c + Vector2(-r * 0.08, r * 0.32),
-				c + Vector2(r * 0.44, -r * 0.34),
-			]), color, w2, true)
+			IconArt.draw(self, c, r * 1.65, "check_circle", color)
 		"frank":
 			FrankArt.draw_bunny_face(self, c + Vector2(0.0, r * 0.30), r * 0.68, color)
 		_:
@@ -1255,24 +1266,8 @@ func _draw_vault_button(center: Vector2, radius: float, alpha: float, _available
 				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.BACKGROUND)
 
 
-func _draw_vault_icon(c: Vector2, r: float, color: Color, open_amount: float) -> void:
-	var frame_w: float = max(2.0, r * 0.14)
-	_draw_box(Rect2(c - Vector2(r * 0.92, r * 0.92), Vector2(r * 1.84, r * 1.84)), Color.TRANSPARENT, color, int(max(4.0, r * 0.24)), int(ceil(frame_w)))
-	var door_r: float = r * 0.66
-	draw_arc(c, door_r, 0.0, TAU, 36, color, max(2.0, r * 0.11), true)
-	if open_amount > 0.02:
-		var open_t: float = clampf(open_amount, 0.0, 1.0)
-		draw_circle(c, door_r * (0.85 + 0.15 * open_t), Palette.alpha(Palette.WHITE, 0.10 + 0.45 * open_t))
-		draw_circle(c, door_r * 0.35, Palette.alpha(Palette.WHITE, 0.35 + 0.5 * open_t))
-	else:
-		for i in range(6):
-			var ang: float = TAU * float(i) / 6.0
-			var d := Vector2(cos(ang), sin(ang))
-			draw_line(c + d * r * 0.22, c + d * door_r * 0.86, color, max(1.8, r * 0.075), true)
-		draw_circle(c, r * 0.17, color)
-		for k in range(4):
-			var corner := c + Vector2(-1.0 if k % 2 == 0 else 1.0, -1.0 if k < 2 else 1.0) * r * 0.78
-			draw_circle(corner, max(1.2, r * 0.055), color)
+func _draw_vault_icon(c: Vector2, r: float, color: Color, _open_amount: float) -> void:
+	IconArt.draw(self, c, r * 1.85, "vault", color)
 
 
 func _draw_settings() -> void:
@@ -1289,12 +1284,37 @@ func _draw_settings() -> void:
 	_draw_font_scale_slider()
 	var tr: float = _settings_toggle_radius()
 	var auto_c: Vector2 = _settings_auto_play_center()
+	var weather_c: Vector2 = _settings_weather_effects_center()
 	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
+	_draw_toggle_button(weather_c, tr, "weather", settings_weather_effects)
 	var label_y: float = auto_c.y + tr + 30.0
-	var label_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
-	_draw_centered_panel_text(I18n.t(UiText.AUTO_PLAY), label_area, label_y, body)
-	_draw_centered_panel_text(I18n.t(UiText.AUTO_PLAY_IDLE), label_area, label_y + float(body) * 1.18, body)
+	_draw_fitted_centered_text(I18n.t(UiText.AUTO_PLAY), _settings_auto_play_label_area(), label_y, body, 14)
+	_draw_fitted_centered_text(I18n.t(UiText.AUTO_PLAY_IDLE), _settings_auto_play_label_area(), label_y + float(body) * 1.18, body, 12)
+	_draw_fitted_centered_text(I18n.t(UiText.WEATHER_EFFECTS), _settings_weather_effects_label_area(), label_y, body, 14)
 	_draw_text_button(_settings_close_rect(), I18n.t(UiText.COMMON_CLOSE))
+
+
+func _draw_fitted_centered_text(text: String, area: Rect2, y: float, size_px: int, min_size_px: int) -> void:
+	var font: Font = Fonts.heading()
+	if font == null:
+		return
+	var lines: PackedStringArray = text.split("\n")
+	var font_size: int = maxi(min_size_px, size_px)
+	while font_size > min_size_px:
+		var fits: bool = true
+		for raw_line in lines:
+			if font.get_string_size(str(raw_line), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > area.size.x - 8.0:
+				fits = false
+				break
+		if fits:
+			break
+		font_size -= 1
+	var line_step: float = float(size_px) * 1.18
+	for i in range(lines.size()):
+		var line: String = str(lines[i])
+		var text_w: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, Vector2(area.get_center().x - text_w * 0.5, y + float(i) * line_step), line,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 
 
 func _draw_volume_slider(key: String, label: String, value: int) -> void:
@@ -1512,14 +1532,9 @@ func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, acti
 	var color: Color = Palette.WHITE if active else Palette.alpha(Palette.WHITE, 0.55)
 	if icon_name == "sound":
 		_draw_speaker_icon(center, radius * 0.50, color)
-	elif icon_name == "auto":
-		var font: Font = Fonts.heading()
-		if font != null:
-			var text: String = I18n.t(UiText.TOGGLE_ON) if active else I18n.t(UiText.TOGGLE_OFF)
-			var font_size: int = Fonts.heading_size()
-			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-			draw_string(font, center + Vector2(-ts.x * 0.5, font_size * 0.34), text,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	elif icon_name == "auto" or icon_name == "weather":
+		IconArt.draw(self, center, radius * 1.15,
+			"toggle_on" if active else "toggle_off", color)
 		return
 	else:
 		_draw_music_icon(center, radius * 0.50, color)
@@ -1566,124 +1581,47 @@ func _draw_box(rect: Rect2, fill: Color, border: Color, radius: int, border_widt
 
 
 func _draw_back_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.5, r * 0.24)
-	draw_line(c + Vector2(-r * 0.35, 0.0), c + Vector2(r * 0.72, 0.0), color, w, true)
-	draw_polyline(PackedVector2Array([
-		c + Vector2(-r * 0.72, 0.0),
-		c + Vector2(-r * 0.10, -r * 0.62),
-	]), color, w, true)
-	draw_polyline(PackedVector2Array([
-		c + Vector2(-r * 0.72, 0.0),
-		c + Vector2(-r * 0.10, r * 0.62),
-	]), color, w, true)
+	IconArt.draw(self, c, r * 1.85, "back", color)
 
 
 func _draw_restart_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.5, r * 0.22)
-	draw_arc(c, r * 0.62, deg_to_rad(-55.0), deg_to_rad(255.0), 28, color, w, true)
-	var tip := c + Vector2(r * 0.62 * cos(deg_to_rad(-55.0)), r * 0.62 * sin(deg_to_rad(-55.0)))
-	var dir := Vector2(cos(deg_to_rad(-55.0)), sin(deg_to_rad(-55.0)))
-	var perp := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([
-		tip + dir * r * 0.34,
-		tip + perp * r * 0.32,
-		tip - perp * r * 0.32,
-	]), color)
+	IconArt.draw(self, c, r * 1.80, "restart", color)
 
 
 func _draw_play_icon(c: Vector2, r: float, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-r * 0.62, -r * 0.82),
-		c + Vector2(-r * 0.62, r * 0.82),
-		c + Vector2(r * 0.86, 0.0),
-	]), color)
+	IconArt.draw(self, c + Vector2(r * 0.08, 0.0), r * 1.90, "play", color)
 
 
 func _draw_forfeit_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.5, r * 0.20)
-	# Open door outline.
-	var door := Rect2(c + Vector2(-r * 0.78, -r * 0.78), Vector2(r * 0.86, r * 1.56))
-	draw_rect(door, color, false, w)
-	# Arrow leaving to the right.
-	draw_line(c + Vector2(-r * 0.10, 0.0), c + Vector2(r * 0.78, 0.0), color, w, true)
-	draw_polyline(PackedVector2Array([
-		c + Vector2(r * 0.34, -r * 0.42),
-		c + Vector2(r * 0.78, 0.0),
-		c + Vector2(r * 0.34, r * 0.42),
-	]), color, w, true)
+	IconArt.draw(self, c, r * 1.85, "forfeit", color)
 
 
 func _draw_gear_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.18)
-	draw_arc(c, r * 0.44, 0.0, TAU, 20, color, w, true)
-	draw_circle(c, r * 0.16, color)
-	for i in range(8):
-		var ang: float = TAU * float(i) / 8.0
-		var d := Vector2(cos(ang), sin(ang))
-		var perp := Vector2(-d.y, d.x)
-		var inner: Vector2 = c + d * r * 0.54
-		var outer: Vector2 = c + d * r * 0.86
-		draw_line(inner, outer, color, max(2.0, r * 0.22), true)
-		draw_line(outer - perp * w * 0.2, outer + perp * w * 0.2, color, max(2.0, r * 0.22), true)
+	IconArt.draw(self, c, r * 1.85, "gear", color)
 
 
 func _draw_levels_icon(c: Vector2, r: float, color: Color) -> void:
-	# 2x2 level/card grid icon.
-	var s: float = r * 0.52
-	var off: float = r * 0.56
-	for ix in range(-1, 2, 2):
-		for iy in range(-1, 2, 2):
-			var cc: Vector2 = c + Vector2(float(ix) * off, float(iy) * off)
-			draw_rect(Rect2(cc - Vector2(s, s) * 0.5, Vector2(s, s)), color, true)
+	IconArt.draw(self, c, r * 1.85, "levels", color)
 
 
 func _draw_speaker_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.18)
-	draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-r * 0.72, -r * 0.20),
-		c + Vector2(-r * 0.38, -r * 0.20),
-		c + Vector2(0.02, -r * 0.58),
-		c + Vector2(0.02, r * 0.58),
-		c + Vector2(-r * 0.38, r * 0.20),
-		c + Vector2(-r * 0.72, r * 0.20),
-	]), color)
-	draw_arc(c + Vector2(r * 0.12, 0.0), r * 0.48, -PI * 0.32, PI * 0.32, 12, color, w, true)
-	draw_arc(c + Vector2(r * 0.12, 0.0), r * 0.78, -PI * 0.30, PI * 0.30, 16, color, w, true)
+	IconArt.draw(self, c, r * 1.85, "speaker", color)
 
 
 func _draw_music_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.18)
-	draw_line(c + Vector2(-r * 0.16, r * 0.34), c + Vector2(-r * 0.16, -r * 0.58), color, w, true)
-	draw_line(c + Vector2(-r * 0.16, -r * 0.58), c + Vector2(r * 0.58, -r * 0.78), color, w, true)
-	draw_line(c + Vector2(r * 0.58, -r * 0.78), c + Vector2(r * 0.58, r * 0.12), color, w, true)
-	draw_circle(c + Vector2(-r * 0.42, r * 0.44), r * 0.28, color)
-	draw_circle(c + Vector2(r * 0.32, r * 0.22), r * 0.28, color)
+	IconArt.draw(self, c, r * 1.85, "music", color)
 
 
 func _draw_next_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.18)
-	draw_colored_polygon(PackedVector2Array([
-		c + Vector2(-r * 0.72, -r * 0.62),
-		c + Vector2(-r * 0.10, 0.0),
-		c + Vector2(-r * 0.72, r * 0.62),
-	]), color)
-	draw_line(c + Vector2(r * 0.08, -r * 0.62), c + Vector2(r * 0.68, 0.0), color, w, true)
-	draw_line(c + Vector2(r * 0.08, r * 0.62), c + Vector2(r * 0.68, 0.0), color, w, true)
-	draw_line(c + Vector2(r * 0.76, -r * 0.62), c + Vector2(r * 0.76, r * 0.62), color, w, true)
+	IconArt.draw(self, c, r * 1.85, "next", color)
 
 
 func _draw_about_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.2, r * 0.18)
-	draw_arc(c, r * 0.82, 0.0, TAU, 28, color, w, true)
-	draw_circle(c + Vector2(0.0, -r * 0.34), max(1.8, r * 0.13), color)
-	draw_line(c + Vector2(0.0, -r * 0.06), c + Vector2(0.0, r * 0.48), color, max(2.4, r * 0.20), true)
+	IconArt.draw(self, c, r * 1.85, "about", color)
 
 
 func _draw_clock_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.0, r * 0.20)
-	draw_arc(c, r * 0.78, 0.0, TAU, 32, color, w, true)
-	draw_line(c, c + Vector2(0.0, -r * 0.50), color, w, true)
-	draw_line(c, c + Vector2(r * 0.40, r * 0.18), color, w, true)
+	IconArt.draw(self, c, r * 1.80, "clock", color)
 
 
 func _draw_star_icon(c: Vector2, r: float, color: Color) -> void:
@@ -1691,15 +1629,7 @@ func _draw_star_icon(c: Vector2, r: float, color: Color) -> void:
 
 
 func _draw_warning_icon(c: Vector2, r: float, color: Color) -> void:
-	var w: float = max(2.5, r * 0.20)
-	var pts := PackedVector2Array([
-		c + Vector2(0.0, -r * 0.92),
-		c + Vector2(r * 0.92, r * 0.76),
-		c + Vector2(-r * 0.92, r * 0.76),
-	])
-	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), color, w, true)
-	draw_line(c + Vector2(0.0, -r * 0.28), c + Vector2(0.0, r * 0.24), color, w, true)
-	draw_circle(c + Vector2(0.0, r * 0.50), max(1.6, w * 0.58), color)
+	IconArt.draw(self, c, r * 1.85, "warning", color)
 
 
 

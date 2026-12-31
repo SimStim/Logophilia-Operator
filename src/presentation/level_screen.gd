@@ -272,6 +272,7 @@ func _load_level() -> void:
 	_window_overlay = WindowOverlay.new()
 	_window_overlay.weather_mode = weather_mode
 	board_view.add_child(_window_overlay)
+	_apply_weather_effect_visibility()
 	_garage_layer = Control.new()
 	_garage_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage_layer.clip_contents = true
@@ -707,6 +708,8 @@ func _on_overlay_button(button: String) -> void:
 					_open_about_from_bar()
 			"settings_auto_play":
 				_toggle_setting("autoPlay")
+			"settings_weather_effects":
+				_toggle_setting("weatherEffects")
 			"settings_about":
 				_open_about()
 			"about_close":
@@ -747,6 +750,8 @@ func _on_overlay_button(button: String) -> void:
 				_open_about_from_bar()
 		"settings_auto_play":
 			_toggle_setting("autoPlay")
+		"settings_weather_effects":
+			_toggle_setting("weatherEffects")
 		"settings_about":
 			_open_about()
 		"about_close":
@@ -1167,8 +1172,24 @@ func _apply_settings_to_overlay(settings: Dictionary) -> void:
 		int(settings.get("musicVolume", AudioSettings.DEFAULT_MUSIC_VOLUME)),
 		bool(settings.get("autoPlay", true)),
 		str(settings.get("theme", "system")),
-		clampi(FontScale.index_for_value(settings.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1)
+		clampi(FontScale.index_for_value(settings.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1),
+		bool(settings.get("weatherEffects", true))
 	)
+
+
+func _is_weather_effects_enabled() -> bool:
+	if save_store == null:
+		return true
+	return bool(save_store.get_settings().get("weatherEffects", true))
+
+
+func _apply_weather_effect_visibility() -> void:
+	if _window_overlay == null:
+		return
+	if _is_weather_effects_enabled():
+		_window_overlay.set_weather_mode(weather_mode)
+	else:
+		_window_overlay.visible = false
 
 
 func _apply_settings_slider(key: String, value: int) -> void:
@@ -1219,6 +1240,8 @@ func _toggle_setting(key: String) -> void:
 	save_store.set_setting(key, next_value)
 	var updated: Dictionary = save_store.get_settings()
 	_apply_settings_to_overlay(updated)
+	if key == "weatherEffects":
+		_apply_weather_effect_visibility()
 	var auto_play_on: bool = bool(updated.get("autoPlay", true))
 	if key == "autoPlay" and demo_mode:
 		_demo_idle_elapsed = 0.0

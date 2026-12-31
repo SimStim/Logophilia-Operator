@@ -158,6 +158,12 @@
       "es": "en reposo",
       "pt": "quando ocioso"
     },
+    "settings.weather_effects": {
+      "en": "Weather\nEffects",
+      "de": "Wettereffekte",
+      "es": "Efectos\nclimáticos",
+      "pt": "Efeitos\nclimáticos"
+    },
     "settings.font_size": {
       "en": "Font size",
       "de": "Schriftgröße",
@@ -325,6 +331,12 @@
       "de": "Bei Logophilia finden wir immer die richtige Fachkraft für Ihr Genre.",
       "es": "En Logophilia siempre encontramos al especialista adecuado para tu género.",
       "pt": "Na Logophilia, sempre encontramos o especialista certo para o seu gênero."
+    },
+    "policy.vault_bad_days": {
+      "en": "At Logophilia, we vault bad days.",
+      "de": "Bei Logophilia überspringen wir schlechte Tage.",
+      "es": "En Logophilia, archivamos los días malos.",
+      "pt": "Na Logophilia, arquivamos os dias ruins."
     },
     "policy.publish_all": {
       "en": "At Logophilia, we publish everything. Unless we reject it first.",

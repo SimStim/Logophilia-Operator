@@ -7,7 +7,7 @@ extends RefCounted
 const Palette = preload("res://src/themes/default_palette.gd")
 
 const FALLBACK_COLOR: String = "color-1"
-const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.30)
+const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.42)
 const SHADOW_OFFSET_RATIO: Vector2 = Vector2(0.07, 0.10)
 
 static var _texture_cache: Dictionary = {}

@@ -15,7 +15,7 @@ const I18n = preload("res://src/app/i18n.gd")
 
 const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
-const SETTING_KEYS: Array[String] = ["autoPlay"]
+const SETTING_KEYS: Array[String] = ["autoPlay", "weatherEffects"]
 const VOLUME_SETTING_KEYS: Array[String] = ["soundVolume", "musicVolume"]
 const LEGACY_VOLUME_BOOL_KEYS: Dictionary = {"soundVolume": "sound", "musicVolume": "music"}
 const FONT_SCALE_SETTING_KEY: String = "fontScale"
@@ -73,6 +73,7 @@ func _clean_data() -> Dictionary:
 			"soundVolume": AudioSettings.DEFAULT_SOUND_VOLUME,
 			"musicVolume": AudioSettings.DEFAULT_MUSIC_VOLUME,
 			"autoPlay": true,
+			"weatherEffects": true,
 			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
 			"language": DEFAULT_LANGUAGE,
