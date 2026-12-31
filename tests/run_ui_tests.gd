@@ -1239,7 +1239,8 @@ func _test_fonts_and_assets() -> void:
 	t.eq(Fonts.body_italic(), app_font, "body_italic maps to regular upright JetBrains Mono")
 	var expected_baseline: float = 100.0 + (app_font.get_ascent(58) - app_font.get_descent(58)) * 0.5
 	t.check(is_equal_approx(Fonts.centered_baseline(app_font, 58, 100.0), expected_baseline), "centered_baseline centers font box vertically")
-	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780, "CRT monitor asset loads")
+	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780 and AssetArt.CRT_MONITOR.get_height() == 690, "CRT monitor full-top cropped-bottom asset loads")
+	t.check(AssetArt.WINDOW_VIEW != null and AssetArt.WINDOW_VIEW.get_width() == 1192 and AssetArt.WINDOW_VIEW.get_height() == 1544, "window view background asset loads")
 	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
 	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
 	t.check(AssetArt.LOGOPHILIA_LOGO != null and AssetArt.LOGOPHILIA_LOGO.get_width() == 480, "Logophilia logo SVG loads")
@@ -2223,6 +2224,10 @@ func _test_audio_and_coverage() -> void:
 	t.check(screen.crt_ticker.get_parent() == screen._garage_layer, "CRT ticker lives inside clipped garage layer")
 	t.check(screen._garage_layer.get_index() < screen._garage_fx.get_index(), "garage layer draws before scanline overlay")
 	t.check(screen._garage_fx.get_index() < screen._garage_monitor.get_index(), "scanlines draw before CRT bezel overlay")
+	t.check(screen._parking_layer.get_index() < screen._garage_monitor.get_index(), "CRT monitor draws on top of terminal/parking stack")
+	var monitor_rect: Rect2 = screen.board_view.garage_monitor_rect()
+	var layout_garage_rect: Rect2 = screen.board_view.layout_metrics()["garage_rect"]
+	t.check(monitor_rect.position.y < layout_garage_rect.position.y, "restored CRT top bezel extends above old garage top")
 	t.check(screen.crt_ticker.active, "CRT ticker starts when music starts on level screen")
 	t.check(screen.crt_ticker.current_text().begins_with("Playing now: Idoru Toei's musical version of "), "CRT ticker uses required prefix")
 	t.check(screen.crt_ticker.strip_rect().position.y > 0.0 and screen.crt_ticker.strip_rect().end.y <= screen.crt_ticker.size.y + 0.01, "CRT ticker sits inside bottom of internal screen")

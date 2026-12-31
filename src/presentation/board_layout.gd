@@ -43,10 +43,12 @@ const WAITING_TOKEN_FILL: float = 0.94
 const WAITING_SLOT_GAP_FRACTION: float = 0.006
 const WAITING_SLOT_GAP_MIN: float = 2.0
 const WAITING_SLOT_GAP_MAX: float = 5.0
-## Cropped CRT monitor overlay art and the semi-transparent glass aperture
-## inside it (texture pixels). The overlay is cover-fitted into garage_rect.
-const CRT_MONITOR_SIZE: Vector2 = Vector2(780.0, 670.0)
-const CRT_MONITOR_APERTURE: Rect2 = Rect2(39.0, 50.0, 699.0, 529.0)
+## CRT monitor overlay art and the semi-transparent glass aperture inside it
+## (texture pixels). Full top bezel restored; bottom cropped below the inset
+## border so buttons/knobs are omitted, keeping the monitor mostly in its old
+## band with only a small top extension over the window/lane.
+const CRT_MONITOR_SIZE: Vector2 = Vector2(780.0, 690.0)
+const CRT_MONITOR_APERTURE: Rect2 = Rect2(39.0, 114.0, 699.0, 529.0)
 
 
 static func header_metrics(host_size: Vector2) -> Dictionary:
@@ -140,27 +142,35 @@ static func garage_view_metrics(board_size: Vector2, garage_width: int, garage_h
 	}
 
 
-static func garage_monitor_source_rect(garage_rect: Rect2) -> Rect2:
-	var gw: float = max(1.0, garage_rect.size.x)
-	var gh: float = max(1.0, garage_rect.size.y)
-	var scale: float = maxf(gw / CRT_MONITOR_SIZE.x, gh / CRT_MONITOR_SIZE.y)
-	var visible: Vector2 = Vector2(gw / scale, gh / scale)
-	return Rect2((CRT_MONITOR_SIZE - visible) * 0.5, visible)
+static func garage_monitor_rect(garage_rect: Rect2) -> Rect2:
+	## Full monitor art, bottom-aligned to garage_rect and width-matched to it.
+	## The restored top bezel makes the monitor taller than garage_rect so its
+	## top sits in front of the window/approach lane instead of being cut off.
+	var garage_w: float = max(1.0, garage_rect.size.x)
+	var garage_h: float = max(1.0, garage_rect.size.y)
+	var width_scale: float = garage_w / CRT_MONITOR_SIZE.x
+	var scale: float = width_scale
+	# Very wide/square hosts (rather than portrait phones) would otherwise let
+	# the width-matched monitor dominate the board; fit it to the garage height.
+	if garage_w > garage_h * 2.0:
+		scale = minf(width_scale, garage_h / CRT_MONITOR_SIZE.y)
+	var monitor_w: float = CRT_MONITOR_SIZE.x * scale
+	var monitor_h: float = CRT_MONITOR_SIZE.y * scale
+	var monitor_x: float = garage_rect.position.x + (garage_rect.size.x - monitor_w) * 0.5
+	return Rect2(
+		monitor_x,
+		garage_rect.end.y - monitor_h,
+		monitor_w,
+		monitor_h
+	)
 
 
 static func garage_screen_rect(garage_rect: Rect2) -> Rect2:
-	## Map the monitor art's translucent screen aperture into board space
-	## after the cover-fit crop into garage_rect.
-	var gw: float = max(1.0, garage_rect.size.x)
-	var gh: float = max(1.0, garage_rect.size.y)
-	var src: Rect2 = garage_monitor_source_rect(garage_rect)
-	var visible_ap: Rect2 = CRT_MONITOR_APERTURE.intersection(src)
-	if visible_ap.size.x <= 1.0 or visible_ap.size.y <= 1.0:
-		return garage_rect.grow(-6.0)
-	var sx: float = gw / src.size.x
-	var sy: float = gh / src.size.y
-	var pos: Vector2 = garage_rect.position + (visible_ap.position - src.position) * Vector2(sx, sy)
-	return Rect2(pos, Vector2(visible_ap.size.x * sx, visible_ap.size.y * sy))
+	## Map the monitor art's translucent screen aperture into board space.
+	var monitor_rect: Rect2 = garage_monitor_rect(garage_rect)
+	var scale: float = monitor_rect.size.x / CRT_MONITOR_SIZE.x
+	var pos: Vector2 = monitor_rect.position + CRT_MONITOR_APERTURE.position * scale
+	return Rect2(pos, CRT_MONITOR_APERTURE.size * scale)
 
 
 static func garage_next_song_radius(garage_rect: Rect2) -> float:
@@ -173,9 +183,12 @@ static func garage_next_song_center(garage_rect: Rect2) -> Vector2:
 	var screen_rect: Rect2 = garage_screen_rect(garage_rect)
 	var r: float = garage_next_song_radius(garage_rect)
 	var top_pad: float = clampf(screen_rect.size.y * 0.025, 8.0, 18.0)
+	# Keep the control in the old garage band even when the restored top bezel
+	# pushes the CRT glass upward over the lane on short/wide boards.
+	var top_y: float = maxf(screen_rect.position.y, garage_rect.position.y)
 	return Vector2(
 		garage_rect.position.x + garage_rect.size.x * 0.5,
-		screen_rect.position.y + top_pad + r
+		top_y + top_pad + r
 	)
 
 

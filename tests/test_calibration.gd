@@ -96,6 +96,7 @@ static func run(t) -> void:
 		var waiting_rect: Rect2 = m["waiting_rect"]
 		var parking_rect: Rect2 = m["parking_rect"]
 		var garage_rect: Rect2 = m["garage_rect"]
+		var garage_screen_rect: Rect2 = BoardLayout.garage_screen_rect(garage_rect)
 		var whole := Rect2(Vector2.ZERO, size)
 		for rect_name in ["queue_rect", "waiting_rect", "parking_rect", "garage_rect"]:
 			var r: Rect2 = m[rect_name]
@@ -106,6 +107,7 @@ static func run(t) -> void:
 		t.check(waiting_rect.end.y <= parking_rect.position.y + 0.01, "%s waiting before parking" % label)
 		t.check(parking_rect.end.y <= garage_rect.position.y + 0.01, "%s parking before garage" % label)
 		t.check(garage_rect.size.y >= size.y * 0.24, "%s garage retains usable height" % label)
+		t.check(whole.encloses(garage_screen_rect.grow(0.01)), "%s CRT glass stays inside board" % label)
 
 		# Billboard sits in the upper queue area; tourist columns span the full
 		# queue panel and may continue behind the billboard/vault header.
@@ -230,7 +232,7 @@ static func run(t) -> void:
 			var vsize: Vector2 = vdata["size"]
 			var center_board: Vector2 = vdata["center"]
 			var vrect := Rect2(center_board - vsize * 0.5, vsize)
-			t.check(garage_rect.grow(0.01).encloses(vrect), "%s dense vehicle %d inside garage viewport" % [label, i])
+			t.check(garage_screen_rect.grow(0.01).encloses(vrect), "%s dense vehicle %d inside CRT garage viewport" % [label, i])
 			t.check(min(vsize.x, vsize.y) >= 40.0, "%s dense vehicle %d readable short side (%.1f)" % [label, i, min(vsize.x, vsize.y)])
 			for prev3 in dense_rects:
 				t.check(not _rects_overlap(vrect, prev3), "%s dense vehicles do not overlap" % label)

@@ -77,6 +77,11 @@ func garage_screen_rect() -> Rect2:
 	return BoardLayout.garage_screen_rect(m["garage_rect"] as Rect2)
 
 
+func garage_monitor_rect() -> Rect2:
+	var m: Dictionary = layout_metrics()
+	return BoardLayout.garage_monitor_rect(m["garage_rect"] as Rect2)
+
+
 func next_song_rect() -> Rect2:
 	var m: Dictionary = layout_metrics()
 	return BoardLayout.garage_next_song_rect(m["garage_rect"] as Rect2)
@@ -235,8 +240,7 @@ func _draw() -> void:
 	var parking_rect: Rect2 = m["parking_rect"]
 	var garage_rect: Rect2 = m["garage_rect"]
 
-	_draw_upper_background(queue_rect, waiting_rect)
-	_draw_terminal_panel(parking_rect)
+	_draw_window_background(queue_rect, garage_rect)
 
 	_draw_queues(queue_rect)
 	_draw_frank_billboard(queue_rect)
@@ -306,14 +310,16 @@ func _draw_cover_texture(tex: Texture2D, target: Rect2, fallback: Color, anchor_
 	draw_texture_rect_region(tex, target, src)
 
 
-func _draw_upper_background(queue_rect: Rect2, waiting_rect: Rect2) -> void:
-	# One continuous indoor-terminal wall behind both the feed and waiting row;
-	# a small gap remains before the separate center bus-platform piece.
-	var upper_rect := Rect2(
+func _draw_window_background(queue_rect: Rect2, garage_rect: Rect2) -> void:
+	# Single window/street view inside the board margins, starting just below
+	# the top menu and running to the top of the CRT monitor. Bottom-anchored
+	# so the painted bus lane stays aligned with the terminal while taller
+	# phones reveal more wall above.
+	var target := Rect2(
 		queue_rect.position,
-		Vector2(queue_rect.size.x, waiting_rect.end.y - queue_rect.position.y)
+		Vector2(queue_rect.size.x, maxf(1.0, garage_rect.position.y - queue_rect.position.y))
 	)
-	_draw_cover_texture(AssetArt.TERMINAL_INDOORS, upper_rect, Palette.PANEL)
+	_draw_cover_texture(AssetArt.WINDOW_VIEW, target, Palette.TERMINAL_BG, 1.0)
 
 
 func _draw_waiting_row(_waiting_rect: Rect2) -> void:
@@ -324,16 +330,6 @@ func _draw_waiting_row(_waiting_rect: Rect2) -> void:
 			var d: float = BoardLayout.waiting_token_diameter(slot_rect)
 			var adjusted2: Dictionary = _apply_vault_suction(slot_rect.get_center(), 40 + i, d)
 			TokenArt.draw_tourist(self, adjusted2["center"], float(adjusted2["size"]), waiting_visual[i])
-
-
-func _draw_terminal_panel(parking_rect: Rect2) -> void:
-	# Final asphalt/bus-lane background art fills the center section. Bays are
-	# abstract gameplay slots only: no painted parking boxes are overlaid, so
-	# buses park freely on the concrete upper part.
-	var target := Rect2(parking_rect.position, parking_rect.size)
-	# Anchor the compact terminal crop to the bottom so the painted bus lane
-	# stays aligned with the approach lane while excess concrete is cropped above.
-	_draw_cover_texture(AssetArt.BUS_PLATFORMS, target, Palette.TERMINAL_BG, 1.0)
 
 
 func _draw_parking(parking_rect: Rect2) -> void:

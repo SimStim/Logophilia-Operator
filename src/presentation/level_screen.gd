@@ -236,6 +236,11 @@ func _load_level() -> void:
 	board_view.billboard_text = _frank_quips.billboard_text() if _frank_quips != null else "Better Call Frank"
 	board_view.bind_level(level)
 
+	_parking_layer = Control.new()
+	_parking_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_view.add_child(_parking_layer)
+	# Future window weather/glass shader stack sits here, above the terminal
+	# board/parking layer and below the CRT monitor stack.
 	_garage_layer = Control.new()
 	_garage_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage_layer.clip_contents = true
@@ -244,9 +249,6 @@ func _load_level() -> void:
 	board_view.add_child(_garage_fx)
 	_garage_monitor = CrtMonitorView.new()
 	board_view.add_child(_garage_monitor)
-	_parking_layer = Control.new()
-	_parking_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	board_view.add_child(_parking_layer)
 
 	_vehicle_views.clear()
 	for v in level.vehicles:
@@ -2838,9 +2840,9 @@ func _position_vehicle_views_from_visual() -> void:
 		_garage_fx.position = screen_rect.position
 		_garage_fx.size = screen_rect.size.max(Vector2(1.0, 1.0))
 	if _garage_monitor != null:
-		var garage_rect: Rect2 = board_view.layout_metrics()["garage_rect"]
-		_garage_monitor.position = garage_rect.position
-		_garage_monitor.size = garage_rect.size.max(Vector2(1.0, 1.0))
+		var monitor_rect: Rect2 = board_view.garage_monitor_rect()
+		_garage_monitor.position = monitor_rect.position
+		_garage_monitor.size = monitor_rect.size.max(Vector2(1.0, 1.0))
 	_parking_layer.position = Vector2.ZERO
 	_parking_layer.size = board_view.size
 	for vid in _vehicle_views.keys():
