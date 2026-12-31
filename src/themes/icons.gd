@@ -3,6 +3,8 @@ extends RefCounted
 ## Icons: CC BY 4.0; font: SIL OFL 1.1 (license bundled under assets/fonts/).
 
 const ICON_FONT: Font = preload("res://assets/fonts/fontawesome_free_solid_900.otf")
+## Shared glyph-to-button ratio so header/action icons match across all views.
+const BUTTON_GLYPH_RATIO: float = 0.90
 
 const GLYPHS: Dictionary = {
 	"back": "\uF060",
@@ -53,3 +55,7 @@ static func draw(canvas: CanvasItem, center: Vector2, size_px: float, key: Strin
 	canvas.draw_string(ICON_FONT,
 		Vector2(center.x - text_size.x * 0.5, baseline),
 		glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+static func draw_button_icon(canvas: CanvasItem, center: Vector2, button_radius: float, key: String, color: Color) -> void:
+	draw(canvas, center, button_radius * BUTTON_GLYPH_RATIO, key, color)

@@ -1252,7 +1252,7 @@ func _draw_vault_button(center: Vector2, radius: float, alpha: float, _available
 	var effective_alpha: float = alpha
 	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * effective_alpha), Palette.alpha(Palette.BORDER, effective_alpha), int(radius * 0.40), 2)
-	_draw_vault_icon(center, radius * 0.56, Palette.alpha(Palette.WHITE, effective_alpha), 0.0)
+	IconArt.draw_button_icon(self, center, radius, "vault", Palette.alpha(Palette.WHITE, effective_alpha))
 	if vault_count > 0:
 		var badge_c: Vector2 = center + Vector2(radius * 0.70, -radius * 0.70)
 		var badge_r: float = max(9.0, radius * 0.42)
@@ -1547,21 +1547,16 @@ func _draw_icon_button(center: Vector2, radius: float, icon_name: String, alpha:
 	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95 * alpha), Palette.alpha(Palette.BORDER, alpha), int(radius * 0.45), 2)
 	var color: Color = Palette.alpha(Palette.WHITE, alpha)
+	var icon_key: String = icon_name
 	match icon_name:
-		"back":
-			_draw_back_icon(center, radius * 0.48, color)
-		"restart":
-			_draw_restart_icon(center, radius * 0.48, color)
-		"forfeit":
-			_draw_forfeit_icon(center, radius * 0.48, color)
 		"settings":
-			_draw_gear_icon(center, radius * 0.48, color)
-		"about":
-			_draw_about_icon(center, radius * 0.48, color)
-		"levels":
-			_draw_levels_icon(center, radius * 0.48, color)
-		"next":
-			_draw_next_icon(center, radius * 0.48, color)
+			icon_key = "gear"
+		"back", "restart", "forfeit", "about", "levels", "next":
+			pass
+		_:
+			icon_key = ""
+	if icon_key != "":
+		IconArt.draw_button_icon(self, center, radius, icon_key, color)
 
 
 func _draw_box(rect: Rect2, fill: Color, border: Color, radius: int, border_width: int) -> void:

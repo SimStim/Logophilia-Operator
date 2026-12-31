@@ -1047,13 +1047,13 @@ func _draw_scrollbar(m: Dictionary) -> void:
 func _draw_levels_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	IconArt.draw(self, center, radius * 1.05, "levels", Palette.WHITE)
+	IconArt.draw_button_icon(self, center, radius, "levels", Palette.WHITE)
 
 
 func _draw_flag_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	var flag_w: float = radius * 1.28
+	var flag_w: float = radius * 0.95
 	var flag_h: float = flag_w * (2.0 / 3.0)
 	var flag_rect := Rect2(center - Vector2(flag_w, flag_h) * 0.5, Vector2(flag_w, flag_h))
 	FlagArt.draw_flag(self, flag_rect, I18n.flag_name(), Palette.alpha(Palette.WHITE, 0.55))
@@ -1062,19 +1062,19 @@ func _draw_flag_button(center: Vector2, radius: float) -> void:
 func _draw_about_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	IconArt.draw(self, center, radius * 1.05, "about", Palette.WHITE)
+	IconArt.draw_button_icon(self, center, radius, "about", Palette.WHITE)
 
 
 func _draw_settings_button(center: Vector2, radius: float) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
-	IconArt.draw(self, center, radius * 1.05, "gear", Palette.WHITE)
+	IconArt.draw_button_icon(self, center, radius, "gear", Palette.WHITE)
 
 
 func _draw_vault_button(center: Vector2, radius: float, count: int) -> void:
 	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
 	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.4), 2)
-	_draw_vault_emblem(center, radius * 0.56, 1.0)
+	IconArt.draw_button_icon(self, center, radius, "vault", Palette.WHITE)
 	if count > 0:
 		var badge_c: Vector2 = center + Vector2(radius * 0.70, -radius * 0.70)
 		var badge_r: float = max(9.0, radius * 0.42)

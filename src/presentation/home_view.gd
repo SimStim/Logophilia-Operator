@@ -324,7 +324,7 @@ func _draw_home_help_button() -> void:
 	var radius: float = _home_help_radius()
 	draw_circle(center, radius, Palette.alpha(Palette.PANEL_LIGHT, 0.95))
 	draw_arc(center, radius, 0.0, TAU, 40, Palette.WHITE, 2.5, true)
-	IconArt.draw(self, center, radius * 1.25, "question", Palette.WHITE)
+	IconArt.draw_button_icon(self, center, radius, "question", Palette.WHITE)
 
 
 func _open_instructions() -> void:
