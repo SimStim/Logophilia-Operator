@@ -113,7 +113,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 10. Testing and quality
 
-- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,468 checks pass.
+- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,800 checks pass.
 - `tests/run_ui_tests.gd`: 7,870 checks currently pass (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests and free/paid PCK dry-run exports + artifact scans; temporary shipped levels are intentionally not validated/proof-gated in CI.
 - Manual QA checklist: fresh install/onboarding, Vault/Call Frank discoverability, demo usefulness, terminal/CRT/audio feel, themes/font scale, lifecycle/background/process death, small/large phones, physical device, signed release AAB Play Console upload.

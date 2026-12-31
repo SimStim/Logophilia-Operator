@@ -1,8 +1,9 @@
 extends RefCounted
-## Lightweight in-app localization. English strings are the lookup keys;
-## dictionaries for German and Spanish live in data/i18n/ui_strings.json.
-## The selected language is persisted via SaveStore ("language") and mirrored
-## to TranslationServer so the Frank quip loader follows the same locale.
+## Lightweight in-app localization. Stable semantic keys live in
+## data/i18n/ui_strings.json and map to explicit en/de/es/pt values; UI code
+## references them through constants in src/app/ui_text.gd. The selected
+## language is persisted via SaveStore ("language") and mirrored to
+## TranslationServer so the Frank quip loader follows the same locale.
 
 const PATH: String = "res://data/i18n/ui_strings.json"
 const LICENSES_PATH: String = "res://data/i18n/licenses.json"
@@ -96,20 +97,34 @@ static func language_label(language: String = "") -> String:
 
 
 static func t(key: String) -> String:
-	if _language == DEFAULT_LANGUAGE:
-		return key
 	_ensure_loaded()
 	var entry: Variant = _strings.get(key, null)
-	if typeof(entry) == TYPE_DICTIONARY:
-		var value: String = str((entry as Dictionary).get(_language, ""))
-		if value != "":
-			return value
-	return key
+	if typeof(entry) != TYPE_DICTIONARY:
+		return key
+	var table: Dictionary = entry
+	var value: String = str(table.get(_language, ""))
+	if value == "":
+		value = str(table.get(DEFAULT_LANGUAGE, ""))
+	return value if value != "" else key
+
+
+static func has_key(key: String) -> bool:
+	_ensure_loaded()
+	return _strings.has(key)
+
+
+static func all_keys() -> Array[String]:
+	_ensure_loaded()
+	var keys: Array[String] = []
+	for key in _strings.keys():
+		keys.append(str(key))
+	keys.sort()
+	return keys
 
 
 static func has_translation(key: String, language: String) -> bool:
 	_ensure_loaded()
-	if not LANGUAGES.has(language) or language == DEFAULT_LANGUAGE:
+	if not LANGUAGES.has(language):
 		return false
 	var entry: Variant = _strings.get(key, null)
 	if typeof(entry) != TYPE_DICTIONARY:

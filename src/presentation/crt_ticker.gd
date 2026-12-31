@@ -8,8 +8,8 @@ extends Control
 
 const Fonts = preload("res://src/themes/fonts.gd")
 const I18n = preload("res://src/app/i18n.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 
-const TEXT_PREFIX: String = "Playing now: Idoru Toei's musical version of "
 const SCROLL_SPEED: float = 140.0
 const FONT_BASE_SIZE: int = 20
 const BACKGROUND_ALPHA: float = 0.5
@@ -131,7 +131,7 @@ func start_track(title: String) -> void:
 	_ensure_nodes()
 	_shared_finished = false
 	_title = title
-	_text = I18n.t(TEXT_PREFIX) + title
+	_text = I18n.t(UiText.TICKER_PREFIX) + title
 	active = true
 	_measure()
 	if size.x > 0.0:
@@ -201,7 +201,7 @@ func stop() -> void:
 func refresh_language() -> void:
 	if _title == "":
 		return
-	_text = I18n.t(TEXT_PREFIX) + _title
+	_text = I18n.t(UiText.TICKER_PREFIX) + _title
 	if _label != null:
 		_label.text = _text
 	_measure()

@@ -29,6 +29,7 @@ const OverlayView = preload("res://src/presentation/overlay_view.gd")
 const AppHeader = preload("res://src/presentation/app_header.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 const I18n = preload("res://src/app/i18n.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
 const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
@@ -333,9 +334,15 @@ func _test_graphics_assets() -> void:
 		var editor_tex: Texture2D = EditorArt.texture_for(editor_key)
 		t.check(editor_tex != null and editor_tex.get_size() == Vector2(512, 512), "%s editor artwork loads" % editor_key)
 	t.eq(EditorArt.EDITORS, ["chief", "senior", "editor", "junior", "intern"], "editor order chief..intern")
-	t.eq(EditorArt.EDITOR_TITLE_KEYS, ["Editor-in-chief", "Senior Editor", "Editor", "Junior Editor", "Intern"], "editor title order")
+	t.eq(EditorArt.EDITOR_TITLE_KEYS, [
+		UiText.EDITOR_CHIEF, UiText.EDITOR_SENIOR, UiText.EDITOR_EDITOR,
+		UiText.EDITOR_JUNIOR, UiText.EDITOR_INTERN,
+	], "editor title key order")
 	t.eq(GenreArt.GENRES, ["romance", "adventure", "thriller", "children", "sf", "literary"], "genre order")
-	t.eq(GenreArt.GENRE_TITLE_KEYS, ["Romance", "Adventure", "Thriller", "Children", "Science Fiction", "Literary"], "genre title order")
+	t.eq(GenreArt.GENRE_TITLE_KEYS, [
+		UiText.GENRE_ROMANCE, UiText.GENRE_ADVENTURE, UiText.GENRE_THRILLER,
+		UiText.GENRE_CHILDREN, UiText.GENRE_SCIENCE_FICTION, UiText.GENRE_LITERARY,
+	], "genre title key order")
 	for genre_key in GenreArt.GENRES:
 		var genre_tex: Texture2D = GenreArt.genre_texture_for(genre_key)
 		t.check(genre_tex != null and genre_tex.get_size() == Vector2(512, 512), "%s genre artwork loads" % genre_key)
@@ -512,13 +519,13 @@ func _test_instructions() -> void:
 	t.check(not home_view.instructions_open, "backdrop dismisses instructions")
 	# Translated instruction strings are present.
 	I18n.apply_language("de")
-	t.eq(I18n.t("Specialists"), "Spezialisten", "German Specialists title")
-	t.eq(I18n.t("Editor-in-chief"), "Chefredakteur", "German Editor-in-chief title")
-	t.eq(I18n.t("Science Fiction"), "Science-Fiction", "German genre title")
-	t.eq(I18n.t("Thriller"), "Thriller", "German Thriller title")
-	t.eq(I18n.t("Frank, boss man: he is a bit weird, but you couldn't tell from his looks."),
+	t.eq(I18n.t(UiText.INSTRUCTIONS_SPECIALISTS), "Spezialisten", "German Specialists title")
+	t.eq(I18n.t(UiText.EDITOR_CHIEF), "Chefredakteur", "German Editor-in-chief title")
+	t.eq(I18n.t(UiText.GENRE_SCIENCE_FICTION), "Science-Fiction", "German genre title")
+	t.eq(I18n.t(UiText.GENRE_THRILLER), "Thriller", "German Thriller title")
+	t.eq(I18n.t(UiText.FRANK_BOSS_LINE),
 		"Frank, der Boss: etwas seltsam, aber man sieht es ihm nicht an.", "German Frank boss line")
-	t.eq(I18n.t("Policies"), "Policies", "final page has no Policies title key")
+	t.check(not I18n.has_key("instructions.policies"), "final page has no Policies title key")
 	I18n.apply_language("en")
 	await _free_screen(app)
 	_cleanup_save_file(save_path)
@@ -1173,30 +1180,48 @@ func _test_fonts_and_assets() -> void:
 
 
 func _test_i18n_and_language_flag() -> void:
+	# Every UiText constant points to a table entry with all four language values,
+	# and the table has no orphan keys.
+	var ui_text_script: Script = load("res://src/app/ui_text.gd")
+	var constant_map: Dictionary = ui_text_script.get_script_constant_map()
+	var ui_keys: Dictionary = {}
+	for const_name in constant_map:
+		var key: String = str(constant_map[const_name])
+		ui_keys[key] = true
+		t.check(I18n.has_key(key), "UiText.%s key exists in table" % const_name)
+		for lang in I18n.LANGUAGES:
+			t.check(I18n.has_translation(key, lang), "%s has %s translation" % [key, lang])
+	t.eq(I18n.all_keys().size(), constant_map.size(), "no orphan keys in ui_strings.json")
+	for key2 in I18n.all_keys():
+		t.check(ui_keys.has(key2), "ui_strings key %s has UiText constant" % key2)
+
 	I18n.apply_language("en")
 	t.eq(I18n.flag_name("en"), "usa", "English flag is USA")
 	t.eq(I18n.flag_name("de"), "germany", "German flag is Germany")
 	t.eq(I18n.flag_name("es"), "bolivia", "Spanish flag is Bolivia")
-	t.eq(I18n.t("Theme"), "Theme", "English is the default translation")
+	t.eq(I18n.t(UiText.SETTINGS_THEME), "Theme", "English is the default translation")
+	t.eq(I18n.t(UiText.THEME_C64), "C=64", "English C=64 theme label")
+	t.eq(I18n.t(UiText.THEME_ZX), "ZX Spectrum", "English ZX Spectrum theme label")
+	t.check(I18n.has_translation(UiText.FONT_SIZE, "en"), "English font size translation present")
 	I18n.apply_language("de")
-	t.eq(I18n.t("Theme"), "Thema", "German Theme translation")
-	t.eq(I18n.t("Next level"), "Nächstes Level", "German Next level translation")
-	t.eq(I18n.t("Press > on Tape"), "Drück > auf Tape", "German home play label translation")
-	t.eq(I18n.t("Language"), "Sprache", "German Language modal title translation")
-	t.eq(I18n.t("Godot License"), "Godot-Lizenz", "German Godot License button translation")
-	t.eq(I18n.t("Other Licenses"), "Weitere Lizenzen", "German Other Licenses button translation")
+	t.eq(I18n.t(UiText.SETTINGS_THEME), "Thema", "German Theme translation")
+	t.eq(I18n.t(UiText.NEXT_LEVEL), "Nächstes Level", "German Next level translation")
+	t.eq(I18n.t(UiText.HOME_PLAY_LABEL), "Drück > auf Tape", "German home play label translation")
+	t.eq(I18n.t(UiText.LANGUAGE_TITLE), "Sprache", "German Language modal title translation")
+	t.eq(I18n.t(UiText.GODOT_LICENSE), "Godot-Lizenz", "German Godot License button translation")
+	t.eq(I18n.t(UiText.OTHER_LICENSES), "Credits", "German Credits button translation")
 	t.eq(FontScale.label_for_index(3), "Groß", "German font scale label translation")
-	t.check(I18n.has_translation("Font size", "de"), "German font size translation present")
+	t.check(I18n.has_translation(UiText.FONT_SIZE, "de"), "German font size translation present")
 	t.check(I18n.license_text("other").contains("Idoru Toeis Musik wird mit Genehmigung verwendet."), "German music license translated")
 	t.check(I18n.license_text("other").contains("Schriftart JetBrainsMono"), "German font license translated")
 	t.check(I18n.license_text("godot").contains("Permission is hereby granted"), "German Godot license keeps official MIT text")
 	I18n.apply_language("es")
-	t.eq(I18n.t("Theme"), "Tema", "Spanish Theme translation")
-	t.eq(I18n.t("Out of valid moves"), "Sin movimientos válidos", "Spanish fail message translation")
-	t.eq(I18n.t("Enter Vault"), "Abrir bóveda", "Spanish Enter Vault translation")
-	t.eq(I18n.t("Language"), "Idioma", "Spanish Language modal title translation")
-	t.eq(I18n.t("Godot License"), "Licencia de Godot", "Spanish Godot License button translation")
-	t.eq(I18n.t("Other Licenses"), "Otras licencias", "Spanish Other Licenses button translation")
+	t.eq(I18n.t(UiText.SETTINGS_THEME), "Tema", "Spanish Theme translation")
+	t.eq(I18n.t(UiText.OUT_OF_MOVES), "Sin movimientos válidos", "Spanish fail message translation")
+	t.eq(I18n.t(UiText.VAULT_ENTER), "Abrir bóveda", "Spanish Enter Vault translation")
+	t.eq(I18n.t(UiText.LANGUAGE_TITLE), "Idioma", "Spanish Language modal title translation")
+	t.eq(I18n.t(UiText.GODOT_LICENSE), "Licencia de Godot", "Spanish Godot License button translation")
+	t.eq(I18n.t(UiText.OTHER_LICENSES), "Créditos", "Spanish Credits button translation")
 	t.eq(FontScale.label_for_index(4), "Enorme", "Spanish font scale label translation")
 	t.check(I18n.license_text("other").contains("La música de Idoru Toei se usa con permiso."), "Spanish music license translated")
 	t.check(I18n.license_text("other").contains("La fuente JetBrainsMono"), "Spanish font license translated")
@@ -1204,9 +1229,9 @@ func _test_i18n_and_language_flag() -> void:
 	t.eq(FrankQuips.new(FrankQuips.DEFAULT_PATH, "de").quip_at(0), "Ich bin gerade etwas beschäftigt.", "German Frank quip loaded")
 	t.eq(FrankQuips.new(FrankQuips.DEFAULT_PATH, "es").quip_at(0), "Estoy algo ocupado.", "Spanish Frank quip loaded")
 	I18n.apply_language("pt")
-	t.eq(I18n.t("Theme"), "Tema", "Portuguese Theme translation")
-	t.eq(I18n.t("Close"), "Fechar", "Portuguese Close translation")
-	t.eq(I18n.t("Next level"), "Próximo nível", "Portuguese Next level translation")
+	t.eq(I18n.t(UiText.SETTINGS_THEME), "Tema", "Portuguese Theme translation")
+	t.eq(I18n.t(UiText.COMMON_CLOSE), "Fechar", "Portuguese Close translation")
+	t.eq(I18n.t(UiText.NEXT_LEVEL), "Próximo nível", "Portuguese Next level translation")
 	t.eq(I18n.flag_name("pt"), "brazil", "Portuguese flag is Brazil")
 	t.eq(I18n.language_label("pt"), "Português (Brasil)", "Portuguese language label")
 	t.check(I18n.license_text("other").contains("A música de Idoru Toei é usada com permissão."), "Portuguese music license translated")
@@ -1243,7 +1268,7 @@ func _test_i18n_and_language_flag() -> void:
 	t.eq(int(app.save_store.get_settings()["musicVolume"]), 20, "language option tap does not change hidden music volume")
 	t.eq(str(app.save_store.get_settings()["theme"]), "system", "language option tap does not change hidden theme")
 	t.check(not home_view.settings_open, "language modal closes after selection without opening Settings")
-	t.eq(I18n.t(HomeView.HOME_TAGLINE), "Ein Albtraum für Publisher", "home tagline renders German")
+	t.eq(I18n.t(UiText.HOME_TAGLINE), "Ein Albtraum für Publisher", "home tagline renders German")
 	home_view._handle_pointer(home_view._header_flag_center())
 	home_view._handle_pointer(home_view.settings_overlay._language_option_center(2))
 	t.eq(I18n.current_language(), "es", "language modal selects Spanish")
@@ -1285,8 +1310,10 @@ func _test_home_screen_and_back() -> void:
 	t.eq(AppIdentity.short_name_for(false), "Operator", "free short app name")
 	t.eq(AppIdentity.short_name_for(true), "Operator Galore", "paid short app name")
 	t.eq(AppHeader.title_text(), "Operator", "header title uses free short name")
-	t.eq(HomeView.HOME_TAGLINE, "A publisher's nightmare", "home tagline text")
-	t.eq(HomeView.HOME_PLAY_LABEL, "Press > on Tape", "home play button label")
+	I18n.apply_language("en")
+	t.eq(UiText.HOME_TAGLINE, "home.tagline", "home tagline uses stable key")
+	t.eq(I18n.t(UiText.HOME_TAGLINE), "A publisher's nightmare", "home tagline text")
+	t.eq(I18n.t(UiText.HOME_PLAY_LABEL), "Press > on Tape", "home play button label")
 	t.eq(home.button_at(home._home_play_rect().get_center()), "home_play", "home Play button hit")
 	t.eq(home.button_at(home._header_settings_center()), "settings", "home Settings top-right hit")
 	t.eq(home.button_at(home._header_about_center()), "about", "home About hit")
@@ -1362,6 +1389,14 @@ func _test_home_screen_and_back() -> void:
 	app.current_view._notification(app.current_view.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame
 	t.check(app.current_view.has_method("_home_play_rect"), "Android Back again returns home")
+	home_view = app.current_view
+	home_view._handle_pointer(home_view._header_vault_center())
+	await process_frame
+	t.check(app.current_view.vault_mode, "Vault reopens from home for Levels navigation")
+	app.current_view._handle_pointer(app.current_view._header_levels_center())
+	await process_frame
+	t.check(not app.current_view.has_method("_home_play_rect") and not app.current_view.vault_mode, "Levels from Vault opened at home opens level select, not home")
+	t.eq(app.current_view.card_count(), app.catalog.count(), "Levels from Vault opened at home shows explorer")
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)
 
@@ -1633,7 +1668,7 @@ func _test_vault_flow() -> void:
 	screen._handle_pointer(vault_center)
 	t.eq(screen.mode, UI.CONFIRM_VAULT, "Vault tap opens forfeit warning")
 	t.eq(screen.overlay_view.mode, UI.CONFIRM_VAULT, "Vault warning overlay shown")
-	t.check(screen.overlay_view.VAULT_WARNING_TEXT.contains("forfeit"), "Vault warning explains forfeiture")
+	t.check(I18n.t(UiText.VAULT_WARNING).contains("forfeit"), "Vault warning explains forfeiture")
 	t.check(screen.run_timer.is_paused(), "Vault warning pauses timer")
 	var cv_layout: Dictionary = screen.overlay_view._panel_button_layout(screen.overlay_view._confirm_vault_panel_rect())
 	t.eq(screen.overlay_view.button_at(cv_layout["left_center"]), "cancel_vault", "Vault warning Cancel hit")

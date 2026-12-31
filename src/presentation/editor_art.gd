@@ -2,6 +2,8 @@ extends RefCounted
 ## Raster editor artwork for the home-screen instructions view. Source masters
 ## live in art-src/editors/; imported copies live in assets/editors/.
 
+const UiText = preload("res://src/app/ui_text.gd")
+
 const TEXTURES: Dictionary = {
 	"intern": preload("res://assets/editors/intern.webp"),
 	"junior": preload("res://assets/editors/junior.webp"),
@@ -12,11 +14,11 @@ const TEXTURES: Dictionary = {
 
 const EDITORS: Array[String] = ["chief", "senior", "editor", "junior", "intern"]
 const EDITOR_TITLE_KEYS: Array[String] = [
-	"Editor-in-chief",
-	"Senior Editor",
-	"Editor",
-	"Junior Editor",
-	"Intern",
+	UiText.EDITOR_CHIEF,
+	UiText.EDITOR_SENIOR,
+	UiText.EDITOR_EDITOR,
+	UiText.EDITOR_JUNIOR,
+	UiText.EDITOR_INTERN,
 ]
 
 

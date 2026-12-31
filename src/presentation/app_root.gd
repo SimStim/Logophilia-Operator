@@ -144,6 +144,7 @@ func _show_vault(back_to: String = "home") -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.bind(catalog, progression, true, save_store, audio_service)
 	view.level_selected.connect(_open_level)
+	view.levels_requested.connect(_show_level_select)
 	view.back_requested.connect(_on_vault_back.bind(back_to))
 	view.home_requested.connect(_show_home)
 	view.idle_timeout.connect(_show_demo.bind(back_to))

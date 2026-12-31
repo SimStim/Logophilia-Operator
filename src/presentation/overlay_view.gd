@@ -12,18 +12,17 @@ const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
 const I18n = preload("res://src/app/i18n.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 
-const VAULT_WARNING_TEXT: String = "Entering the Vault will forfeit the current level."
-const OUT_OF_MOVES_TEXT: String = "Out of valid moves"
 const THEME_CHOICES: Array[String] = ["system", "light", "dark", "c64", "zx"]
-const THEME_LABELS: Dictionary = {
-	"system": "System",
-	"light": "Light",
-	"dark": "Dark",
-	"c64": "C=64",
-	"zx": "ZX Spectrum",
+const THEME_TEXT_KEYS: Dictionary = {
+	"system": UiText.THEME_SYSTEM,
+	"light": UiText.THEME_LIGHT,
+	"dark": UiText.THEME_DARK,
+	"c64": UiText.THEME_C64,
+	"zx": UiText.THEME_ZX,
 }
 const LICENSE_KIND_GODOT: String = "godot"
 const LICENSE_KIND_OTHER: String = "other"
@@ -918,7 +917,7 @@ func _draw_fail() -> void:
 	_draw_box(panel, Palette.alpha(Palette.PANEL, 0.97), Palette.WHITE, 16, 3)
 	var font: Font = Fonts.heading()
 	if font != null:
-		var fail_text: String = I18n.t(OUT_OF_MOVES_TEXT)
+		var fail_text: String = I18n.t(UiText.OUT_OF_MOVES)
 		var text_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.115, 22.0, 34.0)))
 		var text_w: float = font.get_string_size(fail_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
 		draw_string(font,
@@ -933,10 +932,10 @@ func _draw_confirm() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var icon_center := Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.27)
 	_draw_warning_icon(icon_center, min(panel.size.y * 0.12, panel.size.x * 0.07), Palette.WHITE)
-	_draw_centered_panel_text(I18n.t("Leave level?"), Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Fonts.heading_size())
+	_draw_centered_panel_text(I18n.t(UiText.LEAVE_TITLE), Rect2(panel.position.x + panel.size.x * 0.08, panel.position.y, panel.size.x * 0.84, panel.size.y), panel.position.y + panel.size.y * 0.50, Fonts.heading_size())
 	var layout: Dictionary = _panel_button_layout(panel)
-	_draw_text_button(layout["left_rect"], I18n.t("Cancel"))
-	_draw_text_button(layout["right_rect"], I18n.t("Forfeit"))
+	_draw_text_button(layout["left_rect"], I18n.t(UiText.COMMON_CANCEL))
+	_draw_text_button(layout["right_rect"], I18n.t(UiText.LEAVE_FORFEIT))
 
 
 func _draw_confirm_vault() -> void:
@@ -949,13 +948,13 @@ func _draw_confirm_vault() -> void:
 	var font: Font = Fonts.body()
 	if font != null:
 		var font_size: int = Fonts.body_size()
-		var text: String = I18n.t(VAULT_WARNING_TEXT)
+		var text: String = I18n.t(UiText.VAULT_WARNING)
 		draw_multiline_string(font,
 			Vector2(panel.position.x + panel.size.x * 0.12, panel.position.y + panel.size.y * 0.46),
 			text, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x * 0.76, font_size, 2, Palette.WHITE)
 	var layout: Dictionary = _panel_button_layout(panel)
-	_draw_text_button(layout["left_rect"], I18n.t("Cancel"))
-	_draw_text_button(layout["right_rect"], I18n.t("Enter Vault"))
+	_draw_text_button(layout["left_rect"], I18n.t(UiText.COMMON_CANCEL))
+	_draw_text_button(layout["right_rect"], I18n.t(UiText.VAULT_ENTER))
 
 
 func _draw_centered_panel_text(text: String, area: Rect2, y: float, font_size: int, heading: bool = true) -> void:
@@ -1027,8 +1026,8 @@ func _draw_win() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, total_font, text_color)
 	# Word/number score breakdown rows (time penalty only; elapsed seconds omitted).
 	var rows: Array = [
-		{"label": I18n.t("Target:"), "value": str(int(bd.get("baseScore", 0))), "negative": false},
-		{"label": I18n.t("Timer:"), "value": str(int(bd.get("timeLoss", 0))), "negative": true},
+		{"label": I18n.t(UiText.SCORE_TARGET), "value": str(int(bd.get("baseScore", 0))), "negative": false},
+		{"label": I18n.t(UiText.SCORE_TIMER), "value": str(int(bd.get("timeLoss", 0))), "negative": true},
 	]
 	if assisted:
 		rows.append({"label": "Frank", "value": str(int(bd.get("hintTotalPenalty", 0))), "negative": true})
@@ -1063,7 +1062,7 @@ func _draw_win_next_button(panel: Rect2) -> void:
 	var font: Font = Fonts.heading()
 	if font == null:
 		return
-	var label: String = I18n.t("Next level")
+	var label: String = I18n.t(UiText.NEXT_LEVEL)
 	var font_size: int = Fonts.heading_size()
 	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var glyph_r: float = clampf(rect.size.y * 0.22, 7.0, 14.0)
@@ -1281,21 +1280,21 @@ func _draw_settings() -> void:
 	var panel: Rect2 = _settings_panel_rect()
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var body: int = Fonts.heading_size()
-	_draw_centered_panel_text(I18n.t("Theme"), _settings_theme_label_area(), _settings_theme_label_y(), body)
+	_draw_centered_panel_text(I18n.t(UiText.SETTINGS_THEME), _settings_theme_label_area(), _settings_theme_label_y(), body)
 	for i in range(THEME_CHOICES.size()):
 		var theme_id: String = THEME_CHOICES[i]
-		_draw_theme_button(_settings_theme_button_rect(i), I18n.t(str(THEME_LABELS.get(theme_id, theme_id))), theme_id == settings_theme)
-	_draw_volume_slider("sound", I18n.t("Sound"), settings_sound_volume)
-	_draw_volume_slider("music", I18n.t("Music"), settings_music_volume)
+		_draw_theme_button(_settings_theme_button_rect(i), I18n.t(str(THEME_TEXT_KEYS.get(theme_id, theme_id))), theme_id == settings_theme)
+	_draw_volume_slider("sound", I18n.t(UiText.SOUND), settings_sound_volume)
+	_draw_volume_slider("music", I18n.t(UiText.MUSIC), settings_music_volume)
 	_draw_font_scale_slider()
 	var tr: float = _settings_toggle_radius()
 	var auto_c: Vector2 = _settings_auto_play_center()
 	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
 	var label_y: float = auto_c.y + tr + 30.0
 	var label_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
-	_draw_centered_panel_text(I18n.t("Auto Play"), label_area, label_y, body)
-	_draw_centered_panel_text(I18n.t("on Idle"), label_area, label_y + float(body) * 1.18, body)
-	_draw_text_button(_settings_close_rect(), I18n.t("Close"))
+	_draw_centered_panel_text(I18n.t(UiText.AUTO_PLAY), label_area, label_y, body)
+	_draw_centered_panel_text(I18n.t(UiText.AUTO_PLAY_IDLE), label_area, label_y + float(body) * 1.18, body)
+	_draw_text_button(_settings_close_rect(), I18n.t(UiText.COMMON_CLOSE))
 
 
 func _draw_volume_slider(key: String, label: String, value: int) -> void:
@@ -1329,7 +1328,7 @@ func _draw_font_scale_slider() -> void:
 	var body: int = Fonts.heading_size()
 	var index: int = clampi(settings_font_scale_index, 0, FontScale.VALUES.size() - 1)
 	if font != null:
-		var label: String = I18n.t("Font size")
+		var label: String = I18n.t(UiText.FONT_SIZE)
 		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, body)
 		draw_string(font, Vector2(track.position.x, label_cy + ts.y * 0.32),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, body, Palette.WHITE)
@@ -1410,13 +1409,13 @@ func _draw_about() -> void:
 	var fitted_title_font: int = Fonts.fit_size(Fonts.heading(), app_name, title_font, panel.size.x * 0.88, 18)
 	_draw_centered_panel_text(app_name, title_area, cursor_y + title_h * 0.78, fitted_title_font)
 	cursor_y += title_h + body_h
-	_draw_centered_panel_text(I18n.t("Made with Godot"), title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
+	_draw_centered_panel_text(I18n.t(UiText.MADE_WITH_GODOT), title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
 	cursor_y += body_h + 8.0
 	var godot_rect := Rect2(panel.get_center().x - godot_h * 0.5, cursor_y, godot_h, godot_h)
 	AssetArt.draw_fit(self, AssetArt.GODOT_ICON, godot_rect)
-	_draw_text_button(_about_godot_license_rect(), I18n.t("Godot License"))
-	_draw_text_button(_about_other_licenses_rect(), I18n.t("Other Licenses"))
-	_draw_text_button(_about_close_rect(), I18n.t("Close"))
+	_draw_text_button(_about_godot_license_rect(), I18n.t(UiText.GODOT_LICENSE))
+	_draw_text_button(_about_other_licenses_rect(), I18n.t(UiText.OTHER_LICENSES))
+	_draw_text_button(_about_close_rect(), I18n.t(UiText.COMMON_CLOSE))
 
 
 func _draw_language() -> void:
@@ -1425,7 +1424,7 @@ func _draw_language() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var body: int = Fonts.heading_size()
 	var title_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
-	_draw_centered_panel_text(I18n.t("Language"), title_area,
+	_draw_centered_panel_text(I18n.t(UiText.LANGUAGE_TITLE), title_area,
 		panel.position.y + panel.size.y * 0.115, body)
 	var font: Font = Fonts.heading()
 	for i in range(I18n.LANGUAGES.size()):
@@ -1443,13 +1442,35 @@ func _draw_language() -> void:
 		FlagArt.draw_flag(self, flag_rect, I18n.flag_name(lang), Palette.alpha(Palette.WHITE, 0.60))
 		if font != null:
 			var label: String = I18n.language_label(lang)
-			var font_size: int = Fonts.fit_size(font, label, Fonts.scaled(26),
-				rect.size.x - flag_w - rect.size.x * 0.28, 14)
-			var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-			draw_string(font,
-				Vector2(rect.position.x + rect.size.x * 0.36, rect.get_center().y + ts.y * 0.32),
-				label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
-	_draw_text_button(_language_close_rect(), I18n.t("Close"))
+			var lines: Array[String] = _language_label_lines(label)
+			var max_label_w: float = rect.size.x - flag_w - rect.size.x * 0.28
+			var preferred_size: int = Fonts.scaled(26)
+			var fit_line: String = lines[0]
+			var fit_width: float = font.get_string_size(fit_line, HORIZONTAL_ALIGNMENT_LEFT, -1, preferred_size).x
+			for li in range(1, lines.size()):
+				var line_width: float = font.get_string_size(lines[li], HORIZONTAL_ALIGNMENT_LEFT, -1, preferred_size).x
+				if line_width > fit_width:
+					fit_width = line_width
+					fit_line = lines[li]
+			var font_size: int = Fonts.fit_size(font, fit_line, 26, max_label_w, 14)
+			var line_h: float = float(font_size) * 1.15
+			var total_h: float = line_h * float(lines.size())
+			var label_x: float = rect.position.x + rect.size.x * 0.36
+			for li in range(lines.size()):
+				var line_center_y: float = rect.get_center().y - total_h * 0.5 + line_h * (float(li) + 0.5)
+				draw_string(font,
+					Vector2(label_x, Fonts.centered_baseline(font, font_size, line_center_y)),
+					lines[li], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
+	_draw_text_button(_language_close_rect(), I18n.t(UiText.COMMON_CLOSE))
+
+
+func _language_label_lines(label: String) -> Array[String]:
+	var split_index: int = label.find(" (")
+	if split_index > 0:
+		var second: String = label.substr(split_index + 1)
+		if second != "":
+			return [label.substr(0, split_index), second]
+	return [label]
 
 
 func _draw_about_license() -> void:
@@ -1459,7 +1480,7 @@ func _draw_about_license() -> void:
 	var heading_font: Font = Fonts.heading()
 	var body_font: Font = Fonts.body()
 	if heading_font != null:
-		var title_key: String = "Godot License" if about_license_kind == LICENSE_KIND_GODOT else "Other Licenses"
+		var title_key: String = UiText.GODOT_LICENSE if about_license_kind == LICENSE_KIND_GODOT else UiText.OTHER_LICENSES
 		var license_title: String = I18n.t(title_key)
 		var title_size: int = Fonts.heading_size()
 		var title_w: float = heading_font.get_string_size(license_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
@@ -1480,7 +1501,7 @@ func _draw_about_license() -> void:
 				Vector2(scroll_rect.position.x, y + float(Fonts.body_size()) * 0.82), Palette.WHITE)
 		# No fake scrollbar here: this canvas view scrolls by dragging the text
 		# or mouse wheel only; a drawn thumb would not be a grabbable control.
-	_draw_text_button(_about_license_close_rect(), I18n.t("Close"))
+	_draw_text_button(_about_license_close_rect(), I18n.t(UiText.COMMON_CLOSE))
 
 
 func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, active: bool) -> void:
@@ -1494,7 +1515,7 @@ func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, acti
 	elif icon_name == "auto":
 		var font: Font = Fonts.heading()
 		if font != null:
-			var text: String = I18n.t("ON") if active else I18n.t("OFF")
+			var text: String = I18n.t(UiText.TOGGLE_ON) if active else I18n.t(UiText.TOGGLE_OFF)
 			var font_size: int = Fonts.heading_size()
 			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			draw_string(font, center + Vector2(-ts.x * 0.5, font_size * 0.34), text,

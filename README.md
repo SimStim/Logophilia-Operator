@@ -91,7 +91,7 @@ AAB exports use Godot's Gradle Android build (`Android Free AAB` / `Android Paid
 ├── src/
 │   ├── core/              # pure rules, boarding model, solver, validator, geometry (no nodes/time/floats/RNG)
 │   ├── presentation/      # app shell, explorer/Vault/demo, level screen, board/vehicle/overlay/CRT views, boarding director
-│   ├── app/               # SaveStore, scoring (v2), Frank quips, audio, music sync, catalog/pack loader, progression, timer
+│   ├── app/               # SaveStore, scoring (v2), Frank quips, i18n/ui_text, audio, music sync, catalog/pack loader, progression, timer
 │   └── paid/              # paid-only modules/placeholders; physically excluded from free exports
 ├── tests/                 # headless core + UI flow tests and fixtures
 ├── tools/                 # validator, solver, generator/bridge, proof updater, build/release/scan scripts

@@ -4,15 +4,13 @@ extends "res://src/presentation/level_select_view.gd"
 ## machinery; Android Back opens an Exit game / Close confirmation modal.
 
 const AppIdentity = preload("res://src/app/app_identity.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 const EditorArt = preload("res://src/presentation/editor_art.gd")
 const GenreArt = preload("res://src/presentation/genre_art.gd")
 
-const HOME_TAGLINE: String = "A publisher's nightmare"
-const HOME_PLAY_LABEL: String = "Press > on Tape"
 const INSTRUCTIONS_PAGE_COUNT: int = 3
 
 signal play_requested
-signal levels_requested
 signal exit_requested
 
 var exit_confirm_open: bool = false
@@ -61,7 +59,7 @@ func _draw() -> void:
 	var tagline_baseline: float = title_baseline + h * 0.038
 	var tagline_font: Font = Fonts.body()
 	if tagline_font != null:
-		var tagline_text: String = I18n.t(HOME_TAGLINE)
+		var tagline_text: String = I18n.t(UiText.HOME_TAGLINE)
 		var tagline_size: int = Fonts.scaled(int(clampf(w * 0.038, 20.0, 28.0)))
 		var tagline_w: float = tagline_font.get_string_size(tagline_text, HORIZONTAL_ALIGNMENT_LEFT, -1, tagline_size).x
 		draw_string(tagline_font,
@@ -71,7 +69,7 @@ func _draw() -> void:
 	var play_rect: Rect2 = _home_play_rect()
 	_draw_box(play_rect, Palette.alpha(Palette.PANEL_LIGHT, 0.98), Palette.WHITE, int(play_rect.size.y * 0.28), 2)
 	if title_font != null:
-		var play_text: String = I18n.t(HOME_PLAY_LABEL)
+		var play_text: String = I18n.t(UiText.HOME_PLAY_LABEL)
 		var parts: PackedStringArray = play_text.split(">", true, 1)
 		var prefix: String = parts[0].strip_edges() if parts.size() > 0 else play_text
 		var suffix: String = parts[1].strip_edges() if parts.size() > 1 else ""
@@ -160,14 +158,14 @@ func _draw_exit_confirm() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 18, 3)
 	var font: Font = Fonts.heading()
 	if font != null:
-		var label: String = I18n.t("Exit game?")
+		var label: String = I18n.t(UiText.EXIT_TITLE)
 		var font_size: int = Fonts.scaled(int(clampf(panel.size.y * 0.11, 24.0, 34.0)))
 		var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, Vector2(panel.get_center().x - ts.x * 0.5, panel.position.y + panel.size.y * 0.34),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 	var buttons: Dictionary = _exit_button_rects()
-	_draw_text_button(buttons["close"], I18n.t("Close"))
-	_draw_text_button(buttons["exit"], I18n.t("Exit game"))
+	_draw_text_button(buttons["close"], I18n.t(UiText.COMMON_CLOSE))
+	_draw_text_button(buttons["exit"], I18n.t(UiText.EXIT_ACTION))
 
 
 func _draw_text_button(rect: Rect2, label: String) -> void:
@@ -523,7 +521,7 @@ func _instructions_row_layout(content: Rect2, row_count: int, row_index: int, wi
 	var small_rect := Rect2()
 	if with_small_sprite:
 		var small_side: float = image_side / 3.0
-		var small_x: float = image_rect.end.x + clampf(image_side * 0.055, 4.0, 12.0)
+		var small_x: float = image_rect.end.x + clampf(image_side * 0.11, 10.0, 22.0)
 		small_rect = Rect2(small_x, row_y + (row_h - small_side) * 0.5, small_side, small_side)
 		text_x = small_rect.end.x + clampf(content.size.x * 0.055, 14.0, 36.0)
 	var text_rect := Rect2(text_x, row_y, maxf(1.0, content.end.x - text_x), row_h)
@@ -549,19 +547,18 @@ func _draw_instructions_row_text(text_rect: Rect2, text_key: String) -> void:
 
 
 func _draw_instructions_specialists(panel: Rect2) -> void:
-	_draw_instructions_title(panel, "Specialists")
+	_draw_instructions_title(panel, UiText.INSTRUCTIONS_SPECIALISTS)
 	var content: Rect2 = _instructions_content_rect()
 	for i in range(EditorArt.EDITORS.size()):
 		var row: Dictionary = _instructions_row_layout(content, EditorArt.EDITORS.size(), i, false)
 		var image_rect: Rect2 = row["image"]
 		var tex: Texture2D = EditorArt.texture_for(EditorArt.EDITORS[i])
 		AssetArt.draw_fit(self, tex, image_rect)
-		draw_rect(image_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
 		_draw_instructions_row_text(row["text"], EditorArt.EDITOR_TITLE_KEYS[i])
 
 
 func _draw_instructions_genres(panel: Rect2) -> void:
-	_draw_instructions_title(panel, "Genres")
+	_draw_instructions_title(panel, UiText.INSTRUCTIONS_GENRES)
 	var content: Rect2 = _instructions_content_rect()
 	for i in range(GenreArt.GENRES.size()):
 		var genre_key: String = GenreArt.GENRES[i]
@@ -571,9 +568,7 @@ func _draw_instructions_genres(panel: Rect2) -> void:
 		var genre_tex: Texture2D = GenreArt.genre_texture_for(genre_key)
 		var manuscript_tex: Texture2D = GenreArt.manuscript_texture_for(genre_key)
 		AssetArt.draw_fit(self, genre_tex, image_rect)
-		draw_rect(image_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
 		AssetArt.draw_fit(self, manuscript_tex, small_rect)
-		draw_rect(small_rect, Palette.alpha(Palette.BORDER, 0.85), false, 2.0)
 		_draw_instructions_row_text(row["text"], GenreArt.GENRE_TITLE_KEYS[i])
 
 
@@ -620,16 +615,16 @@ func _draw_instructions_policies(panel: Rect2) -> void:
 	var left_pad: float = clampf(content.size.x * 0.015, 4.0, 14.0)
 	var text_x: float = content.position.x + left_pad
 	var text_w: float = content.size.x - left_pad * 2.0
-	var boss_text: String = I18n.t("Frank, boss man: he is a bit weird, but you couldn't tell from his looks.")
+	var boss_text: String = I18n.t(UiText.FRANK_BOSS_LINE)
 	var head_side: float = minf(content.size.x * 0.27, content.size.y * 0.24)
 	var boss_text_x: float = text_x + head_side + clampf(content.size.x * 0.035, 12.0, 26.0)
 	var boss_text_w: float = maxf(1.0, content.end.x - left_pad - boss_text_x)
 	var boss_lines: Array[String] = _wrap_instruction_lines(font, boss_text, base_size, boss_text_w)
 	var boss_h: float = maxf(head_side, maxf(1.0, float(boss_lines.size()) * line_h))
 	var policy_keys: Array[String] = [
-		"At Logophilia, we always process submissions in order.",
-		"At Logophilia, we always find the right specialist for your genre.",
-		"At Logophilia, we publish everything. Unless we reject it first.",
+		UiText.POLICY_PROCESS_ORDER,
+		UiText.POLICY_RIGHT_SPECIALIST,
+		UiText.POLICY_PUBLISH_ALL,
 	]
 	var policy_heights: Array[float] = []
 	var policy_lines: Array = []
@@ -669,7 +664,7 @@ func _draw_instructions_footer() -> void:
 		var active: bool = i == instructions_page
 		var color: Color = Palette.WHITE if active else Palette.alpha(Palette.WHITE, 0.35)
 		draw_circle(dot["center"], float(dot["radius"]) if active else float(dot["radius"]) * 0.78, color)
-	_draw_text_button(rects["close"], I18n.t("Close"))
+	_draw_text_button(rects["close"], I18n.t(UiText.COMMON_CLOSE))
 
 
 func _draw_instructions_nav_button(rect: Rect2, points_left: bool, active: bool) -> void:

@@ -23,6 +23,7 @@ const GRID_COLS: int = 3
 
 signal level_selected(level_id: String)
 signal vault_requested
+signal levels_requested
 signal back_requested
 signal home_requested
 signal idle_timeout
@@ -883,7 +884,7 @@ func _handle_extra_button(_button: String, _pos: Vector2) -> bool:
 
 func _activate_levels_button() -> void:
 	if vault_mode:
-		back_requested.emit()
+		levels_requested.emit()
 	else:
 		_focus_next_playable_in_tier(true)
 		queue_redraw()

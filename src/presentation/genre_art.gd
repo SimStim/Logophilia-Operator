@@ -5,15 +5,16 @@ extends RefCounted
 ## colour IDs whose visible hues come from Palette.COLOR_VISUALS.
 
 const Palette = preload("res://src/themes/default_palette.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 
 const GENRES: Array[String] = ["romance", "adventure", "thriller", "children", "sf", "literary"]
 const GENRE_TITLE_KEYS: Array[String] = [
-	"Romance",
-	"Adventure",
-	"Thriller",
-	"Children",
-	"Science Fiction",
-	"Literary",
+	UiText.GENRE_ROMANCE,
+	UiText.GENRE_ADVENTURE,
+	UiText.GENRE_THRILLER,
+	UiText.GENRE_CHILDREN,
+	UiText.GENRE_SCIENCE_FICTION,
+	UiText.GENRE_LITERARY,
 ]
 ## Genre -> logical colour ID wiring:
 ## romance=red(color-1), adventure=blue(color-2), children=green(color-3),

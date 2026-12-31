@@ -3,9 +3,16 @@ extends RefCounted
 ## Shared by Fonts, SaveStore and the Settings font-size slider.
 
 const I18n = preload("res://src/app/i18n.gd")
+const UiText = preload("res://src/app/ui_text.gd")
 
 const VALUES: Array[float] = [0.694, 0.83, 1.0, 1.2, 1.44]
-const LABELS: Array[String] = ["Tiny", "Small", "Normal", "Large", "Huge"]
+const LABELS: Array[String] = [
+	UiText.FONT_TINY,
+	UiText.FONT_SMALL,
+	UiText.FONT_NORMAL,
+	UiText.FONT_LARGE,
+	UiText.FONT_HUGE,
+]
 const DEFAULT_INDEX: int = 2
 const DEFAULT_VALUE: float = 1.0
 const EPSILON: float = 0.0005

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "billboard": {
     "en": "Better Call Frank",
-    "de": "Ruf lieber Frank an",
+    "de": "Besser ruf Frank an",
     "es": "Mejor llama a Frank",
     "pt": "Melhor chamar o Frank"
   },
@@ -24,7 +24,7 @@
     {
       "key": "frank_quip_03",
       "en": "You're lucky I'm between carrots.",
-      "de": "Du hast Glück, dass ich gerade zwischen zwei Karotten stecke.",
+      "de": "Du Glückspilz hast mch zwischen zwei Möhren erwischt.",
       "es": "Tienes suerte de que estoy entre dos zanahorias.",
       "pt": "Você tem sorte que estou entre uma cenoura e outra."
     },
@@ -32,20 +32,20 @@
       "key": "frank_quip_04",
       "en": "I'm on my lunch break.",
       "de": "Ich habe Mittagspause.",
-      "es": "Estoy en mi descanso.",
+      "es": "Estoy en mi pausa para el almuerzo.",
       "pt": "Estou no meu intervalo de almoço."
     },
     {
       "key": "frank_quip_05",
       "en": "Not now, I'm driving.",
-      "de": "Nicht jetzt, ich fahre.",
+      "de": "Nicht jetzt, ich bin im Auto.",
       "es": "Ahora no, estoy conduciendo.",
       "pt": "Agora não, estou dirigindo."
     },
     {
       "key": "frank_quip_06",
       "en": "Figure it out, intern.",
-      "de": "Finde es selbst heraus, Praktikant.",
+      "de": "Finde es heraus, Praktikant.",
       "es": "Averígualo tú, becario.",
       "pt": "Descubra sozinho, estagiário."
     },
