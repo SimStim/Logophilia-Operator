@@ -37,7 +37,7 @@ Release builds use the same git-ignored `keystore.properties` pattern as Embers.
 - `../Documents/keystores/operator-release.keystore` (alias `operator`, `CN=Operator Release, OU=Mobile, O=Logophilia, C=DE`)
 - `../Documents/keystores/operator-release-KEYSTORE-PASSWORD.txt`
 
-The git-ignored `keystore.properties` in the repo root points at those files with an absolute path. Back up the keystore and password together; never commit them. CI/other machines can inject `OPERATOR_KEYSTORE_RELEASE`, `OPERATOR_KEYSTORE_RELEASE_USER` and `OPERATOR_KEYSTORE_RELEASE_PASSWORD` instead; optional `OPERATOR_VERSION_CODE` (default `2`) and `OPERATOR_VERSION_NAME` (default `0.0.1`) set the Android version.
+The git-ignored `keystore.properties` in the repo root points at those files with an absolute path. Back up the keystore and password together; never commit them. CI/other machines can inject `OPERATOR_KEYSTORE_RELEASE`, `OPERATOR_KEYSTORE_RELEASE_USER` and `OPERATOR_KEYSTORE_RELEASE_PASSWORD` instead; optional `OPERATOR_VERSION_CODE` (default `3`) and `OPERATOR_VERSION_NAME` (default `0.0.2`) set the Android version.
 
 ```sh
 GODOT=/path/to/godot tools/build_release.sh android-free aab      # build/operator-free-release.aab
@@ -46,6 +46,30 @@ GODOT=/path/to/godot tools/build_release.sh android-free release  # build/operat
 ```
 
 AAB exports use Godot's Gradle Android build (`Android Free AAB` / `Android Paid AAB` presets, `android_source.zip` from the Godot export templates; generated `android/` and `export_presets.cfg` are git-ignored) with R8 minification enabled (`gradle_build/minification=true`). The R8 mapping is embedded in the AAB and copied beside each artifact as `build/operator-<flavor>-release-mapping.txt`. Every release APK/AAB build also puts the matching official Godot Android native debug symbols zip beside the artifact as `build/operator-<flavor>-release-debug-symbols.zip` (downloaded once from the matching `godot-builds` release and cached under `build/debug-symbols/`; override with `OPERATOR_DEBUG_SYMBOLS_PATH`). Upload that zip under Native debug symbols in Play Console to resolve the missing-debug-symbols warning. Every build runs `tools/scan_artifact.py` to enforce free/paid isolation.
+
+### Release cut checklist / staging note
+
+For every future release:
+
+1. Bump the version consistently:
+   - `tools/generate_export_presets.py` defaults: `OPERATOR_VERSION_CODE` (+1) and `OPERATOR_VERSION_NAME`
+   - `project.godot` `application/config/version`
+   - `src/app/music_config.gd` `CLIENT_VERSION` and the matching assertion in `tests/test_music_sync.gd`
+   - version/test-count mentions in `README.md`, `AGENT.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/M5_MEASUREMENTS.md`
+2. Run `GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 tools/ci_checks.sh` and confirm core/UI tests and free/paid PCK scans pass.
+3. Build all four signed release artifacts sequentially (never run Godot exports in parallel; they share temp/build files):
+   - `tools/build_release.sh android-free release build/operator-free-release.apk`
+   - `tools/build_release.sh android-paid release build/operator-paid-release.apk`
+   - `tools/build_release.sh android-free aab build/operator-free-release.aab`
+   - `tools/build_release.sh android-paid aab build/operator-paid-release.aab`
+4. Verify versions/signatures (`aapt2 dump badging`, `apksigner verify`, `jarsigner -verify`) and stage to `/home/Ed/Nextcloud-Logophilia/Logophilia.eu/Apps/Logophilia-Operator/`:
+   - `LogophiliaOperator-<version>.apk`
+   - `LogophiliaOperator-<version>.aab`
+   - `LogophiliaOperator-paid-<version>.apk`
+   - `LogophiliaOperator-paid-<version>.aab`
+   - `LogophiliaOperator-<version>-debug-symbols.zip`
+   - `LogophiliaOperator-paid-<version>-debug-symbols.zip`
+5. In Play Console upload each edition's `.aab` and the matching native debug symbols zip under **Native debug symbols**. The debug symbols are the shared official Godot Android release symbols (~759 MB each; same contents for free/paid). Keep `build/operator-<flavor>-release-mapping.txt` beside each AAB for R8 deobfuscation.
 
 | Document | Purpose |
 | --- | --- |

@@ -228,7 +228,7 @@ static func _test_api_key_renewal_and_downloads(t) -> void:
 	t.eq(str(transport.json_requests[0]["url"]), "http://127.0.0.1:55555/", "greeting uses GET /")
 	t.eq(MusicApi.header_value(transport.json_requests[0]["headers"], "X-Api-key"), "compiled-key", "greeting uses compiled key first")
 	t.eq(MusicApi.header_value(transport.json_requests[0]["headers"], "X-Client"), "eu.logophilia.operator", "greeting sends operator client marker")
-	t.eq(MusicApi.header_value(transport.json_requests[0]["headers"], "X-Client-Version"), "0.0.1", "greeting sends client version")
+	t.eq(MusicApi.header_value(transport.json_requests[0]["headers"], "X-Client-Version"), "0.0.2", "greeting sends client version")
 	t.eq(api.current_api_key(), "renewed-key", "renewed key in force")
 	t.eq(str(MusicKeyStore.new(key_path).load_key()), "renewed-key", "renewed key persisted immediately")
 	transport.json_responses.append({"status": 200, "body": "{\"status\":\"success\",\"freeloot\":[]}"})
