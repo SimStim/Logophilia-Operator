@@ -9,6 +9,7 @@ const MusicKeyStore = preload("res://src/app/music_key_store.gd")
 const MusicSyncStore = preload("res://src/app/music_sync_store.gd")
 const MusicSync = preload("res://src/app/music_sync.gd")
 const AudioService = preload("res://src/app/audio_service.gd")
+const TestWav = preload("res://tests/test_wav.gd")
 
 
 class FakeTransport extends RefCounted:
@@ -104,7 +105,7 @@ class FakeAudio extends RefCounted:
 	var counts_at_play: Array = []
 	var playlist_sets: Array = []
 
-	func set_music_tracks(paths: Array, _fallback_to_bundled: bool = true) -> void:
+	func set_music_tracks(paths: Array) -> void:
 		playlist_sets.append(paths.duplicate())
 		tracks = paths.duplicate()
 		events.append("set_tracks:%d" % tracks.size())
@@ -432,7 +433,7 @@ static func _test_sync_flow(t) -> void:
 	t.check(audio.played.is_empty(), "unchanged cache does not restart playback")
 	t.eq(store.get_music_play_counts(), {"aa-first": 1}, "unchanged cache does not reset counters")
 
-	# Empty success manifest removes cached tracks and falls back to bundled playlist path.
+	# Empty success manifest removes cached tracks and leaves the playlist empty.
 	clock_now[0] = 700001
 	client.manifest_result = _manifest_response([])
 	var empty_outcome: Dictionary = await sync.trigger_now()
@@ -588,11 +589,14 @@ static func _test_cached_audio_playback(t) -> void:
 	_remove_tree(base)
 	var cache_dir: String = base + "/music"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(cache_dir))
-	var cached_path: String = cache_dir.path_join("remote-track.ogg")
-	var ogg_bytes: PackedByteArray = FileAccess.get_file_as_bytes("res://assets/music/track-01.ogg")
+	var cached_path: String = cache_dir.path_join("remote-track.wav")
+	var second_path: String = cache_dir.path_join("second-track.wav")
 	var f: FileAccess = FileAccess.open(ProjectSettings.globalize_path(cached_path), FileAccess.WRITE)
-	f.store_buffer(ogg_bytes)
+	f.store_buffer(TestWav.tone_bytes(2.0, 440.0))
 	f.close()
+	var f2: FileAccess = FileAccess.open(ProjectSettings.globalize_path(second_path), FileAccess.WRITE)
+	f2.store_buffer(TestWav.tone_bytes(2.0, 550.0))
+	f2.close()
 	var store := SaveStore.new(base + "/save.json")
 	store.load_save()
 	var audio: Node = AudioService.new()
@@ -605,18 +609,18 @@ static func _test_cached_audio_playback(t) -> void:
 	await Engine.get_main_loop().process_frame
 	t.eq(audio.music_track_count(), 1, "remote cache playlist installed")
 	t.eq(audio.current_music_track_id(), "remote-track", "cached remote track selected on start")
-	t.check(audio._music_player.stream is AudioStreamOggVorbis, "cached runtime Ogg Vorbis loaded")
-	t.check(not audio._music_player.stream.loop, "cached remote track plays one-shot")
+	t.check(audio._music_player.stream is AudioStreamWAV, "cached runtime WAV loaded")
+	t.check(audio._music_player.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "cached remote track plays one-shot")
 	t.check(audio._music_player.playing, "cached remote track playing")
 	audio.play_track_immediately(cached_path)
 	t.eq(audio.current_music_track_id(), "remote-track", "immediate playback keeps current track id")
 	t.eq(int(store.get_music_play_counts().get("remote-track", 0)), 2, "immediate playback records play count")
 	# Replacing the playlist with the same track id/path preserves playback.
-	audio.set_music_tracks([cached_path, "res://assets/music/track-02.ogg"])
+	audio.set_music_tracks([cached_path, second_path])
 	t.eq(audio.current_music_track_id(), "remote-track", "playlist replacement keeps current track")
 	t.check(audio._music_player.playing, "playlist replacement keeps playing")
-	# Empty remote playlist falls back to bundled tracks.
+	# Empty remote playlist leaves no bundled fallback tracks.
 	audio.set_music_tracks([])
-	t.eq(audio.music_track_count(), 12, "empty remote playlist falls back to bundled tracks")
+	t.eq(audio.music_track_count(), 0, "empty remote playlist has no bundled fallback tracks")
 	audio.free()
 	_remove_tree(base)

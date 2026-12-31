@@ -53,6 +53,9 @@ fi
 OUT="${OUTPUT_PATH:-$DEFAULT_OUT}"
 
 python3 tools/generate_export_presets.py
+# Reimport textures/scripts so tracked .import sidecar changes (for example the
+# lossy WebP quality settings) are always reflected in release artifacts.
+"$GODOT" --headless --path . --import
 
 if [ "$BUILD_KIND" = "release" ] || [ "$BUILD_KIND" = "aab" ]; then
   for key in keystore/release keystore/release_user keystore/release_password; do

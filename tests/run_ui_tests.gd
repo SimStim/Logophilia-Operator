@@ -35,6 +35,7 @@ const UiText = preload("res://src/app/ui_text.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
 const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
+const TestWav = preload("res://tests/test_wav.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
@@ -1318,10 +1319,10 @@ func _test_fonts_and_assets() -> void:
 	t.check(is_equal_approx(Fonts.centered_baseline(app_font, 58, 100.0), expected_baseline), "centered_baseline centers font box vertically")
 	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780 and AssetArt.CRT_MONITOR.get_height() == 690, "CRT monitor full-top cropped-bottom asset loads")
 	t.check(AssetArt.WINDOW_VIEW != null and AssetArt.WINDOW_VIEW.get_width() == 888 and AssetArt.WINDOW_VIEW.get_height() == 1152, "window view background asset loads")
-	t.check(AssetArt.WINDOW_RAINDROPS != null and AssetArt.WINDOW_RAINDROPS.get_width() == 1152 and AssetArt.WINDOW_RAINDROPS.get_height() == 864, "transparent raindrop overlay asset loads")
 	t.check(AssetArt.WINDOW_PLASMA != null and AssetArt.WINDOW_PLASMA.get_width() == 2000 and AssetArt.WINDOW_PLASMA.get_height() == 2000, "plasma glass irregularity asset loads")
-	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
-	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
+	t.check(not ResourceLoader.exists("res://assets/window-pane-raindrops.webp"), "unused raindrop overlay asset removed")
+	t.check(not ResourceLoader.exists("res://assets/bus-platforms.webp"), "unused bus platforms asset removed")
+	t.check(not ResourceLoader.exists("res://assets/terminal-indoors.webp"), "unused terminal indoors asset removed")
 	t.check(AssetArt.LOGOPHILIA_LOGO != null and AssetArt.LOGOPHILIA_LOGO.get_width() == 480, "Logophilia logo SVG loads")
 	t.eq(str(ProjectSettings.get_setting("application/config/icon", "")), "res://assets/app-icon.png", "project app icon path")
 	var app_icon = load("res://assets/app-icon.png")
@@ -2307,6 +2308,16 @@ func _test_top_bar_always_active() -> void:
 
 func _test_audio_and_coverage() -> void:
 	var screen = await _spawn_screen(Callable(), true)
+	# No music is bundled; generate test-only cached tracks for audio/ticker tests.
+	var test_music_paths: Array = []
+	for music_index in range(4):
+		var music_path: String = "user://operator_ui_music_%d_%d.wav" % [OS.get_process_id(), music_index + 1]
+		_cleanup_save_file(music_path)
+		var music_file: FileAccess = FileAccess.open(ProjectSettings.globalize_path(music_path), FileAccess.WRITE)
+		music_file.store_buffer(TestWav.tone_bytes(3.0, 330.0 + 110.0 * float(music_index)))
+		music_file.close()
+		test_music_paths.append(music_path)
+	screen.audio_service.set_music_tracks(test_music_paths)
 	# CRT camera overlay/vehicle layer wiring and terminal lane.
 	t.check(screen._garage_fx != null and screen._garage_fx.get_parent() == screen.board_view, "CRT scanline overlay above garage viewport")
 	t.check(screen._garage_layer.clip_contents, "garage layer clipped to CRT viewport")
@@ -2345,14 +2356,14 @@ func _test_audio_and_coverage() -> void:
 	t.check(screen.crt_ticker.strip_rect().position.y > 0.0 and screen.crt_ticker.strip_rect().end.y <= screen.crt_ticker.size.y + 0.01, "CRT ticker sits inside bottom of internal screen")
 	t.check(screen.crt_ticker.warp_material() != null and screen.crt_ticker.warp_bow_pixels() > 0.0, "CRT ticker has curvature warp shader")
 	t.check(screen.crt_ticker.display_node() != null and screen.crt_ticker.display_node().visible, "CRT ticker display visible while active")
-	# Imported Ogg Vorbis music playlist: random track starts on app/level start,
-	# 3 s gap after finish, then another least-played track.
-	t.eq(screen.audio_service.music_track_count(), 12, "12 music tracks available")
+	# Cached playlist: random track starts on app/level start, 3 s gap after
+	# finish, then another least-played track.
+	t.eq(screen.audio_service.music_track_count(), 4, "4 test music tracks available")
 	t.check(screen.audio_service.current_music_track_index() >= 0, "random music track selected on start")
 	var first_track_id: String = screen.audio_service.current_music_track_id()
 	t.check(first_track_id != "", "current music track has an id")
-	t.check(screen.audio_service._music_player.stream is AudioStreamOggVorbis, "music uses Ogg Vorbis stream")
-	t.check(not screen.audio_service._music_player.stream.loop, "music track plays one-shot")
+	t.check(screen.audio_service._music_player.stream is AudioStreamWAV, "music uses cached WAV stream")
+	t.check(screen.audio_service._music_player.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "music track plays one-shot")
 	t.check(screen.audio_service._music_player.playing, "music plays by default at 10%")
 	t.eq(int(screen.save_store.get_music_play_counts().get(first_track_id, 0)), 1, "first track play count recorded")
 	var started_titles: Array = []
@@ -2515,6 +2526,8 @@ func _test_audio_and_coverage() -> void:
 	t.eq(screen.audio_service.current_music_track_id(), track_before_bus, "next song icon does not consume tap over a bus")
 	v0_view.position = v0_pos_before
 	await _free_screen(screen)
+	for music_path_cleanup in test_music_paths:
+		_cleanup_save_file(str(music_path_cleanup))
 
 
 func _test_parallel_triggers() -> void:

@@ -456,10 +456,10 @@ They are editable bases/reference art, not wired to runtime.
 
 Existing raster artwork is intentionally **not** converted to vector here:
 `art-src/better-call-frank.webp`, `frank-headshot.webp`, `frank-portrait.webp`,
-`vault-door.webp`, `crt-monitor.webp`, `bus-platforms.webp`,
-`terminal-indoors.webp` (plus the derived icon PNG) remain editable raster
-masters in `art-src/` and can be used as tracing/reference material where
-desired. Fonts remain in `assets/fonts/` with OFL licences.
+`vault-door.webp`, `crt-monitor.webp`, `window-view.webp` (plus the derived icon
+PNG) remain editable raster masters in `art-src/` and can be used as
+tracing/reference material where desired. Fonts remain in `assets/fonts/` with
+OFL licences.
 
 ### Manual editing notes
 
