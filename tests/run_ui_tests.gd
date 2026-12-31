@@ -693,8 +693,10 @@ func _test_legal_dispatch_timer_and_visuals() -> void:
 	var expected = Core.initial_state(level)
 	var expected_cache: Dictionary = Solver.new_cache()
 
+	t.check(not screen._vehicle_views["v0"].shadow_enabled, "garage vehicle has no drop shadow")
 	var expected_v0 = _expected_after(level, expected, "v0", expected_cache)
 	await screen.request_dispatch("v0")
+	t.check(screen._vehicle_views["v0"].shadow_enabled, "dispatched/parked vehicle gets drop shadow")
 	expected = expected_v0["state"]
 	t.eq(Core.canonical_key(level, screen.state), Core.canonical_key(level, expected), "v0 state matches core replay")
 	t.eq(screen.mode, UI.READY, "v0 ongoing returns READY")
@@ -1241,6 +1243,8 @@ func _test_fonts_and_assets() -> void:
 	t.check(is_equal_approx(Fonts.centered_baseline(app_font, 58, 100.0), expected_baseline), "centered_baseline centers font box vertically")
 	t.check(AssetArt.CRT_MONITOR != null and AssetArt.CRT_MONITOR.get_width() == 780 and AssetArt.CRT_MONITOR.get_height() == 690, "CRT monitor full-top cropped-bottom asset loads")
 	t.check(AssetArt.WINDOW_VIEW != null and AssetArt.WINDOW_VIEW.get_width() == 888 and AssetArt.WINDOW_VIEW.get_height() == 1152, "window view background asset loads")
+	t.check(AssetArt.WINDOW_RAINDROPS != null and AssetArt.WINDOW_RAINDROPS.get_width() == 1152 and AssetArt.WINDOW_RAINDROPS.get_height() == 864, "transparent raindrop overlay asset loads")
+	t.check(AssetArt.WINDOW_PLASMA != null and AssetArt.WINDOW_PLASMA.get_width() == 2000 and AssetArt.WINDOW_PLASMA.get_height() == 2000, "plasma glass irregularity asset loads")
 	t.check(AssetArt.BUS_PLATFORMS != null and AssetArt.BUS_PLATFORMS.get_width() == 1262, "bus platforms asset loads")
 	t.check(AssetArt.TERMINAL_INDOORS != null and AssetArt.TERMINAL_INDOORS.get_width() == 1239, "terminal indoors asset loads")
 	t.check(AssetArt.LOGOPHILIA_LOGO != null and AssetArt.LOGOPHILIA_LOGO.get_width() == 480, "Logophilia logo SVG loads")
@@ -2233,16 +2237,20 @@ func _test_audio_and_coverage() -> void:
 	t.check(screen._window_overlay.position.distance_to(pane_rect.position) < 0.01 \
 		and screen._window_overlay.size.distance_to(pane_rect.size) < 0.01, "window overlay matches pane rect")
 	var weather_mat: ShaderMaterial = screen._window_overlay.shader_material()
+	t.eq(weather_mat.get_shader_parameter("pane_plasma"), AssetArt.WINDOW_PLASMA, "glass shader uses plasma alpha texture")
 	screen._window_overlay.set_weather_mode("hot")
 	t.check(is_equal_approx(float(weather_mat.get_shader_parameter("hot_amount")), 1.0), "hot weather shader mode set")
-	screen._window_overlay.set_weather_mode("freeze")
-	t.check(is_equal_approx(float(weather_mat.get_shader_parameter("freeze_amount")), 1.0), "freeze weather shader mode set")
+	screen._window_overlay.set_weather_mode("plasma")
+	t.check(is_equal_approx(float(weather_mat.get_shader_parameter("plasma_amount")), 1.0), "plasma weather shader mode set")
 	screen._window_overlay.set_weather_mode("clear")
 	t.check(not screen._window_overlay.visible, "clear weather disables window overlay")
-	t.check(screen.weather_mode in ["hot", "rain", "freeze"], "level picks a randomized weather mode")
+	t.check(screen.weather_mode in ["clear", "hot", "plasma"], "level picks a randomized weather mode")
 	screen._window_overlay.set_weather_mode(screen.weather_mode)
-	var expected_param: String = screen.weather_mode + "_amount"
-	t.check(is_equal_approx(float(weather_mat.get_shader_parameter(expected_param)), 1.0), "randomized weather shader mode set")
+	if screen.weather_mode == "clear":
+		t.check(not screen._window_overlay.visible, "randomized clear weather hides overlay")
+	else:
+		var expected_param: String = screen.weather_mode + "_amount"
+		t.check(is_equal_approx(float(weather_mat.get_shader_parameter(expected_param)), 1.0), "randomized weather shader mode set")
 	var monitor_rect: Rect2 = screen.board_view.garage_monitor_rect()
 	var layout_garage_rect: Rect2 = screen.board_view.layout_metrics()["garage_rect"]
 	t.check(monitor_rect.position.y < layout_garage_rect.position.y, "restored CRT top bezel extends above old garage top")

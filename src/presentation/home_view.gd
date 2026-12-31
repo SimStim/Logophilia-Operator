@@ -568,6 +568,11 @@ func _draw_instructions_genres(panel: Rect2) -> void:
 		var genre_tex: Texture2D = GenreArt.genre_texture_for(genre_key)
 		var manuscript_tex: Texture2D = GenreArt.manuscript_texture_for(genre_key)
 		AssetArt.draw_fit(self, genre_tex, image_rect)
+		var manuscript_shadow_rect := Rect2(
+			small_rect.position + Vector2(small_rect.size.x * 0.035, small_rect.size.y * 0.05),
+			small_rect.size
+		)
+		AssetArt.draw_fit(self, manuscript_tex, manuscript_shadow_rect, Color(0.0, 0.0, 0.0, 0.30))
 		AssetArt.draw_fit(self, manuscript_tex, small_rect)
 		_draw_instructions_row_text(row["text"], GenreArt.GENRE_TITLE_KEYS[i])
 

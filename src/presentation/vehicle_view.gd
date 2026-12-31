@@ -7,11 +7,16 @@ extends Control
 const Palette = preload("res://src/themes/default_palette.gd")
 const VehicleArt = preload("res://src/presentation/vehicle_art.gd")
 
+const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.32)
+const SHADOW_WORLD_OFFSET: Vector2 = Vector2(4.5, 6.5)
+const SHADOW_SCALE: float = 1.025
+
 var vehicle_id: String = ""
 var logical_color: String = ""
 var vehicle_type: String = ""
 var footprint_size: Vector2i = Vector2i(2, 1)
 var hint_active: bool = false
+var shadow_enabled: bool = false
 var _hint_time: float = 0.0
 
 
@@ -20,6 +25,13 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(queue_redraw)
 	set_process(hint_active)
+
+
+func set_shadow_enabled(enabled: bool) -> void:
+	if shadow_enabled == enabled:
+		return
+	shadow_enabled = enabled
+	queue_redraw()
 
 
 func set_hint_highlight(active: bool) -> void:
@@ -53,10 +65,19 @@ func _draw() -> void:
 		var rotated_size: Vector2 = VehicleArt.rotated_draw_size(tex_size)
 		var fit_scale: float = minf(size.x / rotated_size.x, size.y / rotated_size.y)
 		if fit_scale > 0.0:
+			if shadow_enabled:
+				# Keep the drop shadow down-right on screen regardless of the
+				# vehicle's current heading/rotation.
+				var local_shift: Vector2 = SHADOW_WORLD_OFFSET.rotated(-rotation)
+				draw_set_transform(size * 0.5 + local_shift, PI * 0.5,
+					Vector2(fit_scale, fit_scale) * SHADOW_SCALE)
+				draw_texture_rect(tex, Rect2(-tex_size * 0.5, tex_size), false, SHADOW_TINT)
 			draw_set_transform(size * 0.5, PI * 0.5, Vector2(fit_scale, fit_scale))
 			draw_texture_rect(tex, Rect2(-tex_size * 0.5, tex_size), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
+		if shadow_enabled:
+			draw_rect(Rect2(SHADOW_WORLD_OFFSET, size), SHADOW_TINT, true)
 		draw_rect(Rect2(Vector2.ZERO, size), Palette.NEUTRAL_MID, true)
 	if hint_active:
 		var body := Rect2(Vector2(1.5, 1.5), size - Vector2(3.0, 3.0))

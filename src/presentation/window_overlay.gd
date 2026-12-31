@@ -1,32 +1,39 @@
 extends Control
 ## Window-pane weather/glass overlay for the top board region.
 ## Presentation-only: samples the already rendered board/terminal beneath it
-## and adds subtle heat shimmer/glare, post-rain droplets or freezing-day
-## corner frost and icicles. Sits between the terminal board/parking stack and
-## the CRT monitor stack, below all HUD/modal controls.
+## and adds either the hot-day chromatic-aberration shimmer/glare or the
+## plasma-alpha glass irregularity effect (or no effect). Sits between the
+## terminal board/parking stack and the CRT monitor stack, below all HUD/modal
+## controls.
 
 const WEATHER_CLEAR: String = "clear"
 const WEATHER_HOT: String = "hot"
-const WEATHER_RAIN: String = "rain"
-const WEATHER_FREEZE: String = "freeze"
-const WEATHER_MODES: Array[String] = [WEATHER_CLEAR, WEATHER_HOT, WEATHER_RAIN, WEATHER_FREEZE]
+const WEATHER_PLASMA: String = "plasma"
+const WEATHER_MODES: Array[String] = [WEATHER_CLEAR, WEATHER_HOT, WEATHER_PLASMA]
+const AssetArt = preload("res://src/presentation/asset_art.gd")
 
 const SHADER_CODE: String = """shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear, repeat_disable;
+uniform sampler2D pane_plasma : source_color, filter_linear_mipmap, repeat_disable;
 uniform float hot_amount : hint_range(0.0, 1.0) = 0.0;
-uniform float rain_amount : hint_range(0.0, 1.0) = 0.0;
-uniform float freeze_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float plasma_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float pane_aspect = 1.0;
-uniform vec2 rain_grid = vec2(7.0, 8.0);
-
-float hash11(float p) {
-	p = fract(p * 0.1031);
-	p *= p + 33.33;
-	p *= p + p;
-	return fract(p);
-}
+uniform float plasma_aspect = 1.0;
+uniform float plasma_strength : hint_range(0.0, 1.0) = 0.82;
+uniform float plasma_refraction : hint_range(0.0, 0.05) = 0.010;
+uniform float plasma_cloud_low : hint_range(0.0, 1.0) = 0.27;
+uniform float plasma_cloud_high : hint_range(0.0, 1.0) = 0.60;
+uniform vec2 plasma_cloud_drift = vec2(0.030, 0.016);
+uniform vec2 plasma_cloud_offset_a = vec2(0.0, 0.0);
+uniform vec2 plasma_cloud_offset_b = vec2(0.0, 0.0);
+uniform float plasma_cloud_drift_speed : hint_range(0.01, 1.0) = 0.14;
+uniform float plasma_cloud_blend_speed : hint_range(0.01, 1.0) = 0.13;
+uniform float plasma_cloud_zoom : hint_range(0.70, 1.0) = 0.90;
+uniform float plasma_glint_intensity : hint_range(0.0, 1.0) = 0.36;
+uniform float plasma_light_low : hint_range(0.0, 1.0) = 0.44;
+uniform float plasma_light_high : hint_range(0.0, 1.0) = 0.78;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -45,114 +52,101 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+float soft_light_blend(float base, float blend) {
+	if (blend < 0.5) {
+		return base - (1.0 - 2.0 * blend) * base * (1.0 - base);
+	}
+	return base + (2.0 * blend - 1.0) * (sqrt(base) - base);
+}
+
 void fragment() {
 	vec2 pane_uv = UV;
 	float t = TIME;
 
-	// Hot day: slow heat shimmer/glass irregularity across the whole pane.
+	// Hot day: slow heat shimmer as red/blue chromatic aberration (green stays
+	// sharp), so the scene isn't globally warped.
 	vec2 offset = vec2(0.0);
+	vec2 hot_chroma_offset = vec2(0.0);
 	if (hot_amount > 0.001) {
 		float n1 = value_noise(vec2(pane_uv.x * pane_aspect * 5.0, pane_uv.y * 3.8 + t * 0.48));
 		float n2 = value_noise(vec2(pane_uv.x * pane_aspect * 7.0 + 4.0, pane_uv.y * 5.0 - t * 0.34));
-		offset += vec2((n1 - 0.5) * 2.0, (n2 - 0.5) * 2.0) * 0.0042 * hot_amount;
+		hot_chroma_offset = vec2((n1 - 0.5) * 2.0, (n2 - 0.5) * 2.0) * 0.0024;
 		float ripple = sin(pane_uv.y * 22.0 + t * 1.0 + sin(pane_uv.x * 8.0 + t * 0.45) * 1.8);
-		offset.x += ripple * 0.00125 * hot_amount;
+		hot_chroma_offset.x += ripple * 0.0008;
+		hot_chroma_offset *= hot_amount;
 	}
 
-	// Rain: sparse procedural droplets anywhere across the pane, sliding slowly
-	// downward, with lens refraction, a darker rim and a moving cool reflection.
-	float rain_rim = 0.0;
-	float rain_highlight = 0.0;
-	if (rain_amount > 0.001) {
-		vec2 cell_uv = pane_uv * rain_grid;
-		vec2 cell_id = floor(cell_uv);
-		vec2 f = fract(cell_uv);
-		float present = hash21(cell_id + vec2(13.7, 7.1));
-		float h1 = hash21(cell_id + vec2(2.3, 9.4));
-		float h2 = hash21(cell_id + vec2(5.1, 1.7));
-		float h3 = hash21(cell_id + vec2(8.2, 3.9));
-		if (present > 0.86) {
-			float phase = hash21(cell_id + vec2(9.7, 4.4)) * 6.28318;
-			float fall = fract(h2 + t * mix(0.035, 0.070, h1));
-			float fade = smoothstep(0.0, 0.12, fall) * (1.0 - smoothstep(0.88, 1.0, fall));
-			vec2 center = vec2(mix(0.38, 0.62, h1) + sin(t * 0.42 + phase) * 0.02,
-				mix(0.26, 0.74, fall));
-			float radius = mix(0.16, 0.24, h3) * (1.0 + 0.05 * sin(t * 0.78 + phase));
-			vec2 d = f - center;
-			// Slightly vertical droplet shape; cells are close to square.
-			vec2 de = vec2(d.x, d.y * 0.84);
-			float nd = length(de) / max(radius, 0.0001);
-			if (nd < 1.0) {
-				float lens = (1.0 - nd * nd) * fade;
-				vec2 dir = de / max(length(de), 0.0001);
-				float pulse = 1.0 + 0.18 * sin(t * 0.78 + phase);
-				offset += dir * lens * 0.0036 * pulse * rain_amount;
-				float rim = (1.0 - smoothstep(0.78, 1.0, nd)) * smoothstep(0.56, 0.78, nd) * fade;
-				rain_rim = max(rain_rim, rim);
-				vec2 hl_pos = center + vec2(-radius * 0.30, -radius * 0.30);
-				hl_pos += vec2(sin(t * 0.72 + phase) * radius * 0.18, cos(t * 0.59 + phase) * radius * 0.14);
-				float hl = (1.0 - smoothstep(0.0, radius * 0.36, length(f - hl_pos))) * fade;
-				rain_highlight = max(rain_highlight, hl * (1.0 - nd * 0.40));
-			}
+	// Plasma glass irregularity, Option B: separate visible cloud mask (low
+	// LOD, two slowly blended offset samples) from the smooth derivative height
+	// map (high LOD). Clouds mask both refraction and irregular light patches.
+	float plasma_cloud_mask = 0.0;
+	float plasma_glint = 0.0;
+	if (plasma_amount > 0.001) {
+		// Slight zoom-in leaves a safe margin for the two layers drifting in
+		// opposite directions without sampling outside the plasma artwork.
+		vec2 centred = pane_uv - 0.5;
+		vec2 plasma_uv;
+		if (pane_aspect < plasma_aspect) {
+			float fit = pane_aspect / plasma_aspect;
+			plasma_uv = 0.5 + vec2(centred.x * fit * plasma_cloud_zoom, centred.y * plasma_cloud_zoom);
+		} else {
+			float fit = plasma_aspect / pane_aspect;
+			plasma_uv = 0.5 + vec2(centred.x * plasma_cloud_zoom, centred.y * fit * plasma_cloud_zoom);
 		}
+		// Two copies of the plasma pane drift slowly in opposite directions.
+		// Blending both clouds keeps them simultaneously visible and evolving.
+		vec2 cloud_drift = plasma_cloud_drift * sin(t * plasma_cloud_drift_speed);
+		vec2 uv_a = plasma_uv + plasma_cloud_offset_a + cloud_drift;
+		vec2 uv_b = plasma_uv + plasma_cloud_offset_b - cloud_drift;
+		vec4 cloud_a = textureLod(pane_plasma, uv_a, 1.2);
+		vec4 cloud_b = textureLod(pane_plasma, uv_b, 1.2);
+		float cloud_blend = 0.5 + 0.18 * sin(t * plasma_cloud_blend_speed);
+		float value_a = clamp(dot(cloud_a.rgb, vec3(0.299, 0.587, 0.114)) * 0.85 + cloud_a.a * 0.15, 0.0, 1.0);
+		float value_b = clamp(dot(cloud_b.rgb, vec3(0.299, 0.587, 0.114)) * 0.85 + cloud_b.a * 0.15, 0.0, 1.0);
+		// Soft Light in both layer orders keeps the forest of cloud detail and
+		// midtone contrast; the slow blend biases which moving layer dominates.
+		float soft_ab = soft_light_blend(value_a, value_b);
+		float soft_ba = soft_light_blend(value_b, value_a);
+		float cloud_value = mix(soft_ab, soft_ba, cloud_blend);
+		plasma_cloud_mask = smoothstep(plasma_cloud_low, plasma_cloud_high, cloud_value);
+
+		// Smooth derivative height map for pane refraction (higher LOD),
+		// blended from both drifting layers so refraction follows the clouds.
+		vec4 hi_a = textureLod(pane_plasma, uv_a, 3.0);
+		vec4 hi_b = textureLod(pane_plasma, uv_b, 3.0);
+		vec4 plasma = mix(hi_a, hi_b, cloud_blend);
+		float lum = dot(plasma.rgb, vec3(0.299, 0.587, 0.114));
+		float height_sample = clamp(lum * 0.85 + plasma.a * 0.15, 0.0, 1.0);
+		vec2 fake_normal = vec2(dFdx(height_sample), dFdy(height_sample)) * 7.0;
+		vec2 glass_offset = fake_normal * plasma_refraction * smoothstep(0.0, 0.25, plasma_strength) * plasma_amount;
+		float glen = length(glass_offset);
+		if (glen > 0.0020) {
+			glass_offset *= 0.0020 / glen;
+		}
+		// Clouds drive where the glass distorts (only a little distortion in gaps).
+		offset += glass_offset * mix(0.25, 1.0, plasma_cloud_mask);
+
+		// Irregular slow light patches plus soft diagonal sun shafts reveal
+		// cloud peaks over time (no regular vertical/sine stripe pattern).
+		float light_a = value_noise(vec2(pane_uv.x * pane_aspect * 1.35 - t * 0.055, pane_uv.y * 1.05 + t * 0.032));
+		float light_b = value_noise(vec2(pane_uv.x * pane_aspect * 2.25 + 7.3 + t * 0.040, pane_uv.y * 1.65 - t * 0.025));
+		float light_field = smoothstep(plasma_light_low, plasma_light_high, light_a * 0.65 + light_b * 0.35);
+		float px = pane_uv.x * pane_aspect;
+		float py = pane_uv.y;
+		float ray_across = (px * 0.62 - py * 0.85) * 2.0 - t * 0.055;
+		float ray_along = (px * 0.85 + py * 0.62) * 0.45 + t * 0.020;
+		float rays = smoothstep(0.42, 0.82, value_noise(vec2(ray_across, ray_along)));
+		float sun_streaks = light_field * (0.55 + 0.45 * rays);
+		plasma_glint = sun_streaks * plasma_glint_intensity * pow(plasma_cloud_mask, 2.0) * plasma_amount;
 	}
 
-	// Freezing day: soft frost and procedural icicles only in the top corners,
-	// with a slow frost drift and glinting icicle highlights.
-	float frost_mask = 0.0;
-	float icicle_mask = 0.0;
-	float icicle_highlight = 0.0;
-	float frost_sparkle = 0.0;
-	if (freeze_amount > 0.001) {
-		vec2 p = vec2(min(pane_uv.x, 1.0 - pane_uv.x) * pane_aspect, pane_uv.y);
-		float corner_radius = 0.18;
-		float corner_dist = length(p);
-		frost_mask = 1.0 - smoothstep(0.0, corner_radius, corner_dist);
-		float frost_noise = value_noise(p * 13.0 + vec2(t * 0.24, t * 0.14));
-		frost_mask *= 0.70 + 0.30 * frost_noise;
-		float field_w = 0.20;
-		if (p.x < field_w && p.y < 0.16) {
-			float cols = 5.0;
-			float gx = p.x / field_w * cols;
-			float id = floor(gx);
-			float fx = fract(gx);
-			float h1 = hash11(id * 17.31 + 2.7);
-			float h2 = hash11(id * 7.13 + 9.1);
-			float icicle_len = mix(0.035, 0.105, h1) * freeze_amount;
-			float center = mix(0.34, 0.66, h2) + sin(t * 0.42 + h2 * 6.28318) * 0.026;
-			float half_w = mix(0.20, 0.32, h1);
-			float ty = p.y / max(icicle_len, 0.0001);
-			if (ty < 1.0) {
-				float w = half_w * (1.0 - ty);
-				float dx = abs(fx - center);
-				float shape = (1.0 - smoothstep(w * 0.72, w, dx)) * (1.0 - smoothstep(0.90, 1.0, ty));
-				icicle_mask = max(icicle_mask, shape);
-				float glint = 0.5 + 0.5 * sin(t * 1.25 + h1 * 6.28318);
-				float hl = (1.0 - smoothstep(0.0, w * 0.55, abs(fx - center + half_w * 0.16))) * (1.0 - ty);
-				icicle_highlight = max(icicle_highlight, hl * shape * (0.45 + 0.55 * glint));
-			}
-		}
-		// A few tiny slow-drifting frost motes in the top corners.
-		if (p.x < 0.22 && p.y < 0.22) {
-			vec2 sg = vec2(p.x / 0.22 * 4.0, p.y / 0.22 * 5.0);
-			vec2 sc = floor(sg);
-			vec2 sf = fract(sg);
-			float sh1 = hash21(sc + vec2(4.1, 8.3));
-			float sh2 = hash21(sc + vec2(1.7, 6.2));
-			if (sh1 > 0.64) {
-				float drift = fract(sh1 + t * (0.045 + 0.035 * sh2));
-				vec2 snow_c = vec2(mix(0.22, 0.78, sh2), drift);
-				float sd = length((sf - snow_c) * vec2(1.0, 0.9));
-				float mote = 1.0 - smoothstep(0.025, 0.085, sd);
-				mote *= smoothstep(0.0, 0.12, drift) * (1.0 - smoothstep(0.86, 1.0, drift));
-				frost_sparkle = max(frost_sparkle, mote * (0.55 + 0.45 * sin(t * 1.1 + sh1 * 9.0)));
-			}
-		}
+	vec4 bg = texture(screen_texture, SCREEN_UV + offset);
+	if (hot_amount > 0.001) {
+		vec4 red_sample = texture(screen_texture, SCREEN_UV + offset + hot_chroma_offset);
+		vec4 blue_sample = texture(screen_texture, SCREEN_UV + offset - hot_chroma_offset);
+		bg.r = red_sample.r;
+		bg.b = blue_sample.b;
 	}
-
-	// Frost mask blurs only near the top corners; otherwise sample sharp screen.
-	float lod = clamp(frost_mask * freeze_amount * 2.2, 0.0, 2.2);
-	vec4 bg = textureLod(screen_texture, SCREEN_UV + offset, lod);
 
 	if (hot_amount > 0.001) {
 		// Low-opacity warm diagonal glare/sheen drifting slowly, never blinding.
@@ -161,21 +155,17 @@ void fragment() {
 		float glare = smoothstep(0.05, 1.0, band) * 0.60;
 		glare += smoothstep(0.0, 1.0, 1.0 - pane_uv.y) * 0.25;
 		glare *= hot_amount;
-		bg.rgb = mix(bg.rgb, vec3(1.0, 0.95, 0.82), clamp(glare * 0.115, 0.0, 0.16));
+		bg.rgb = mix(bg.rgb, vec3(1.0, 0.95, 0.82), clamp(glare * 0.17, 0.0, 0.22));
 	}
 
-	if (rain_amount > 0.001) {
+	if (plasma_amount > 0.001) {
 		float sheen_x = pane_uv.x * 0.4 + (1.0 - pane_uv.y) * 0.6;
 		float sheen = smoothstep(0.1, 0.8, sheen_x + sin(t * 0.34 + pane_uv.y * 2.5) * 0.06);
-		bg.rgb = mix(bg.rgb, vec3(0.78, 0.88, 1.0), sheen * 0.035 * rain_amount);
-		bg.rgb = mix(bg.rgb, vec3(0.04, 0.07, 0.10), rain_rim * 0.12 * rain_amount);
-		bg.rgb = mix(bg.rgb, vec3(0.96, 0.99, 1.0), clamp(rain_highlight * 0.55, 0.0, 0.6) * rain_amount);
-	}
-
-	if (freeze_amount > 0.001) {
-		float frost_tint = clamp(frost_mask * 0.30 + icicle_mask * 0.55, 0.0, 0.7) * freeze_amount;
-		bg.rgb = mix(bg.rgb, vec3(0.84, 0.92, 1.0), frost_tint);
-		bg.rgb = mix(bg.rgb, vec3(0.98, 0.995, 1.0), clamp(icicle_highlight * 0.65 + frost_sparkle * 0.45, 0.0, 0.85) * freeze_amount);
+		bg.rgb = mix(bg.rgb, vec3(0.78, 0.88, 1.0), sheen * 0.010 * plasma_amount);
+		// Subtle cool sky reflection reveals the cloud shapes themselves.
+		vec3 cloud_reflection = bg.rgb * vec3(0.96, 0.98, 1.02) + vec3(0.040, 0.050, 0.065);
+		bg.rgb = mix(bg.rgb, cloud_reflection, plasma_cloud_mask * 0.085 * plasma_amount);
+		bg.rgb += vec3(1.0, 0.96, 0.84) * plasma_glint;
 	}
 
 	COLOR = vec4(bg.rgb, 1.0);
@@ -206,6 +196,15 @@ func _ensure_nodes() -> void:
 	shader.code = SHADER_CODE
 	_material = ShaderMaterial.new()
 	_material.shader = shader
+	_material.set_shader_parameter("pane_plasma", AssetArt.WINDOW_PLASMA)
+	if AssetArt.WINDOW_PLASMA != null:
+		var tex_size: Vector2 = AssetArt.WINDOW_PLASMA.get_size()
+		if tex_size.y > 0.0:
+			_material.set_shader_parameter("plasma_aspect", tex_size.x / tex_size.y)
+	# One-off starting offsets per opened level so the two drifting plasma
+	# layers don't begin in identical places; kept inside the zoomed margin.
+	_material.set_shader_parameter("plasma_cloud_offset_a", Vector2(randf_range(-0.018, 0.018), randf_range(-0.025, 0.025)))
+	_material.set_shader_parameter("plasma_cloud_offset_b", Vector2(randf_range(-0.018, 0.018), randf_range(-0.025, 0.025)))
 	_pane.material = _material
 
 
@@ -219,11 +218,9 @@ func _apply_weather() -> void:
 	if _material == null:
 		return
 	var hot: float = 1.0 if weather_mode == WEATHER_HOT else 0.0
-	var rain: float = 1.0 if weather_mode == WEATHER_RAIN else 0.0
-	var freeze: float = 1.0 if weather_mode == WEATHER_FREEZE else 0.0
+	var plasma: float = 1.0 if weather_mode == WEATHER_PLASMA else 0.0
 	_material.set_shader_parameter("hot_amount", hot)
-	_material.set_shader_parameter("rain_amount", rain)
-	_material.set_shader_parameter("freeze_amount", freeze)
+	_material.set_shader_parameter("plasma_amount", plasma)
 	visible = weather_mode != WEATHER_CLEAR
 
 
@@ -235,10 +232,7 @@ func set_pane_geometry(pane_rect: Rect2) -> void:
 		_pane.position = Vector2.ZERO
 		_pane.size = size
 	var aspect: float = size.x / maxf(1.0, size.y)
-	var rows: float = 8.0
-	var cols: float = maxf(1.0, roundf(rows * aspect))
 	_material.set_shader_parameter("pane_aspect", aspect)
-	_material.set_shader_parameter("rain_grid", Vector2(cols, rows))
 
 
 func shader_material() -> ShaderMaterial:

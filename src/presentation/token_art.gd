@@ -7,6 +7,8 @@ extends RefCounted
 const Palette = preload("res://src/themes/default_palette.gd")
 
 const FALLBACK_COLOR: String = "color-1"
+const SHADOW_TINT: Color = Color(0.0, 0.0, 0.0, 0.30)
+const SHADOW_OFFSET_RATIO: Vector2 = Vector2(0.07, 0.10)
 
 static var _texture_cache: Dictionary = {}
 
@@ -32,4 +34,6 @@ static func draw_tourist(canvas: CanvasItem, center: Vector2, diameter: float, c
 	if tex == null:
 		return
 	var rect := Rect2(center - Vector2(diameter, diameter) * 0.5, Vector2(diameter, diameter))
+	var shadow_offset := Vector2(diameter * SHADOW_OFFSET_RATIO.x, diameter * SHADOW_OFFSET_RATIO.y)
+	canvas.draw_texture_rect(tex, Rect2(rect.position + shadow_offset, rect.size), false, SHADOW_TINT)
 	canvas.draw_texture_rect(tex, rect, false)

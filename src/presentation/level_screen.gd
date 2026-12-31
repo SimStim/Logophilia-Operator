@@ -234,9 +234,9 @@ func _process(delta: float) -> void:
 
 func _pick_random_weather_mode() -> String:
 	var choices: Array[String] = [
+		WindowOverlay.WEATHER_CLEAR,
 		WindowOverlay.WEATHER_HOT,
-		WindowOverlay.WEATHER_RAIN,
-		WindowOverlay.WEATHER_FREEZE,
+		WindowOverlay.WEATHER_PLASMA,
 	]
 	if _last_random_weather != "":
 		choices.erase(_last_random_weather)
@@ -1852,6 +1852,7 @@ func _run_vehicle_dispatch_job(vid: String, idx: int) -> void:
 	var lane_y: float = board_view.parking_lane_center_y()
 	var entry_rot: float = deg_to_rad(180.0)
 	_move_vehicle_to_layer(vv, _parking_layer)
+	vv.set_shadow_enabled(true)
 	vv.size = target_size
 	vv.pivot_offset = target_size * 0.5
 	vv.rotation = entry_rot
@@ -2734,6 +2735,7 @@ func _place_vehicle_in_parking(vv: Control, bay: int, footprint: Vector2i) -> vo
 	if vis.is_empty():
 		return
 	_move_vehicle_to_layer(vv, _parking_layer)
+	vv.set_shadow_enabled(true)
 	var center: Vector2 = vis["center"]
 	var dims: Vector2 = vis["size"]
 	vv.size = dims
@@ -2751,6 +2753,7 @@ func _place_vehicle_in_garage(vv: Control, vehicle_index: int) -> void:
 	if data.is_empty():
 		return
 	_move_vehicle_to_layer(vv, _garage_layer)
+	vv.set_shadow_enabled(false)
 	if crt_ticker != null and crt_ticker.get_parent() == _garage_layer:
 		_garage_layer.move_child(crt_ticker, _garage_layer.get_child_count() - 1)
 	var dims: Vector2 = data["size"]
