@@ -28,6 +28,8 @@ var _draining: bool = false
 var _gen: int = 0
 var _active_jobs: int = 0
 var _boarding_step: int = 0
+var _feed_spawn_queue: Array = []
+var _feed_spawn_running: bool = false
 
 
 func setup(p_screen: Control, p_board_view: Control, p_level: RefCounted) -> void:
@@ -39,6 +41,8 @@ func setup(p_screen: Control, p_board_view: Control, p_level: RefCounted) -> voi
 	model.setup(level)
 	_gen += 1
 	_event_queue.clear()
+	_feed_spawn_queue.clear()
+	_feed_spawn_running = false
 	_draining = false
 	_active_jobs = 0
 	_boarding_step = 0
@@ -51,6 +55,8 @@ func reset_state() -> void:
 	## return the boarding model to initial state.
 	_gen += 1
 	_event_queue.clear()
+	_feed_spawn_queue.clear()
+	_feed_spawn_running = false
 	_draining = false
 	_active_jobs = 0
 	_boarding_step = 0
@@ -81,7 +87,7 @@ func _drain() -> void:
 	var gen: int = _gen
 	while not _event_queue.is_empty() and gen == _gen:
 		var ev: Dictionary = _event_queue.pop_front()
-		await _handle_event(ev, gen)
+		_handle_event(ev, gen)
 		if gen != _gen:
 			return
 	if gen == _gen:
@@ -95,17 +101,17 @@ func _handle_event(ev: Dictionary, gen: int) -> void:
 	match ev_type:
 		"bus_arrived":
 			var effects: Array = model.bus_arrived(str(ev.get("vehicle_id", "")))
-			await _apply_transition(effects, gen)
+			_apply_transition(effects, gen)
 		"feed_landed":
 			var effects2: Array = model.tourist_reached_wa(
 				int(ev.get("slot", -1)),
 				str(ev.get("color", "")),
 				int(ev.get("feed_index", -1))
 			)
-			await _apply_transition(effects2, gen)
+			_apply_transition(effects2, gen)
 		"tourist_reached_bus":
 			var effects3: Array = model.tourist_reached_bus(str(ev.get("vehicle_id", "")))
-			await _apply_transition(effects3, gen)
+			_apply_transition(effects3, gen)
 
 
 func _apply_transition(effects: Array, gen: int) -> void:
@@ -113,32 +119,95 @@ func _apply_transition(effects: Array, gen: int) -> void:
 		return
 	if screen != null:
 		screen._on_boarding_model_updated(effects)
-	await _process_effects(effects, gen)
+	_process_effects(effects, gen)
 
 
 func _process_effects(effects: Array, gen: int) -> void:
+	if screen != null and screen.instant_animations:
+		for raw_eff in effects:
+			if gen != _gen:
+				return
+			var inst_eff: Dictionary = raw_eff
+			match str(inst_eff.get("type", "")):
+				"wa_to_bus":
+					_process_wa_to_bus(inst_eff)
+				"feed_to_wa":
+					_process_feed_to_wa(inst_eff)
+				"departure_requested":
+					_handle_departure_effect(inst_eff)
+				_:
+					pass
+		return
+	# Spawn every waiting->bus flight in one frame first so later waiting slots
+	# don't disappear from the waiting row while earlier slots sit through the
+	# empty-slot pause.
 	for raw_eff in effects:
 		if gen != _gen:
 			return
 		var eff: Dictionary = raw_eff
-		var eff_type: String = str(eff.get("type", ""))
+		if str(eff.get("type", "")) == "wa_to_bus":
+			_process_wa_to_bus(eff)
+	# Schedule refill flights with the per-slot empty pause without blocking the
+	# event queue: landing events must be processed promptly or refill tokens
+	# finish their flight before their waiting slot sprite can appear.
+	var pause: float = _wa_slot_empty_pause()
+	var pending_delay: float = 0.0
+	for raw_eff in effects:
+		if gen != _gen:
+			return
+		var eff2: Dictionary = raw_eff
+		var eff_type: String = str(eff2.get("type", ""))
 		match eff_type:
 			"wa_to_bus":
-				_process_wa_to_bus(eff)
-				var pause: float = _wa_slot_empty_pause()
-				if pause > 0.0 and is_inside_tree():
-					await get_tree().create_timer(pause).timeout
-					if gen != _gen:
-						return
+				pending_delay += pause
 			"feed_to_wa":
-				_process_feed_to_wa(eff)
+				_schedule_feed_spawn(eff2, pending_delay, gen)
+				pending_delay = 0.0
 			"departure_requested":
-				if screen != null:
-					if screen.audio_service != null:
-						screen.audio_service.play_cue("departure")
-					screen._on_boarding_departure_requested(eff)
+				_handle_departure_effect(eff2)
 			_:
 				pass
+
+
+func _handle_departure_effect(eff: Dictionary) -> void:
+	if screen == null:
+		return
+	if screen.audio_service != null:
+		screen.audio_service.play_cue("departure")
+	screen._on_boarding_departure_requested(eff)
+
+
+func _schedule_feed_spawn(eff: Dictionary, delay: float, gen: int) -> void:
+	if delay <= 0.0 and not _feed_spawn_running and _feed_spawn_queue.is_empty():
+		_process_feed_to_wa(eff)
+		return
+	_begin_animation()
+	_feed_spawn_queue.append({"eff": eff, "delay": maxf(0.0, delay)})
+	if not _feed_spawn_running:
+		_run_feed_spawn_queue(gen)
+
+
+func _run_feed_spawn_queue(pump_gen: int) -> void:
+	_feed_spawn_running = true
+	while pump_gen == _gen and not _feed_spawn_queue.is_empty() and is_inside_tree():
+		var task: Dictionary = _feed_spawn_queue[0]
+		var delay: float = maxf(0.0, float(task.get("delay", 0.0)))
+		if delay > 0.0:
+			await get_tree().create_timer(delay).timeout
+			if pump_gen != _gen:
+				return
+			if not is_inside_tree():
+				_feed_spawn_running = false
+				return
+		if _feed_spawn_queue.is_empty():
+			break
+		_feed_spawn_queue.pop_front()
+		_process_feed_to_wa(task.get("eff", {}) as Dictionary)
+		_end_animation(pump_gen)
+		if pump_gen == _gen and not _draining and not _event_queue.is_empty():
+			_drain()
+	if pump_gen == _gen:
+		_feed_spawn_running = false
 
 
 func _wa_slot_empty_pause() -> float:
@@ -172,7 +241,7 @@ func _process_wa_to_bus(eff: Dictionary) -> void:
 		return
 	var d: float = BoardLayout.waiting_token_diameter(slot_rect)
 	var target_center: Vector2 = screen._parking_target_center(vid)
-	_spawn_token_flight(slot_rect.get_center(), target_center, d, d, color, BOARDING_FLIGHT_SECONDS, completion)
+	_spawn_token_flight(slot_rect.get_center(), target_center, d, d, color, BOARDING_FLIGHT_SECONDS, completion, true)
 
 
 func _process_feed_to_wa(eff: Dictionary) -> void:
@@ -216,14 +285,18 @@ func _process_feed_to_wa(eff: Dictionary) -> void:
 		_event_queue.append(completion)
 		return
 	var slot_d: float = BoardLayout.waiting_token_diameter(slot_rect)
-	_spawn_token_flight(source_center, slot_rect.get_center(), BoardLayout.QUEUE_TOKEN_DIAMETER, slot_d, color, REFILL_FLIGHT_SECONDS, completion)
+	# Feed/refill flights must stay opaque on landing so the handoff to the
+	# waiting-slot sprite (or to a boarding flight) is seamless, never fading
+	# out and re-manifesting at the slot.
+	_spawn_token_flight(source_center, slot_rect.get_center(), BoardLayout.QUEUE_TOKEN_DIAMETER, slot_d, color, REFILL_FLIGHT_SECONDS, completion, false)
 
 
-func _spawn_token_flight(from_center: Vector2, to_center: Vector2, start_diameter: float, end_diameter: float, color: String, base_seconds: float, completion_event: Dictionary) -> void:
+func _spawn_token_flight(from_center: Vector2, to_center: Vector2, start_diameter: float, end_diameter: float, color: String, base_seconds: float, completion_event: Dictionary, fade_out: bool = true) -> void:
 	var gen: int = _gen
 	_begin_animation()
-	var token: Control = TouristToken.new()
+	var token: TouristToken = TouristToken.new()
 	token.color_id = color
+	token.fade_out = fade_out
 	token.size = Vector2(start_diameter, start_diameter)
 	token.position = from_center - Vector2(start_diameter, start_diameter) * 0.5
 	board_view.add_child(token)
@@ -233,7 +306,8 @@ func _spawn_token_flight(from_center: Vector2, to_center: Vector2, start_diamete
 	tw.set_parallel(true)
 	tw.tween_property(token, "position", to_center - Vector2(end_diameter, end_diameter) * 0.5, move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(token, "size", Vector2(end_diameter, end_diameter), move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(token, "modulate", Color(1, 1, 1, 0), 0.06 / tscale).set_delay(maxf(0.0, move_time - 0.05 / tscale))
+	if fade_out:
+		tw.tween_property(token, "modulate", Color(1, 1, 1, 0), 0.06 / tscale).set_delay(maxf(0.0, move_time - 0.05 / tscale))
 	tw.finished.connect(_on_token_tween_finished.bind(gen, token, completion_event))
 
 

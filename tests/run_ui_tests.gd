@@ -2492,12 +2492,16 @@ func _test_parallel_triggers() -> void:
 	t.eq(tokens_now, 0, "no boarding token flights start before bus arrives")
 	var frames: int = 0
 	var tokens: int = 0
+	var refill_stays_opaque: bool = false
 	var queue_offsets_zero: bool = true
 	while frames < 1200:
 		tokens = 0
+		refill_stays_opaque = false
 		for child in screen.board_view.get_children():
 			if child is TouristToken:
 				tokens += 1
+				if not child.fade_out:
+					refill_stays_opaque = true
 		for q in range(screen.level.queues.size()):
 			if absf(screen.board_view.queue_visual_offset(q)) > 0.001:
 				queue_offsets_zero = false
@@ -2507,6 +2511,7 @@ func _test_parallel_triggers() -> void:
 		frames += 1
 	t.check(queue_offsets_zero, "vertical queues shift immediately without slide animation offsets")
 	t.check(tokens >= 4, "boarding and refill token flights run concurrently after arrival (tokens=%d frames=%d)" % [tokens, frames])
+	t.check(refill_stays_opaque, "refill token flights do not fade out before landing")
 	t.check(frames > 0, "boarding evaluation waited for arrival animation")
 	t.eq(str((screen._visual_vehicle_state.get("v0", {}) as Dictionary).get("location", "")), "parking", "bus parked before boarding evaluation triggers")
 	var expected_cache: Dictionary = Solver.new_cache()
@@ -2632,6 +2637,21 @@ func _test_parallel_triggers() -> void:
 	t.eq(screen._approach_wait_queue.size(), 0, "approach waiting line drains after assignments")
 	screen._restart_level()
 	await process_frame
+	await _free_screen(screen)
+
+	# Empty-slot pacing must not hold the boarding event queue: landed refill
+	# tokens would otherwise vanish before their waiting-slot sprites appear.
+	screen = await _spawn_screen(Callable(), false)
+	screen._on_bus_arrived("v0")
+	t.check(not screen.boarding_director._draining, "empty-slot pacing does not block boarding event draining")
+	t.check(screen.boarding_director._feed_spawn_running and not screen.boarding_director._feed_spawn_queue.is_empty(),
+		"refill flight spawns are paced asynchronously")
+	var settle_frames: int = 0
+	while settle_frames < 1200 and (screen.boarding_director.is_busy() or screen._active_visual_jobs() > 0):
+		await process_frame
+		settle_frames += 1
+	t.check(settle_frames < 1200, "paced refill queue drains to idle")
+	_assert_visual_sync(screen, "paced refill queue settles")
 	await _free_screen(screen)
 
 

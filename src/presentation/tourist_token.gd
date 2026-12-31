@@ -4,6 +4,7 @@ extends Control
 const TokenArt = preload("res://src/presentation/token_art.gd")
 
 var color_id: String = ""
+var fade_out: bool = true
 
 
 func _ready() -> void:
