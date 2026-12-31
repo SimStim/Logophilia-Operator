@@ -14,6 +14,8 @@ const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
+const WindowOverlay = preload("res://src/presentation/window_overlay.gd")
+const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const GameState = preload("res://src/core/game_state.gd")
 
 const LEVEL_SCREEN_SCENE: String = "res://src/presentation/level_screen.tscn"
@@ -36,6 +38,8 @@ var level_screen: Control = null
 var active_level_id: String = ""
 var _open_serial: int = 0
 var _theme_poll_elapsed: float = 0.0
+var _level_scene_load_requested: bool = false
+var _level_screen_packed_cache: PackedScene = null
 
 
 func _ready() -> void:
@@ -76,6 +80,34 @@ func _ready() -> void:
 		return
 	progression = Progression.new(catalog, save_store)
 	_show_home()
+	call_deferred("_warm_up_level_visuals")
+
+
+func _warm_up_level_visuals() -> void:
+	## One-time render warm-up (the weather and ticker shaders plus the
+	## ticker's SubViewport/Label) behind the opaque home screen so first-level
+	## build chunks and the first level frame don't stall the main thread.
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var overlay: Control = WindowOverlay.new()
+	overlay.weather_mode = WindowOverlay.WEATHER_PLASMA
+	add_child(overlay)
+	move_child(overlay, 0)
+	overlay.set_pane_geometry(Rect2(0.0, 0.0, 32.0, 32.0))
+	var ticker: Control = CrtTicker.new()
+	add_child(ticker)
+	move_child(ticker, 0)
+	ticker.warm_up_render()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	if is_instance_valid(overlay):
+		overlay.queue_free()
+	if is_instance_valid(ticker):
+		ticker.queue_free()
+	if catalog != null:
+		_prefetch_level_screen_scene()
 
 
 func _process(delta: float) -> void:
@@ -132,6 +164,15 @@ func _show_level_select() -> void:
 	view.back_requested.connect(_show_home)
 	view.home_requested.connect(_show_home)
 	view.idle_timeout.connect(_show_demo.bind("levels"))
+	_prefetch_level_screen_scene()
+
+
+func _prefetch_level_screen_scene() -> void:
+	if _level_scene_load_requested:
+		return
+	var err: Error = ResourceLoader.load_threaded_request(LEVEL_SCREEN_SCENE, "", true)
+	if err == OK:
+		_level_scene_load_requested = true
 
 
 func _show_vault(back_to: String = "home") -> void:
@@ -164,31 +205,82 @@ func _open_level(level_id: String) -> void:
 	var serial: int = _open_serial
 	active_level_id = ""
 	var select_view: Control = current_view
-	if select_view != null and is_instance_valid(select_view) \
+	var show_spinner: bool = select_view != null and is_instance_valid(select_view) \
 			and select_view.has_method("supports_level_loading_spinner") \
 			and select_view.supports_level_loading_spinner() \
-			and select_view.has_method("begin_level_loading"):
-		# Keep the explorer visible and show the spinner over the selected
-		# card while the next screen is being built. Two frames guarantee the
-		# spinner renders at least once before synchronous LevelScreen build.
+			and select_view.has_method("begin_level_loading")
+	if show_spinner:
+		# Keep the explorer and its animated spinner visible while the
+		# LevelScreen resources load on a worker thread and the screen builds
+		# in small frame-spaced chunks. A synchronous build here would freeze
+		# the last drawn spinner frame for the whole load.
 		select_view.begin_level_loading(level_id)
 		await get_tree().process_frame
 		if serial != _open_serial or not is_inside_tree():
 			return
-		await get_tree().process_frame
+		var packed: PackedScene = await _load_level_screen_packed(serial)
 		if serial != _open_serial or not is_inside_tree():
 			return
+		if packed != null:
+			var scene: Control = packed.instantiate()
+			_configure_level_screen(scene, level_id)
+			scene.async_build = true
+			scene.visible = false
+			add_child(scene)
+			scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			await scene.build_level_async()
+			if (serial != _open_serial or not is_inside_tree()) and is_instance_valid(scene):
+				scene.queue_free()
+				return
+			if not is_instance_valid(scene):
+				return
+			level_screen = scene
+			current_view = scene
+			active_level_id = level_id
+			scene.visible = true
+			if select_view != null and is_instance_valid(select_view) and select_view.get_parent() == self:
+				remove_child(select_view)
+				select_view.queue_free()
+			return
 	_clear_current()
-	var scene: Control = load(LEVEL_SCREEN_SCENE).instantiate()
+	var packed_sync: PackedScene = load(LEVEL_SCREEN_SCENE)
+	var scene_sync: Control = packed_sync.instantiate()
+	_configure_level_screen(scene_sync, level_id)
+	level_screen = scene_sync
+	current_view = scene_sync
+	active_level_id = level_id
+	add_child(scene_sync)
+	scene_sync.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _load_level_screen_packed(serial: int) -> PackedScene:
+	if _level_screen_packed_cache != null:
+		return _level_screen_packed_cache
+	if not _level_scene_load_requested:
+		var err: Error = ResourceLoader.load_threaded_request(LEVEL_SCREEN_SCENE, "", true)
+		if err != OK:
+			return load(LEVEL_SCREEN_SCENE) as PackedScene
+		_level_scene_load_requested = true
+	var status: int = ResourceLoader.load_threaded_get_status(LEVEL_SCREEN_SCENE)
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+		if serial != _open_serial or not is_inside_tree():
+			return null
+		status = ResourceLoader.load_threaded_get_status(LEVEL_SCREEN_SCENE)
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		_level_screen_packed_cache = ResourceLoader.load_threaded_get(LEVEL_SCREEN_SCENE) as PackedScene
+		return _level_screen_packed_cache
+	if status == ResourceLoader.THREAD_LOAD_FAILED:
+		push_warning("Threaded LevelScreen load failed; falling back to synchronous load")
+		return load(LEVEL_SCREEN_SCENE) as PackedScene
+	return null
+
+
+func _configure_level_screen(scene: Control, level_id: String) -> void:
 	scene.level_path = catalog.level_path(level_id)
 	scene.save_store_override = save_store
 	scene.progression_override = progression
 	scene.audio_service_override = audio_service
-	level_screen = scene
-	current_view = scene
-	active_level_id = level_id
-	add_child(scene)
-	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scene.run_finished.connect(_on_run_finished.bind(level_id))
 	scene.next_level_requested.connect(_open_level)
 	scene.level_select_requested.connect(_show_level_select)

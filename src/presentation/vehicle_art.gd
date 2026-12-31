@@ -27,15 +27,35 @@ static func design_for_vehicle_type(vehicle_type: String) -> String:
 	return str(TYPE_TO_DESIGN.get(vehicle_type, DEFAULT_DESIGN))
 
 
-static func texture_for(vehicle_type: String, color_id: String) -> Texture2D:
+static func _cache_key(vehicle_type: String, color_id: String) -> String:
 	var design: String = design_for_vehicle_type(vehicle_type)
 	var visual: String = Palette.visual_name(color_id)
 	if visual == "":
 		visual = Palette.visual_name(DEFAULT_COLOR)
-	var cache_key: String = design + "|" + visual
+	return design + "|" + visual
+
+
+static func texture_path_for(vehicle_type: String, color_id: String) -> String:
+	var design: String = design_for_vehicle_type(vehicle_type)
+	var visual: String = Palette.visual_name(color_id)
+	if visual == "":
+		visual = Palette.visual_name(DEFAULT_COLOR)
+	return "res://assets/cars/%s_%s.webp" % [design, visual]
+
+
+static func has_texture_for(vehicle_type: String, color_id: String) -> bool:
+	return _texture_cache.get(_cache_key(vehicle_type, color_id), null) != null
+
+
+static func store_texture_for(vehicle_type: String, color_id: String, tex: Texture2D) -> void:
+	_texture_cache[_cache_key(vehicle_type, color_id)] = tex
+
+
+static func texture_for(vehicle_type: String, color_id: String) -> Texture2D:
+	var cache_key: String = _cache_key(vehicle_type, color_id)
 	if _texture_cache.has(cache_key):
 		return _texture_cache[cache_key] as Texture2D
-	var path: String = "res://assets/cars/%s_%s.webp" % [design, visual]
+	var path: String = texture_path_for(vehicle_type, color_id)
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		tex = load(path) as Texture2D

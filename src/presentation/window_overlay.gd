@@ -172,9 +172,19 @@ void fragment() {
 }
 """
 
+static var _shared_shader: Shader = null
+
 var weather_mode: String = WEATHER_CLEAR
 var _pane: ColorRect = null
 var _material: ShaderMaterial = null
+
+
+static func _get_shared_shader() -> Shader:
+	if _shared_shader == null:
+		var shader: Shader = Shader.new()
+		shader.code = SHADER_CODE
+		_shared_shader = shader
+	return _shared_shader
 
 
 func _ready() -> void:
@@ -192,10 +202,8 @@ func _ensure_nodes() -> void:
 	_pane.position = Vector2.ZERO
 	_pane.size = size.max(Vector2(1.0, 1.0))
 	add_child(_pane)
-	var shader: Shader = Shader.new()
-	shader.code = SHADER_CODE
 	_material = ShaderMaterial.new()
-	_material.shader = shader
+	_material.shader = _get_shared_shader()
 	_material.set_shader_parameter("pane_plasma", AssetArt.WINDOW_PLASMA)
 	if AssetArt.WINDOW_PLASMA != null:
 		var tex_size: Vector2 = AssetArt.WINDOW_PLASMA.get_size()

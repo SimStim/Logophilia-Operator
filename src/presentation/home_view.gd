@@ -9,6 +9,12 @@ const EditorArt = preload("res://src/presentation/editor_art.gd")
 const GenreArt = preload("res://src/presentation/genre_art.gd")
 
 const INSTRUCTIONS_PAGE_COUNT: int = 3
+const INSTRUCTIONS_POLICY_KEYS: Array[String] = [
+	UiText.POLICY_PROCESS_ORDER,
+	UiText.POLICY_RIGHT_SPECIALIST,
+	UiText.POLICY_VAULT_BAD_DAYS,
+	UiText.POLICY_PUBLISH_ALL,
+]
 
 signal play_requested
 signal exit_requested
@@ -615,12 +621,7 @@ func _draw_instructions_policies(panel: Rect2) -> void:
 	var boss_text_w: float = maxf(1.0, content.end.x - left_pad - boss_text_x)
 	var boss_lines: Array[String] = _wrap_instruction_lines(font, boss_text, base_size, boss_text_w)
 	var boss_h: float = maxf(head_side, maxf(1.0, float(boss_lines.size()) * line_h))
-	var policy_keys: Array[String] = [
-		UiText.POLICY_PROCESS_ORDER,
-		UiText.POLICY_RIGHT_SPECIALIST,
-		UiText.POLICY_VAULT_BAD_DAYS,
-		UiText.POLICY_PUBLISH_ALL,
-	]
+	var policy_keys: Array[String] = INSTRUCTIONS_POLICY_KEYS
 	var policy_heights: Array[float] = []
 	var policy_lines: Array = []
 	var total_h: float = boss_h

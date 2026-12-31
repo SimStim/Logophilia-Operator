@@ -10,7 +10,7 @@ Design pillars: offline-first, deterministic, data-driven and solver-verified; n
 
 ## 2. Scope
 
-**In scope for release:** 200-level campaign (`level-0001`…`level-0200`, 40 per ARPG tier Common/Uncommon/Rare/Epic/Legendary), per-tier unlock/progression, Vault, Call Frank, scoring v2, local save/settings, Light/Dark/System/C=64/ZX themes, font-size accessibility, procedural audio, global 15s idle demo/attract mode, Idle auto-play setting, level-board-only in-universe CRT now-playing ticker (curvature-warped behind CRT overlay), remote OST sync, free/paid editions and signed Android release builds.
+**In scope for release:** 200-level campaign (`level-0001`…`level-0200`, 40 per ARPG tier Common/Uncommon/Rare/Epic/Legendary), per-tier unlock/progression, Vault, Call Frank, scoring v2, local save/settings, Light/Dark/System/C=64/ZX themes, font-size accessibility, procedural audio, global 15s idle demo/attract mode, Idle auto-play and Weather effects settings, level-board-only in-universe CRT now-playing ticker (curvature-warped behind CRT overlay), remote OST sync, free/paid editions and signed Android release builds.
 
 **Later/out of scope for v1:** online paid leaderboards (custom server-validated backend; Play Games plugin not used), clearing/wildcard courier (rule-changing, deferred), colour-blind/ASCII/Hack themes, cosmetic tourist expressions, Steam/PC release, 20–30-vehicle fallback packaging, further art polish.
 
@@ -54,7 +54,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 ### 4.3 Editions, themes, Vault and Frank
 
 - **Editions:** one source, export presets with compile-time excludes. Free `eu.logophilia.operator` / **Operator**; paid `eu.logophilia.operator.galore` / **Operator Galore**. Free artifacts include only `data/packs/free.json` + `data/levels/free/**` and omit `src/paid/**`, paid manifest/levels and paid-only sync/port fields; paid artifacts include only `data/packs/paid.json` + `data/levels/paid/**` (full set) and paid code. `tools/scan_artifact.py` enforces. No leaderboard plugin/online code is wired into gameplay (no-op shared port, paid sentinel only).
-- **Themes:** `default_palette.gd` defines Light (Pearled Ivory), Dark (Bright Cobalt), System (follows phone dark mode, live polling/resume refresh), C=64 (exact Pepto palette), ZX Spectrum (exact palette); retro themes never shade/lighten/alpha-blend. `FontScale`/`Fonts.FONT_SCALE` applies five TeX-like font sizes; JetBrains Mono Latin-1 subset with OFL license/About attribution. Logical colours map through ink masks; neutral art never tinted by logical colour.
+- **Themes:** `default_palette.gd` defines Light (Pearled Ivory), Dark (Bright Cobalt), System (follows phone dark mode, live polling/resume refresh), C=64 (exact Pepto palette), ZX Spectrum (exact palette); retro themes never shade/lighten/alpha-blend. `FontScale`/`Fonts.FONT_SCALE` applies five TeX-like font sizes; JetBrains Mono Latin-1 subset with OFL license/About attribution, plus Font Awesome Free 7.3.1 Solid UI icons via `IconArt` (CC BY 4.0 icons / OFL font, shared `BUTTON_GLYPH_RATIO` across views, bundled license). Logical colours map through ink masks; neutral art never tinted by logical colour.
 - **Vault:** top-left vault button in every view opens Vault screen with persistent count badge. Confirmation only while run active. On-board vault door triggers suction, marks `vaulted`, auto-loads next non-vaulted level; winning from Vault clears vaulted/marks solved; solved levels hide board vault door and cannot be vaulted.
 - **Call Frank:** interactive billboard in queue area; `next_winning_action` highlights garage bus with temporary pulsing ring/vibration and angry bunny quip from `data/i18n/frank_quips.json`; never dispatches/pauses timer. Each successful call applies 10% clean-score penalty; clean/hinted bests separate; no winning move = no charge/highlight.
 
@@ -70,12 +70,13 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ### 6.1 Screen flow
 
-`app_root.tscn`/`app_root.gd` owns shared `SaveStore`, `LevelCatalog`, `Progression`; switches explorer/Vault/Home ↔ selected-card spinner → level screen. Persistent app header: title line (Logophilia logo + short edition name, Home target) above top menu row Vault / Levels / Restart (level only) / About / Settings. Home has an encircled “?” under Press opening a 3-page swipeable/paged instructions modal (Specialists, Genres, untitled Frank/slogans page). No on-screen Back button; Android Back/Escape/Levels handle leave/confirm rules. Backdrop tap closes modals; About shows Godot icon + scrollable licenses.
+`app_root.tscn`/`app_root.gd` owns shared `SaveStore`, `LevelCatalog`, `Progression`; switches explorer/Vault/Home ↔ selected-card spinner → level screen. Persistent app header: title line (Logophilia logo + short edition name, Home target) above top menu row Vault / Levels / Restart (level only) / About / Settings. Home has an encircled “?” under Press opening a 3-page swipeable/paged instructions modal (Specialists, Genres, untitled Frank/slogans page). No on-screen Back button; Android Back/Escape/Levels handle leave/confirm rules. Backdrop tap closes modals; About shows Godot icon + scrollable licenses. Settings labels support embedded `\n` line breaks for two-line toggles where needed.
 
 ### 6.2 Board and visual language
 
 - Board is portrait 720×1600 logical layout from pure `BoardLayout` math: full-height feed queues behind billboard on terminal-indoors background with 22px tokens; compact borderless waiting row (~7.2% height, two rows above 14) with terminal platform padding reclaimed into the feed queues; single-row 45° terminal above drive lane (lane 137.5px, no painted parking boxes); CRT monitor overlay masks clipped garage camera viewport; garage vehicles use 2D top-down directional art (windshield/mirrors/headlights front, louvred engine/exhaust/tail lights rear), no chevrons/block markers. One shared terminal vehicle scale preserves true relative footprints.
 - Level explorer: five star-only ARPG tier tabs, vertically scrollable JetBrains Mono card grid with next-playable auto-focus, tourist/bus counts, solved/score, lock/vault emblems; vaulted cards visible non-selectable; per-tier first level always playable, sequential unlock within tier.
+- Window-pane weather overlay (`WindowOverlay`): `clear`/`hot`/`plasma` randomly selected per opened level (avoiding immediate repeats; `OPERATOR_WEATHER` / `--operator-weather=` override), disabled globally by persisted `weatherEffects` Settings toggle (default on); presentation-only.
 - Themes/typography and accessibility as §4.3.
 
 ### 6.3 Boarding animation and input
@@ -94,7 +95,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 7. Persistence, lifecycle and timers
 
-- **Save:** versioned JSON at `user://save.json` (`saveVersion = 3`) with atomic `.tmp`+`.bak`, backup/clean fallback, migration. Level records keyed by canonical gameplay `contentHash` (excludes id/title/tier): clean/hinted bests separate, solved/vaulted flags, rules/score versions; removed levels remain inert orphan records; legacy ID records/migrations preserved. Settings: `soundVolume`/`musicVolume` 10% steps, `autoPlay`, `fontScale`, `theme`, `language` (`en`/`de`/`es`/`pt`). No mid-level save; process death loses unfinished run.
+- **Save:** versioned JSON at `user://save.json` (`saveVersion = 3`) with atomic `.tmp`+`.bak`, backup/clean fallback, migration. Level records keyed by canonical gameplay `contentHash` (excludes id/title/tier): clean/hinted bests separate, solved/vaulted flags, rules/score versions; removed levels remain inert orphan records; legacy ID records/migrations preserved. Settings: `soundVolume`/`musicVolume` 10% steps, `autoPlay`, `weatherEffects`, `fontScale`, `theme`, `language` (`en`/`de`/`es`/`pt`). No mid-level save; process death loses unfinished run.
 - **Timer:** hidden during play; starts first legal dispatch; pauses in background and when idle under modal; stops on win/loss/auto-finish trigger; elapsed whole seconds, capped 10% deduction in scoring. Confirm dialogs only while run timer active/resolving; otherwise Vault/Levels/Back/title Home direct.
 - **Music sync:** background Hermes-style fetch (`/` greeting + persisted `usha` renewal, `/operator/manifest`, `/operator/download` smallest-first with size/SHA-256 validation, atomic `user://music` cache + `.hash` sidecars and sync state journal, unmetered-network gate, cooldowns, offline-tolerant fallback, play-count reset on track list change). No music bundled in exports.
 
@@ -113,8 +114,8 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 ## 10. Testing and quality
 
-- `tests/run_tests.gd`: 13,111 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync); UI flow tests: 8,800 checks pass.
-- `tests/run_ui_tests.gd`: 7,870 checks currently pass (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, randomized taps).
+- `tests/run_tests.gd`: 13,119 checks currently pass (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
+- `tests/run_ui_tests.gd`: 8,923 checks currently pass (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings including weather toggle, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, icon font/glyph assets, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests and free/paid PCK dry-run exports + artifact scans; temporary shipped levels are intentionally not validated/proof-gated in CI.
 - Manual QA checklist: fresh install/onboarding, Vault/Call Frank discoverability, demo usefulness, terminal/CRT/audio feel, themes/font scale, lifecycle/background/process death, small/large phones, physical device, signed release AAB Play Console upload.
 
@@ -126,7 +127,7 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 
 1. Lock down the generator and regenerate/generate the final campaign level sets (free every 10th / paid all) with fresh proofs; temporary dev levels will be replaced rather than re-solved.
 2. Expand/curate level campaign (50–100+ levels) with generator/playtests; balance tiers/packs.
-3. Next art pass (higher-fidelity car sprites, final level backgrounds, CRT/window shader), physical-device QA/playtests, fix defects, finalize HUD/UI icon/chrome polish and store/legal assets.
+3. Next art pass (higher-fidelity car sprites, final level backgrounds, CRT/window shader), physical-device QA/playtests, fix defects, finalize remaining chrome polish and store/legal assets.
 4. Play Console internal/closed testing of signed AABs; finalize release.
 
 **Milestone 7 — post-launch (optional):** paid online leaderboards (custom server-validated backend), additional themes/content, PC/Steam build via GodotSteam.
@@ -143,8 +144,8 @@ tools/             generator/bridge/indexer/validator/solver/proof/replay/report
 | Vault | Included: top-left Vault screen/count badge; board vault door suction auto-next; forfeit confirm only during active run; solved cannot vault. |
 | Call Frank | Included: billboard hint with solver-proven action, highlight/quips, 10% clean-score penalty per successful call, no charge/no highlight if unwinnable, no dispatch/timer pause. |
 | Scoring | `scoreVersion = 2` formula in §9; clean/hinted bests separate, clean ranks above hinted; failed/Vaulted score 0. |
-| Save/settings | `saveVersion = 3` contentHash-keyed records, atomic writes/backups/migrations; volumes 10% steps (defaults 10/20), autoPlay, fontScale, theme, language (en/de/es/pt); no mid-level save. |
-| Themes/fonts | Light/Dark/System/C=64/ZX exact palettes (retro no shading), logical ink masks, 5-level font slider, JetBrains Mono Latin-1 + OFL attribution. |
+| Save/settings | `saveVersion = 3` contentHash-keyed records, atomic writes/backups/migrations; volumes 10% steps (defaults 10/20), autoPlay, weatherEffects, fontScale, theme, language (en/de/es/pt); no mid-level save. |
+| Themes/fonts | Light/Dark/System/C=64/ZX exact palettes (retro no shading), logical ink masks, 5-level font slider, JetBrains Mono Latin-1 + OFL attribution, Font Awesome Free 7.3.1 Solid UI icons (CC BY 4.0 / OFL, bundled license). |
 | Editions/builds | Free/paid same source with compile-time excludes/scans; IDs `eu.logophilia.operator`/`.galore`; signed AAB/APK via `tools/build_release.sh` + Nextcloud keys; R8 minification; matching official Godot Android native debug symbols copied beside each release APK/AAB for Play Console (cached under `build/debug-symbols/`); version 0.0.1/code 2. |
 | Content/tooling | Temporary dev sets: 200 paid / 20 free (every 10th) indexed levels in `data/levels/paid` & `free`, 40/tier paid, W 2–30/P 4–7, frozen capacities; random-range generator `generate_levels.php` (default out `data/levels/paid`) + persistent `rules_bridge.gd` + `generator_ranges.json`/`level_pipeline.gd`/`layout_generator.gd`; `index_levels.php` produces both edition sets/manifests; final levels not yet generated/locked. |
 | Music | Remote API sync into `user://music` (verified/atomic/background), no bundled tracks in exports; runtime cached playlist. |

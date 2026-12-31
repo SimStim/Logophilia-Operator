@@ -1,9 +1,11 @@
 # Operator — Inkable vector art pipeline
 
-**Status (2026-12-26):** design guide + base SVG exports under `art-src/vector/`.
-Runtime still draws the current procedural placeholders (`VehicleView`,
-`TokenArt`, UI icon helpers, `GarageFxView`); the exported SVGs are editable
-bases for manual art production and are not wired into runtime yet.
+**Status (2026-12-31):** design guide + base SVG exports under
+`art-src/vector/`. Runtime now uses integrated raster vehicles (`VehicleView`),
+raster manuscript tourist tokens (`TokenArt`), and Font Awesome Free 7.3.1
+Solid UI icons via `src/themes/icons.gd` (`IconArt`); the exported SVGs remain
+editable bases/reference art and are not wired into runtime. `GarageFxView`
+and UI chrome effects remain code-drawn.
 
 Two authoring/output approaches are documented:
 
@@ -436,7 +438,7 @@ When the pipeline is wired in:
 These files were exported on 2026-12-26 from the current code-drawn
 placeholders (and the existing vector logo). Preview colours use Light theme
 tokens; `data-role` / `data-dynamic` attributes carry the inkable metadata.
-They are editable bases, not yet wired to runtime.
+They are editable bases/reference art, not wired to runtime.
 
 | Location | Contents | Notes |
 |---|---|---|
@@ -444,7 +446,7 @@ They are editable bases, not yet wired to runtime.
 | `shapes/*.svg` | `circle`, `square`, `triangle`, `diamond`, `hexagon`, `cross` | `viewBox 0 0 100 100`, role `ink_primary`, `data-dynamic="logical_shape"` |
 | `vehicles/*.ink.svg` | `car`, `minibus`, `coaster`, `long_bus`, `double_decker` | Exact footprint viewBoxes (`170×75` … `330×110`), front = +X, full direction features and ink roofs/bands, dynamic `ink_symbol` anchor |
 | `manifests/*.json` | Tourist + 5 vehicle manifests | Layer roles/order and ink symbol anchors; references `data-dynamic` |
-| `icons/*.svg` | Current UI icon set | `viewBox 0 0 64 64`; single-role masks (`white`, `gold`) |
+| `icons/*.svg` | Legacy UI icon export set (reference) | `viewBox 0 0 64 64`; single-role masks (`white`, `gold`); runtime UI icons now use Font Awesome Free 7.3.1 Solid via `IconArt` |
 | `frank/bunny-face.svg` | Line-art Frank face (`FrankArt.draw_bunny_face`) | Tintable single-role line art |
 | `frank/bunny-billboard.legacy.svg` | Legacy code-drawn billboard sketch | Superseded by raster `art-src/better-call-frank.webp`; kept as a vector reference |
 | `fx/crt-glass-overlay.svg` | `GarageFxView` scanlines/vignette/reflection/border | `viewBox 0 0 699 529`, CRT aperture proportions |

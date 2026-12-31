@@ -23,6 +23,8 @@ const SaveStore = preload("res://src/app/save_store.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const BoardView = preload("res://src/presentation/board_view.gd")
 const VehicleView = preload("res://src/presentation/vehicle_view.gd")
+const VehicleArt = preload("res://src/presentation/vehicle_art.gd")
+const TokenArt = preload("res://src/presentation/token_art.gd")
 const OverlayView = preload("res://src/presentation/overlay_view.gd")
 const GarageFxView = preload("res://src/presentation/garage_fx.gd")
 const CrtMonitorView = preload("res://src/presentation/crt_monitor_view.gd")
@@ -48,6 +50,8 @@ signal idle_timeout
 
 var level_path: String = DEFAULT_LEVEL_PATH
 var save_path: String = SaveStore.DEFAULT_PATH
+var async_build: bool = false
+var _level_load_ready: bool = false
 var instant_animations: bool = false
 var animation_speed_scale: float = 1.0
 var timer_clock: Callable = Callable()
@@ -194,9 +198,22 @@ func _ready() -> void:
 		add_child(audio_service)
 	Fonts.apply_from_settings(initial_settings)
 	Palette.apply_settings(initial_settings)
-	_load_level()
+	if async_build:
+		# AppRoot builds the screen piecewise while the explorer spinner keeps
+		# animating; no processing/input until the board is complete.
+		set_process(false)
+		set_process_input(false)
+	else:
+		_load_level()
+		_finish_ready_after_level_load()
+
+
+func _finish_ready_after_level_load() -> void:
+	_level_load_ready = true
+	if not resized.is_connected(_on_resized):
+		resized.connect(_on_resized)
 	set_process(true)
-	resized.connect(_on_resized)
+	set_process_input(true)
 	if demo_mode:
 		call_deferred("_start_auto_play")
 	if perf_probe_enabled:
@@ -206,6 +223,67 @@ func _ready() -> void:
 			int(size.x), int(size.y),
 			str(Engine.get_version_info().get("string", "")),
 		])
+
+
+func build_level_async() -> void:
+	## Piecewise LevelScreen build used by AppRoot after adding this screen
+	## hidden over the explorer. Yielding between chunks lets the selected-card
+	## loading spinner keep animating on the main thread.
+	if _level_load_ready:
+		return
+	if not _load_level_data():
+		_finish_ready_after_level_load()
+		return
+	await _prefetch_level_textures()
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_board_view_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_window_overlay_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_garage_layers_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_vehicle_views.clear()
+	var total: int = level.vehicles.size()
+	var chunk: int = 4
+	var started: int = 0
+	while started < total:
+		_create_vehicle_views_range(started, started + chunk)
+		started += chunk
+		if started < total:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_director_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_ticker_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_build_overlay_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var initial: RefCounted = _prepare_initial_state_stage()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_apply_initial_state_stage(initial)
+	_finish_ready_after_level_load()
 
 
 func _process(delta: float) -> void:
@@ -245,19 +323,92 @@ func _pick_random_weather_mode() -> String:
 	return picked
 
 
+func _prefetch_level_textures() -> void:
+	## Load dynamically-loaded vehicle/token sprites on worker threads while
+	## the explorer spinner is visible; otherwise the first board draw loads
+	## each sprite synchronously (tens of ms each on Android).
+	if level == null:
+		return
+	var path_vehicles: Dictionary = {}
+	var path_tokens: Dictionary = {}
+	var request_paths: Dictionary = {}
+	for v in level.vehicles:
+		var vtype: String = str(v.type)
+		var vcolor: String = str(v.color)
+		if VehicleArt.has_texture_for(vtype, vcolor):
+			continue
+		var vpath: String = VehicleArt.texture_path_for(vtype, vcolor)
+		if not path_vehicles.has(vpath):
+			path_vehicles[vpath] = []
+			request_paths[vpath] = true
+		(path_vehicles[vpath] as Array).append({"type": vtype, "color": vcolor})
+	for raw_color in level.colors:
+		var color_id: String = str(raw_color)
+		if TokenArt.has_texture_for(color_id):
+			continue
+		var tpath: String = TokenArt.texture_path_for(color_id)
+		if not path_tokens.has(tpath):
+			path_tokens[tpath] = []
+			request_paths[tpath] = true
+		(path_tokens[tpath] as Array).append(color_id)
+	var pending: Array[String] = []
+	for raw_path in request_paths.keys():
+		var path: String = str(raw_path)
+		if not ResourceLoader.exists(path):
+			continue
+		if ResourceLoader.load_threaded_request(path, "", false) == OK:
+			pending.append(path)
+	while not pending.is_empty():
+		var still_pending: Array[String] = []
+		for path in pending:
+			var status: int = ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				still_pending.append(path)
+			elif status == ResourceLoader.THREAD_LOAD_LOADED:
+				var tex: Texture2D = ResourceLoader.load_threaded_get(path) as Texture2D
+				for info in path_vehicles.get(path, []):
+					VehicleArt.store_texture_for(str(info["type"]), str(info["color"]), tex)
+				for token_color in path_tokens.get(path, []):
+					TokenArt.store_texture_for(str(token_color), tex)
+		if still_pending.is_empty():
+			break
+		pending = still_pending
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+
+
 func _load_level() -> void:
+	if not _load_level_data():
+		return
+	_build_board_view_stage()
+	_build_window_overlay_stage()
+	_build_garage_layers_stage()
+	_vehicle_views.clear()
+	_create_vehicle_views_range(0, level.vehicles.size())
+	_build_director_stage()
+	_build_ticker_stage()
+	_build_overlay_stage()
+	var initial: RefCounted = _prepare_initial_state_stage()
+	_apply_initial_state_stage(initial)
+
+
+func _load_level_data() -> bool:
 	var types_res: Dictionary = VehicleTypes.load_file(TYPES_PATH)
 	var capacities: Dictionary = types_res.get("capacities", {}) if bool(types_res.get("ok", false)) else {}
 	var parsed: Dictionary = LevelDef.from_file(level_path, capacities)
 	if not bool(parsed.get("ok", false)):
 		push_error("LevelScreen failed to load level: " + str(parsed.get("errors", [])))
-		return
+		return false
 	level = parsed["level"]
 	if weather_mode == "":
 		weather_mode = _pick_random_weather_mode()
 	solver_cache = Core.new_solver_cache()
 	solution_tracker = StoredSolutions.new_tracker(level)
+	return true
 
+
+func _build_board_view_stage() -> void:
 	board_view = BoardView.new()
 	add_child(board_view)
 	board_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -267,12 +418,18 @@ func _load_level() -> void:
 	_parking_layer = Control.new()
 	_parking_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_view.add_child(_parking_layer)
+
+
+func _build_window_overlay_stage() -> void:
 	# Window weather/glass shader stack: above the terminal board/parking
 	# layer, below the CRT monitor stack.
 	_window_overlay = WindowOverlay.new()
 	_window_overlay.weather_mode = weather_mode
 	board_view.add_child(_window_overlay)
 	_apply_weather_effect_visibility()
+
+
+func _build_garage_layers_stage() -> void:
 	_garage_layer = Control.new()
 	_garage_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage_layer.clip_contents = true
@@ -282,8 +439,12 @@ func _load_level() -> void:
 	_garage_monitor = CrtMonitorView.new()
 	board_view.add_child(_garage_monitor)
 
-	_vehicle_views.clear()
-	for v in level.vehicles:
+
+func _create_vehicle_views_range(start_index: int, end_index: int) -> void:
+	var count: int = level.vehicles.size()
+	var stop: int = mini(end_index, count)
+	for i in range(maxi(0, start_index), stop):
+		var v = level.vehicles[i]
 		var vv: Control = VehicleView.new()
 		vv.vehicle_id = v.id
 		vv.logical_color = v.color
@@ -291,6 +452,15 @@ func _load_level() -> void:
 		vv.footprint_size = Vector2i(v.length, v.width)
 		_garage_layer.add_child(vv)
 		_vehicle_views[v.id] = vv
+
+
+func _build_director_stage() -> void:
+	boarding_director = BoardingDirector.new()
+	add_child(boarding_director)
+	boarding_director.setup(self, board_view, level)
+
+
+func _build_ticker_stage() -> void:
 	crt_ticker = CrtTicker.new()
 	crt_ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_garage_layer.add_child(crt_ticker)
@@ -298,10 +468,8 @@ func _load_level() -> void:
 		if not audio_service.is_connected("music_started", Callable(self, "_on_music_started")):
 			audio_service.connect("music_started", Callable(self, "_on_music_started"))
 
-	boarding_director = BoardingDirector.new()
-	add_child(boarding_director)
-	boarding_director.setup(self, board_view, level)
 
+func _build_overlay_stage() -> void:
 	overlay_view = OverlayView.new()
 	add_child(overlay_view)
 	overlay_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -323,6 +491,8 @@ func _load_level() -> void:
 		if board_view != null:
 			board_view.vault_available = true
 
+
+func _prepare_initial_state_stage() -> RefCounted:
 	mode = UI.READY
 	run_outcome = GameState.OUTCOME_ONGOING
 	final_elapsed_ms = 0
@@ -333,7 +503,10 @@ func _load_level() -> void:
 	score_breakdown = {}
 	auto_resolution_count = 0
 	run_timer.reset()
-	var initial = Core.initial_state(level)
+	return Core.initial_state(level)
+
+
+func _apply_initial_state_stage(initial: RefCounted) -> void:
 	_apply_state_to_view(initial)
 	_clear_result()
 	overlay_view.set_mode(mode)
@@ -351,6 +524,8 @@ func _load_level() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if not _level_load_ready:
+			return
 		# Godot/Android can deliver the back request more than once per press.
 		if OS.get_name() == "Android":
 			var now_ms: int = Time.get_ticks_msec()

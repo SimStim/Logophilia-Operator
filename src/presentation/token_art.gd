@@ -13,10 +13,27 @@ const SHADOW_OFFSET_RATIO: Vector2 = Vector2(0.07, 0.10)
 static var _texture_cache: Dictionary = {}
 
 
-static func texture_for(color_id: String) -> Texture2D:
+static func _visual_for(color_id: String) -> String:
 	var visual: String = Palette.visual_name(color_id)
 	if visual == "":
 		visual = Palette.visual_name(FALLBACK_COLOR)
+	return visual
+
+
+static func texture_path_for(color_id: String) -> String:
+	return "res://assets/genres/manuscript_%s.webp" % _visual_for(color_id)
+
+
+static func has_texture_for(color_id: String) -> bool:
+	return _texture_cache.get(_visual_for(color_id), null) != null
+
+
+static func store_texture_for(color_id: String, tex: Texture2D) -> void:
+	_texture_cache[_visual_for(color_id)] = tex
+
+
+static func texture_for(color_id: String) -> Texture2D:
+	var visual: String = _visual_for(color_id)
 	if _texture_cache.has(visual):
 		return _texture_cache[visual] as Texture2D
 	var path: String = "res://assets/genres/manuscript_%s.webp" % visual

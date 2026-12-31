@@ -41,6 +41,7 @@ static var _shared_scroll_x: float = 0.0
 static var _shared_text_width: float = 0.0
 static var _shared_active: bool = false
 static var _shared_finished: bool = false
+static var _shared_warp_shader: Shader = null
 
 var active: bool = false
 var _title: String = ""
@@ -97,11 +98,22 @@ func _ensure_nodes() -> void:
 	add_child(_display)
 
 	_material = ShaderMaterial.new()
-	var shader: Shader = Shader.new()
-	shader.code = WARP_SHADER_CODE
-	_material.shader = shader
+	if _shared_warp_shader == null:
+		_shared_warp_shader = Shader.new()
+		_shared_warp_shader.code = WARP_SHADER_CODE
+	_material.shader = _shared_warp_shader
 	_material.set_shader_parameter("bow_pixels", BOW_PIXELS)
 	_display.material = _material
+
+
+func warm_up_render() -> void:
+	## Draw one tiny frame once so the SubViewport text path and curvature
+	## shader are compiled before the first level opens.
+	_ensure_nodes()
+	set_geometry(Vector2(32.0, 32.0))
+	_label.text = " "
+	_display.visible = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 func set_geometry(screen_size: Vector2) -> void:
