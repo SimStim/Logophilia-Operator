@@ -673,9 +673,12 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 				_license_drag_active = true
 				_license_drag_moved = false
 				_license_drag_last_y = mb.position.y
+				overlay_view.begin_about_license_drag(mb.position.y)
 			elif _license_drag_active:
 				_license_drag_active = false
-				if not _license_drag_moved:
+				if _license_drag_moved:
+					overlay_view.end_about_license_drag()
+				else:
 					_handle_pointer(mb.position)
 			return true
 	elif event is InputEventMouseMotion:
@@ -685,7 +688,7 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 			if absf(dy) > 6.0:
 				_license_drag_moved = true
 			if _license_drag_moved:
-				overlay_view.scroll_about_license(dy)
+				overlay_view.update_about_license_drag(dy, mm.position.y)
 				_license_drag_last_y = mm.position.y
 		return _license_drag_active
 	elif event is InputEventScreenTouch:
@@ -694,9 +697,12 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 			_license_drag_active = true
 			_license_drag_moved = false
 			_license_drag_last_y = st.position.y
+			overlay_view.begin_about_license_drag(st.position.y)
 		elif _license_drag_active:
 			_license_drag_active = false
-			if not _license_drag_moved:
+			if _license_drag_moved:
+				overlay_view.end_about_license_drag()
+			else:
 				_handle_pointer(st.position)
 		return true
 	elif event is InputEventScreenDrag:
@@ -706,7 +712,7 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 			if absf(dy2) > 6.0:
 				_license_drag_moved = true
 			if _license_drag_moved:
-				overlay_view.scroll_about_license(dy2)
+				overlay_view.update_about_license_drag(dy2, sd.position.y)
 				_license_drag_last_y = sd.position.y
 		return true
 	return false

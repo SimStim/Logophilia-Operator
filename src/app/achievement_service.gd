@@ -19,6 +19,8 @@ const FLAG_UNLOCKED: String = "unlocked_keys"
 const REQUIRED_GENRE_COLORS: Array[String] = ["color-1", "color-2", "color-3", "color-4", "color-5", "color-6"]
 const SQUEAKY_CLEAN_DISTINCT_LEVELS: int = 10
 
+signal achievement_unlocked(key: String)
+
 var save_store: RefCounted = null
 var catalog: RefCounted = null
 var progression: RefCounted = null
@@ -142,6 +144,7 @@ func unlock(key: String) -> bool:
 		backend.unlock(key)
 	if not AchievementDefs.is_platinum(key):
 		_evaluate_platinum()
+	achievement_unlocked.emit(key)
 	return true
 
 

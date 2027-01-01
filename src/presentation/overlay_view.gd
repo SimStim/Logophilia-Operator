@@ -16,6 +16,7 @@ const UiText = preload("res://src/app/ui_text.gd")
 const FlagArt = preload("res://src/presentation/flag_art.gd")
 const IconArt = preload("res://src/themes/icons.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
+const KineticScroll = preload("res://src/presentation/kinetic_scroll.gd")
 
 const THEME_CHOICES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const THEME_TEXT_KEYS: Dictionary = {
@@ -51,6 +52,7 @@ var frank_quip: String = ""
 var about_license_open: bool = false
 var about_license_kind: String = LICENSE_KIND_OTHER
 var _about_license_scroll: float = 0.0
+var _license_scroll_kinetics: RefCounted = KineticScroll.new()
 var _about_license_read_emitted: bool = false
 var vault_count: int = 0
 var frank_progress: float = 0.0:
@@ -80,7 +82,16 @@ func set_mode(new_mode: String) -> void:
 	about_license_kind = LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
 	_about_license_read_emitted = false
+	_license_scroll_kinetics.stop()
+	set_process(false)
 	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not about_license_open or not _license_scroll_kinetics.active:
+		return
+	_apply_about_license_scroll(_license_scroll_kinetics.step(
+		delta, _about_license_scroll, _about_license_max_scroll()))
 
 
 func set_result(ms: int, score: int) -> void:
@@ -519,6 +530,8 @@ func open_about_license(kind: String = LICENSE_KIND_OTHER) -> void:
 	about_license_kind = kind if kind == LICENSE_KIND_GODOT else LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
 	_about_license_read_emitted = false
+	_license_scroll_kinetics.stop()
+	set_process(true)
 	queue_redraw()
 	_mark_about_license_read_if_at_end()
 
@@ -527,6 +540,8 @@ func close_about_license() -> void:
 	about_license_open = false
 	_about_license_scroll = 0.0
 	_about_license_read_emitted = false
+	_license_scroll_kinetics.stop()
+	set_process(false)
 	queue_redraw()
 
 
@@ -674,12 +689,41 @@ func _about_license_max_scroll() -> float:
 	return maxf(0.0, content_h - scroll_rect.size.y)
 
 
+func _apply_about_license_scroll(value: float) -> void:
+	if not about_license_open:
+		return
+	var next_value: float = clampf(value, 0.0, _about_license_max_scroll())
+	if is_equal_approx(next_value, _about_license_scroll):
+		return
+	_about_license_scroll = next_value
+	queue_redraw()
+	_mark_about_license_read_if_at_end()
+
+
 func scroll_about_license(delta_px: float) -> void:
 	if not about_license_open:
 		return
-	_about_license_scroll = clampf(_about_license_scroll + delta_px, 0.0, _about_license_max_scroll())
-	queue_redraw()
-	_mark_about_license_read_if_at_end()
+	_license_scroll_kinetics.stop()
+	_apply_about_license_scroll(_about_license_scroll + delta_px)
+
+
+func begin_about_license_drag(y: float, timestamp: float = -1.0) -> void:
+	if not about_license_open:
+		return
+	_license_scroll_kinetics.begin_drag(y, timestamp)
+
+
+func update_about_license_drag(delta_px: float, y: float, timestamp: float = -1.0) -> void:
+	if not about_license_open:
+		return
+	_license_scroll_kinetics.update_drag(y, timestamp)
+	_apply_about_license_scroll(_about_license_scroll + delta_px)
+
+
+func end_about_license_drag(timestamp: float = -1.0) -> void:
+	if not about_license_open:
+		return
+	_license_scroll_kinetics.end_drag(timestamp)
 
 
 func _mark_about_license_read_if_at_end() -> void:

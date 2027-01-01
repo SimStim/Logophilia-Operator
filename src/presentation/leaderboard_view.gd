@@ -32,9 +32,9 @@ func bind_leaderboard(p_leaderboard_service: RefCounted, p_catalog: RefCounted, 
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# The leaderboard view does not run the idle auto-play timer.
-	pass
+	_process_scroll_inertia(delta)
 
 
 func _activate_levels_button() -> void:

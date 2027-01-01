@@ -769,6 +769,15 @@ func _test_announcement_modal() -> void:
 	modal._input(release)
 	t.check(modal.scroll_offset > 50.0, "dragging scrolls announcement content")
 	modal.set_scroll_offset(0.0)
+	modal._begin_press(press.position, 1.0)
+	modal._update_drag(press.position + Vector2(0.0, -120.0), 1.02)
+	modal._update_drag(press.position + Vector2(0.0, -240.0), 1.04)
+	modal._end_press(press.position + Vector2(0.0, -240.0), 1.06)
+	var announcement_fling_start: float = modal.scroll_offset
+	t.check(modal._scroll_kinetics.active, "announcement drag release starts inertia")
+	modal._process(0.05)
+	t.check(modal.scroll_offset > announcement_fling_start, "announcement inertia continues after release")
+	modal.set_scroll_offset(0.0)
 	var close_rect: Rect2 = modal.close_button_rect()
 	t.check(close_rect.position.y > sr.end.y, "Close button sits below scrollable content")
 	t.check(modal.size.y - close_rect.end.y >= 16.0, "Close button has bottom spacing inside panel")
@@ -1500,6 +1509,17 @@ func _test_save_and_settings() -> void:
 	screen2._handle_pointer(godot_license_rect.get_center())
 	t.check(screen2.overlay_view.about_license_open and screen2.overlay_view.about_license_kind == "godot", "Godot license popover opens")
 	t.check(screen2.overlay_view._license_text().contains("Godot Engine") and screen2.overlay_view._license_text().contains("Permission is hereby granted"), "Godot license shows Godot MIT text only")
+	screen2.overlay_view.scroll_about_license(-99999.0)
+	if screen2.overlay_view._about_license_max_scroll() > 160.0:
+		screen2.overlay_view.begin_about_license_drag(500.0, 1.0)
+		screen2.overlay_view.update_about_license_drag(120.0, 380.0, 1.02)
+		screen2.overlay_view.update_about_license_drag(120.0, 260.0, 1.04)
+		screen2.overlay_view.end_about_license_drag(1.06)
+		var license_fling_start: float = screen2.overlay_view._about_license_scroll
+		t.check(screen2.overlay_view._license_scroll_kinetics.active, "license drag release starts inertia")
+		screen2.overlay_view._process(0.05)
+		t.check(screen2.overlay_view._about_license_scroll > license_fling_start, "license inertia continues after release")
+		screen2.overlay_view.scroll_about_license(-99999.0)
 	screen2._handle_pointer(Vector2(4.0, screen2.size.y - 4.0))
 	t.check(not screen2.overlay_view.about_license_open, "backdrop tap closes Godot license popover")
 	t.eq(screen2.mode, UI.ABOUT, "Godot license close returns to About")
@@ -2051,6 +2071,15 @@ func _test_achievements_view() -> void:
 	t.check(view.scroll_offset > 0.0, "achievements list scrolls")
 	view.scroll_by(-100000.0)
 	t.eq(view.scroll_offset, 0.0, "achievements scroll clamps at top")
+	view._begin_scroll_press(Vector2(300.0, 500.0), 1.0)
+	view._update_scroll_drag(Vector2(300.0, 400.0), 1.02)
+	view._update_scroll_drag(Vector2(300.0, 300.0), 1.04)
+	view._end_scroll_press(Vector2(300.0, 300.0), 1.06)
+	var achievements_fling_start: float = view.scroll_offset
+	t.check(view._scroll_kinetics.active, "achievements drag release starts inertia")
+	view._process(0.05)
+	t.check(view.scroll_offset > achievements_fling_start, "achievements inertia continues after release")
+	view.set_scroll_offset(0.0)
 	t.check(not view.has_method("_header_leaderboard_center") and not view.has_method("_header_achievements_center"), "achievements title row has no top-bar view icons")
 	var locked_tex: Texture2D = view._locked_icon_for(str((entries[3] as Dictionary).get("key", "")))
 	t.check(locked_tex != null, "locked achievement icon texture loads")
@@ -2058,6 +2087,19 @@ func _test_achievements_view() -> void:
 		var locked_img: Image = locked_tex.get_image()
 		var px: Color = locked_img.get_pixel(locked_img.get_width() / 2, locked_img.get_height() / 2)
 		t.check(absf(px.r - px.g) < 0.06 and absf(px.g - px.b) < 0.06, "locked achievement icon is greyscale")
+	# New unlocks refresh the open achievements list immediately (e.g. toggling
+	# sound off in Settings unlocks Introvert without leaving the view).
+	view._handle_pointer(view._header_settings_center())
+	await process_frame
+	t.check(view.settings_open, "achievements view opens Settings")
+	view._handle_pointer(_settings_slider_point(view.settings_overlay, "sound", 0.0))
+	await process_frame
+	t.check(app.achievement_service.is_unlocked("ach_introvert"), "muting sound unlocks Introvert")
+	view._handle_pointer(view.settings_overlay._settings_close_center())
+	await process_frame
+	var live_entries: Array = view._cached_items()
+	t.eq(str((live_entries[0] as Dictionary).get("key", "")), "ach_introvert", "newly unlocked achievement appears immediately in open achievements view")
+	t.check(bool((live_entries[0] as Dictionary).get("unlocked", false)), "live-refreshed achievement row is unlocked")
 	app._close_achievements()
 	await process_frame
 	t.check(app.achievements_view == null and home_view.is_processing(), "closing achievements restores home")
@@ -2235,6 +2277,19 @@ func _test_level_select_scrolling() -> void:
 	select_view._update_scroll_drag(Vector2(300.0, 350.0))
 	select_view._end_scroll_press(Vector2(300.0, 350.0))
 	t.check(select_view.scroll_offset > 100.0, "vertical drag scrolls the grid")
+	select_view.set_scroll_offset(0.0)
+	select_view._begin_scroll_press(Vector2(300.0, 500.0), 1.0)
+	select_view._update_scroll_drag(Vector2(300.0, 400.0), 1.02)
+	select_view._update_scroll_drag(Vector2(300.0, 300.0), 1.04)
+	select_view._end_scroll_press(Vector2(300.0, 300.0), 1.06)
+	var explorer_fling_start: float = select_view.scroll_offset
+	t.check(select_view._scroll_kinetics.active, "explorer drag release starts inertia")
+	select_view._process(0.05)
+	t.check(select_view.scroll_offset > explorer_fling_start, "explorer inertia continues after release")
+	for i in range(80):
+		select_view._process(0.05)
+	t.check(not select_view._scroll_kinetics.active, "explorer inertia decays to a stop")
+	t.check(select_view.scroll_offset <= select_view.max_scroll() + 0.01, "explorer inertia stays within content bounds")
 	select_view.select_tier("common")
 	t.check(select_view.scroll_offset > 0.0, "reselecting tier scrolls next playable into view")
 	select_view._entries = []  # avoid touching synthetic entries during free

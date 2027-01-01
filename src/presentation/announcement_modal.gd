@@ -9,6 +9,7 @@ const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const UiText = preload("res://src/app/ui_text.gd")
 const ExternalLinks = preload("res://src/app/external_links.gd")
+const KineticScroll = preload("res://src/presentation/kinetic_scroll.gd")
 
 signal closed
 
@@ -24,12 +25,14 @@ var _scroll_clip: Control = null
 var _closing_queued: bool = false
 var link_open_handler: Callable = Callable()
 var link_observer: Callable = Callable()
+var _scroll_kinetics: RefCounted = KineticScroll.new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(_on_resized)
+	set_process(true)
 	_scroll_clip = Control.new()
 	_scroll_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll_clip.clip_contents = true
@@ -60,6 +63,7 @@ func set_announcement(entries: Array) -> void:
 			var tex: Texture2D = decode_base64_image(str(entry.get("image", "")))
 			if tex != null:
 				_entries.append({"kind": "image", "texture": tex})
+	_scroll_kinetics.stop()
 	scroll_offset = 0.0
 	_rebuild_layout()
 	_sync_scroll_clip()
@@ -162,7 +166,7 @@ func link_at(pos: Vector2) -> String:
 	return ""
 
 
-func set_scroll_offset(value: float) -> void:
+func _apply_scroll_offset(value: float) -> void:
 	var next_value: float = clampf(value, 0.0, max_scroll())
 	if is_equal_approx(next_value, scroll_offset):
 		return
@@ -172,8 +176,20 @@ func set_scroll_offset(value: float) -> void:
 	queue_redraw()
 
 
+func set_scroll_offset(value: float) -> void:
+	_scroll_kinetics.stop()
+	_apply_scroll_offset(value)
+
+
 func scroll_by(delta_px: float) -> void:
-	set_scroll_offset(scroll_offset + delta_px)
+	_scroll_kinetics.stop()
+	_apply_scroll_offset(scroll_offset + delta_px)
+
+
+func _process(delta: float) -> void:
+	if not visible or not _scroll_kinetics.active:
+		return
+	_apply_scroll_offset(_scroll_kinetics.step(delta, scroll_offset, max_scroll()))
 
 
 func _panel_margin() -> float:
@@ -501,32 +517,37 @@ func _input(event: InputEvent) -> void:
 		_consume_event()
 
 
-func _begin_press(pos: Vector2) -> void:
+func _begin_press(pos: Vector2, timestamp: float = -1.0) -> void:
 	if close_button_rect().has_point(pos):
 		_close()
 		return
 	if _scroll_rect().has_point(pos):
+		_scroll_kinetics.begin_drag(pos.y, timestamp)
 		_pointer_down = true
 		_pointer_dragged = false
 		_pointer_start = pos
 		_pointer_start_scroll = scroll_offset
 
 
-func _update_drag(pos: Vector2) -> void:
+func _update_drag(pos: Vector2, timestamp: float = -1.0) -> void:
 	if not _pointer_down:
 		return
 	if not _pointer_dragged and _pointer_start.distance_to(pos) > 10.0:
 		_pointer_dragged = true
 	if _pointer_dragged:
-		set_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
+		_scroll_kinetics.update_drag(pos.y, timestamp)
+		_apply_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
 
 
-func _end_press(pos: Vector2) -> void:
+func _end_press(pos: Vector2, timestamp: float = -1.0) -> void:
 	if not _pointer_down:
 		return
 	var was_drag: bool = _pointer_dragged
 	if was_drag:
-		_update_drag(pos)
+		_apply_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
+		_scroll_kinetics.end_drag(timestamp)
+	else:
+		_scroll_kinetics.stop()
 	_pointer_down = false
 	_pointer_dragged = false
 	if not was_drag:
@@ -565,6 +586,7 @@ func _consume_event() -> void:
 func _close() -> void:
 	if not visible:
 		return
+	_scroll_kinetics.stop()
 	visible = false
 	set_process_input(false)
 	closed.emit()

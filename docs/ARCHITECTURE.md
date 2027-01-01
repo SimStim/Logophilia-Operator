@@ -108,8 +108,8 @@ Persistent app header: title line (Logophilia logo + short edition name, Home ta
 
 ## 9. Testing and quality
 
-- `tests/run_tests.gd`: 13,394 checks (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
-- `tests/run_ui_tests.gd`: 9,122 checks (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings including weather toggle, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, icon font/glyph assets, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, startup/announcement, randomized taps).
+- `tests/run_tests.gd`: 13,622 checks (feed, corridors, rules, boarding model, solver, validator, stored solutions, properties, timer, layout generator, save, scoring, calibration, progression, pipeline, music sync).
+- `tests/run_ui_tests.gd`: 9,320 checks (state machine/input, feedback, approach lane/auto-finish, losses, timer/lifecycle, save/settings including weather toggle, explorer/progression/Vault, Frank/scoring, top bar, audio, ticker continuation, icon font/glyph assets, Portuguese localization, concurrent boarding/animation, modal idle timer, demo, startup/announcement, randomized taps).
 - `tools/ci_checks.sh` + `.github/workflows/ci.yml`: core/UI tests and free/paid PCK dry-run exports + artifact scans.
 
 ## 10. Design decisions
@@ -126,6 +126,6 @@ Persistent app header: title line (Logophilia logo + short edition name, Home ta
 | Scoring | `scoreVersion = 2` formula in §8; clean/hinted bests separate, clean ranks above hinted; failed/Vaulted score 0. |
 | Save/settings | `saveVersion = 3` contentHash-keyed records, atomic writes/backups/migrations; volumes 10% steps (defaults 10/30), autoPlay, weatherEffects, fontScale, theme, language (en/de/es/pt); no mid-level save. |
 | Themes/fonts | Light/Dark/System/C=64/ZX exact palettes (retro no shading), logical ink masks, 5-level font slider, JetBrains Mono Latin-1 + OFL attribution, Font Awesome Free 7.3.1 Solid UI icons (CC BY 4.0 / OFL, bundled license). |
-| Editions/builds | Free/paid same source with compile-time excludes/scans; IDs `eu.logophilia.operator`/`.galore`; signed AAB/APK via `tools/build_release.sh` + Nextcloud keys; R8 minification; matching official Godot Android native debug symbols copied beside each release APK/AAB (cached under `build/debug-symbols/`); version 0.0.2/code 3. |
+| Editions/builds | Free/paid same source with compile-time excludes/scans; IDs `eu.logophilia.operator`/`.galore`; signed AAB/APK via `tools/build_release.sh` + Nextcloud keys; R8 minification; matching official Godot Android native debug symbols copied beside each release APK/AAB (cached under `build/debug-symbols/`); version 0.0.3/code 4. |
 | Content/tooling | 200 paid / 100 free (every 2nd, 1:2) indexed levels in `data/levels/paid` & `free`, 40/tier paid, 20/tier free, W 2–30/P 4–7, frozen capacities; new levels paid-first/only; random-range generator `generate_levels.php` (default out `data/levels/paid`) + persistent `rules_bridge.gd` + `generator_ranges.json`/`level_pipeline.gd`/`layout_generator.gd`; `index_levels.php` produces both edition sets/manifests. |
 | Music | Remote API sync into `user://music` (verified/atomic/background), no bundled tracks anywhere; runtime cached playlist starts empty until sync; free-edition announcement check with startup spinner/modal gating Home. |

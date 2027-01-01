@@ -30,6 +30,8 @@ var _leaderboard_key_by_id: Dictionary = {}
 var _current_player_id: String = ""
 var _current_player_name: String = ""
 var _current_player_requested: bool = false
+var _sign_in_completed: bool = false
+var _auth_check_in_flight: bool = false
 
 
 func _init(achievement_ids_path: String = ACHIEVEMENT_IDS_PATH, leaderboard_ids_path: String = LEADERBOARD_IDS_PATH) -> void:
@@ -95,6 +97,8 @@ func _attach_plugin(plugin: Object) -> void:
 
 func _on_user_authenticated(is_authenticated: bool) -> void:
 	authenticated = is_authenticated
+	_sign_in_completed = true
+	_auth_check_in_flight = false
 	if authenticated:
 		_flush_pending()
 		if not _current_player_requested:
@@ -108,12 +112,15 @@ func _on_user_authenticated(is_authenticated: bool) -> void:
 		_pending_score_loads.clear()
 		for key in pending_loads.keys():
 			_load_scores_authenticated(str(key), bool(pending_loads[key]))
-	elif not _pending_score_loads.is_empty():
-		# Sign-in failed/cancelled; let the UI fall back to the local player row.
-		var failed_keys: Array = _pending_score_loads.keys()
-		_pending_score_loads.clear()
-		for key in failed_keys:
-			_set_scores_status(str(key), "error")
+	else:
+		_pending_show_leaderboard_id = ""
+		if not _pending_score_loads.is_empty():
+			# Sign-in failed/cancelled or the player is not signed in; let the
+			# UI fall back to the local player row instead of prompting again.
+			var failed_keys: Array = _pending_score_loads.keys()
+			_pending_score_loads.clear()
+			for key in failed_keys:
+				_set_scores_status(str(key), "error")
 
 
 func unlock(achievement_key: String) -> void:
@@ -153,7 +160,7 @@ func show_leaderboard(leaderboard_key: String) -> bool:
 		return false
 	if not authenticated:
 		_pending_show_leaderboard_id = id
-		android_plugin.signIn()
+		_request_auth_status_check()
 		return true
 	return _show_id(id)
 
@@ -170,10 +177,29 @@ func request_leaderboard_scores(leaderboard_key: String, force_reload: bool = fa
 	if not authenticated:
 		_pending_score_loads[key] = force_reload
 		_set_scores_status(key, "loading")
-		android_plugin.signIn()
+		_request_auth_status_check()
 		return true
 	_load_scores_authenticated(key, force_reload)
 	return true
+
+
+func _request_auth_status_check() -> void:
+	## Never trigger another interactive Play Games sign-in prompt from a
+	## leaderboard request. Startup already requests sign-in once; if that did
+	## not complete, only perform a silent isAuthenticated() check and let the
+	## leaderboard fall back to the local row when the player is signed out.
+	if android_plugin == null or authenticated or _auth_check_in_flight or not _sign_in_completed:
+		return
+	if android_plugin.has_method("isAuthenticated"):
+		_auth_check_in_flight = true
+		android_plugin.isAuthenticated()
+	else:
+		_pending_show_leaderboard_id = ""
+		if not _pending_score_loads.is_empty():
+			var failed_keys: Array = _pending_score_loads.keys()
+			_pending_score_loads.clear()
+			for key in failed_keys:
+				_set_scores_status(str(key), "error")
 
 
 func get_leaderboard_scores(leaderboard_key: String) -> Dictionary:

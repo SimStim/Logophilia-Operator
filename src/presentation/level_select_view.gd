@@ -17,6 +17,7 @@ const AssetArt = preload("res://src/presentation/asset_art.gd")
 const IconArt = preload("res://src/themes/icons.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 const ExternalLinks = preload("res://src/app/external_links.gd")
+const KineticScroll = preload("res://src/presentation/kinetic_scroll.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
 const LOADING_SPINNER_SPEED: float = TAU * 1.4
@@ -56,6 +57,7 @@ var _android_back_guard_until_ms: int = 0
 var _app_paused: bool = false
 var loading_level_id: String = ""
 var _loading_spinner_phase: float = 0.0
+var _scroll_kinetics: RefCounted = KineticScroll.new()
 
 
 func _ready() -> void:
@@ -121,11 +123,13 @@ func supports_level_loading_spinner() -> bool:
 
 
 func _process(delta: float) -> void:
+	_process_scroll_inertia(delta)
 	if loading_level_id != "":
 		_loading_spinner_phase = fposmod(_loading_spinner_phase + maxf(delta, 0.0) * LOADING_SPINNER_SPEED, TAU)
 		queue_redraw()
 		return
 	if _app_paused:
+		_scroll_kinetics.stop()
 		_idle_elapsed = 0.0
 		return
 	if save_store != null and not bool(save_store.get_settings().get("autoPlay", true)):
@@ -322,6 +326,7 @@ func refresh_entries() -> void:
 			_entries = progression.main_path_entries()
 	if not TIERS.has(selected_tier) or _entries_for_tier(selected_tier).is_empty():
 		selected_tier = _tier_for_next_playable()
+	_scroll_kinetics.stop()
 	scroll_offset = 0.0
 	_focus_next_playable_in_tier(false)
 	_clamp_scroll()
@@ -343,7 +348,7 @@ func max_scroll() -> float:
 	return maxf(0.0, content_h - float(m["grid_h"]))
 
 
-func set_scroll_offset(value: float) -> void:
+func _apply_scroll_offset(value: float) -> void:
 	var next_value: float = clampf(value, 0.0, max_scroll())
 	if is_equal_approx(next_value, scroll_offset):
 		return
@@ -351,8 +356,20 @@ func set_scroll_offset(value: float) -> void:
 	queue_redraw()
 
 
+func set_scroll_offset(value: float) -> void:
+	_scroll_kinetics.stop()
+	_apply_scroll_offset(value)
+
+
 func scroll_by(delta_px: float) -> void:
-	set_scroll_offset(scroll_offset + delta_px)
+	_scroll_kinetics.stop()
+	_apply_scroll_offset(scroll_offset + delta_px)
+
+
+func _process_scroll_inertia(delta: float) -> void:
+	if not _scroll_kinetics.active:
+		return
+	_apply_scroll_offset(_scroll_kinetics.step(delta, scroll_offset, max_scroll()))
 
 
 func _clamp_scroll() -> void:
@@ -393,6 +410,7 @@ func _next_playable_entry_in_tier(tier_name: String) -> Dictionary:
 
 func _focus_next_playable_in_tier(reset_to_top: bool = true) -> void:
 	if reset_to_top:
+		_scroll_kinetics.stop()
 		scroll_offset = 0.0
 	var target: Dictionary = _next_playable_entry_in_tier(selected_tier)
 	if target.is_empty():
@@ -459,6 +477,7 @@ func tier_entry_count() -> int:
 func select_tier(tier_name: String) -> void:
 	if not TIERS.has(tier_name):
 		return
+	_scroll_kinetics.stop()
 	selected_tier = tier_name
 	_focus_next_playable_in_tier(true)
 	queue_redraw()
@@ -626,29 +645,34 @@ func _hud_square_rect(center: Vector2, half: float) -> Rect2:
 	return Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
-func _begin_scroll_press(pos: Vector2) -> void:
+func _begin_scroll_press(pos: Vector2, timestamp: float = -1.0) -> void:
 	_reset_idle()
+	_scroll_kinetics.begin_drag(pos.y, timestamp)
 	_pointer_down = true
 	_pointer_dragged = false
 	_pointer_start = pos
 	_pointer_start_scroll = scroll_offset
 
 
-func _update_scroll_drag(pos: Vector2) -> void:
+func _update_scroll_drag(pos: Vector2, timestamp: float = -1.0) -> void:
 	if not _pointer_down:
 		return
 	if not _pointer_dragged and _pointer_start.distance_to(pos) > 10.0:
 		_pointer_dragged = true
 	if _pointer_dragged:
-		set_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
+		_scroll_kinetics.update_drag(pos.y, timestamp)
+		_apply_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
 
 
-func _end_scroll_press(pos: Vector2) -> void:
+func _end_scroll_press(pos: Vector2, timestamp: float = -1.0) -> void:
 	if not _pointer_down:
 		return
 	var was_drag: bool = _pointer_dragged
 	if was_drag:
-		set_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
+		_apply_scroll_offset(_pointer_start_scroll + (_pointer_start.y - pos.y))
+		_scroll_kinetics.end_drag(timestamp)
+	else:
+		_scroll_kinetics.stop()
 	_pointer_down = false
 	_pointer_dragged = false
 	if was_drag:
@@ -738,11 +762,14 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 				_pointer_dragged = false
 				_pointer_start = mb.position
 				_license_drag_last_y = mb.position.y
+				settings_overlay.begin_about_license_drag(mb.position.y)
 			elif _pointer_down:
 				_pointer_down = false
 				var was_drag: bool = _pointer_dragged
 				_pointer_dragged = false
-				if not was_drag:
+				if was_drag:
+					settings_overlay.end_about_license_drag()
+				else:
 					_handle_pointer(mb.position)
 			return true
 	elif event is InputEventMouseMotion:
@@ -757,11 +784,14 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 			_pointer_dragged = false
 			_pointer_start = st.position
 			_license_drag_last_y = st.position.y
+			settings_overlay.begin_about_license_drag(st.position.y)
 		elif _pointer_down:
 			_pointer_down = false
 			var was_drag2: bool = _pointer_dragged
 			_pointer_dragged = false
-			if not was_drag2:
+			if was_drag2:
+				settings_overlay.end_about_license_drag()
+			else:
 				_handle_pointer(st.position)
 		return true
 	elif event is InputEventScreenDrag:
@@ -772,12 +802,12 @@ func _handle_about_license_input(event: InputEvent) -> bool:
 	return false
 
 
-func _license_drag_update(pos: Vector2) -> void:
+func _license_drag_update(pos: Vector2, timestamp: float = -1.0) -> void:
 	if _pointer_start.distance_to(pos) > 10.0:
 		_pointer_dragged = true
 	if _pointer_dragged:
 		var dy: float = _license_drag_last_y - pos.y
-		settings_overlay.scroll_about_license(dy)
+		settings_overlay.update_about_license_drag(dy, pos.y, timestamp)
 		_license_drag_last_y = pos.y
 
 

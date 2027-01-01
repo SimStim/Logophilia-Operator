@@ -10,18 +10,43 @@ var _items_cache: Array = []
 var _items_dirty: bool = true
 var _icon_cache: Dictionary = {}
 var _locked_icon_cache: Dictionary = {}
+var _achievement_signal_connected: bool = false
 
 
 func bind_achievements(p_achievement_service: RefCounted, p_catalog: RefCounted, p_progression: RefCounted, p_save_store: RefCounted = null, p_audio_service: Node = null) -> void:
 	achievement_service = p_achievement_service
 	super.bind(p_catalog, p_progression, false, p_save_store, p_audio_service, "common", p_achievement_service)
+	_connect_achievement_signal()
 	scroll_offset = 0.0
 	refresh_achievements()
 
 
-func _process(_delta: float) -> void:
+func _connect_achievement_signal() -> void:
+	if _achievement_signal_connected or achievement_service == null:
+		return
+	if not achievement_service.has_signal("achievement_unlocked"):
+		return
+	var callback := Callable(self, "_on_achievement_unlocked")
+	if not achievement_service.is_connected("achievement_unlocked", callback):
+		achievement_service.connect("achievement_unlocked", callback)
+		_achievement_signal_connected = true
+
+
+func _exit_tree() -> void:
+	if _achievement_signal_connected and achievement_service != null:
+		var callback := Callable(self, "_on_achievement_unlocked")
+		if achievement_service.is_connected("achievement_unlocked", callback):
+			achievement_service.disconnect("achievement_unlocked", callback)
+	_achievement_signal_connected = false
+
+
+func _on_achievement_unlocked(_key: String) -> void:
+	refresh_achievements()
+
+
+func _process(delta: float) -> void:
 	# The achievements view does not run the idle auto-play timer.
-	pass
+	_process_scroll_inertia(delta)
 
 
 func _activate_levels_button() -> void:
@@ -39,6 +64,7 @@ func _tier_at(_pos: Vector2) -> String:
 func refresh_entries() -> void:
 	## Override inherited level-catalog entry refresh; achievements own content.
 	_entries = []
+	_scroll_kinetics.stop()
 	scroll_offset = 0.0
 	_clamp_scroll()
 	queue_redraw()
@@ -47,6 +73,7 @@ func refresh_entries() -> void:
 func refresh_achievements() -> void:
 	_items_dirty = true
 	_items_cache = achievement_entries()
+	_scroll_kinetics.stop()
 	scroll_offset = clampf(scroll_offset, 0.0, max_scroll())
 	queue_redraw()
 
@@ -153,18 +180,6 @@ func _content_height(m: Dictionary) -> float:
 func max_scroll() -> float:
 	var m: Dictionary = _metrics()
 	return maxf(0.0, _content_height(m) - float(m["list_h"]))
-
-
-func set_scroll_offset(value: float) -> void:
-	var next_value: float = clampf(value, 0.0, max_scroll())
-	if is_equal_approx(next_value, scroll_offset):
-		return
-	scroll_offset = next_value
-	queue_redraw()
-
-
-func scroll_by(delta_px: float) -> void:
-	set_scroll_offset(scroll_offset + delta_px)
 
 
 func _draw() -> void:

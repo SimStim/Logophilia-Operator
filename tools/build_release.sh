@@ -6,7 +6,8 @@
 # minification, and copy the generated R8 mapping beside the AAB.
 # Release/APK/AAB builds also place the matching official Godot Android native
 # debug symbols zip beside the artifact for Play Console upload (cached under
-# build/debug-symbols; override with OPERATOR_DEBUG_SYMBOLS_PATH).
+# build/debug-symbols; override with OPERATOR_DEBUG_SYMBOLS_PATH). The zip is
+# only rewritten when its contents change (i.e. when the Godot version changes).
 #
 # Usage:
 #   GODOT=/path/to/godot tools/build_release.sh android-free [debug|release|aab] [output]
@@ -119,8 +120,12 @@ if [ "$BUILD_KIND" = "release" ] || [ "$BUILD_KIND" = "aab" ]; then
     *.apk) SYMBOLS_OUT="${OUT%.apk}-debug-symbols.zip" ;;
     *) SYMBOLS_OUT="${OUT}-debug-symbols.zip" ;;
   esac
-  cp -f "$SYMBOLS_CACHE" "$SYMBOLS_OUT"
-  echo "Copied Godot ${GODOT_TAG} native debug symbols -> $SYMBOLS_OUT"
+  if [ -f "$SYMBOLS_OUT" ] && cmp -s "$SYMBOLS_CACHE" "$SYMBOLS_OUT"; then
+    echo "Godot ${GODOT_TAG} native debug symbols unchanged -> $SYMBOLS_OUT"
+  else
+    cp -f "$SYMBOLS_CACHE" "$SYMBOLS_OUT"
+    echo "Copied Godot ${GODOT_TAG} native debug symbols -> $SYMBOLS_OUT"
+  fi
 fi
 
 python3 tools/scan_artifact.py "$OUT" --edition "$EDITION"

@@ -1,8 +1,8 @@
-# Play Store submission materials — Logophilia Operator 0.0.2
+# Play Store submission materials — Logophilia Operator 0.0.3
 
 This folder collects the assets needed to prepare a Google Play listing for
-**Logophilia Operator** (`eu.logophilia.operator`), version **0.0.2 (versionCode
-3)**, and its Play Games project **Logophilia Operator** (`501933055057`).
+**Logophilia Operator** (`eu.logophilia.operator`), version **0.0.3 (versionCode
+4)**, and its Play Games project **Logophilia Operator** (`501933055057`).
 Everything here is based on Operator's own code and documentation and on
 screen captures of the running free debug build on the API 36 emulator.
 
@@ -87,12 +87,14 @@ series to choose from:
   `app-access-reviewer-notes.md`. They describe Operator's actual behaviour,
   including Google Play Games Services, but the developer is responsible for
   the final Play Console answers.
-- Confirm the final release version/versionCode. The current source and
-  existing AABs are `0.0.2` / `versionCode 3`; rebuild the release AABs after
-  the latest UI changes before uploading a release to Play.
+- Release **0.0.3** (`versionCode 4`) release artifacts are built, staged under
+  `/home/Ed/Nextcloud-Logophilia/Logophilia.eu/Apps/Logophilia-Operator/`, and
+  the free AAB was uploaded to Play Console internal testing with the native
+  debug symbols. Paid Galore artifacts are staged; Galore is still not
+  in Play Console.
 - Upload the **Play AAB**, not a debug APK:
-  `Logophilia.eu/Apps/Logophilia-Operator/LogophiliaOperator-0.0.2.aab` once
-  built (see `submission-checklist.md` for the build commands).
+  `Logophilia.eu/Apps/Logophilia-Operator/LogophiliaOperator-0.0.3.aab`
+  (see `submission-checklist.md` for details).
 - Play Games project `501933055057` is still **Draft**. Its Properties fields
   are filled from these assets, but the project, achievements and leaderboards
   must not be published until the final release decision. Galore must still be

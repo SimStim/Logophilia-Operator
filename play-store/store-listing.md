@@ -1,4 +1,4 @@
-# Play Store listing copy — Logophilia Operator 0.0.2
+# Play Store listing copy — Logophilia Operator 0.0.3
 
 Use one option per field. Character counts are given for Play Console limits.
 
@@ -10,8 +10,7 @@ Use one option per field. Character counts are given for Play Console limits.
 - **Paid edition:** `Logophilia Operator Galore` (`eu.logophilia.operator.galore`,
   27-character name), a separate one-time paid app sharing the same Play Games
   project
-- **Version for this upload:** `0.0.2` (`versionCode 3`) — confirm the final
-  version bump before release
+- **Version for this upload:** `0.0.3` (`versionCode 4`)
 - **Category suggestion:** `Games > Puzzle` (Play Games game category: `Puzzle`)
 - **Price:** Free. No ads, no in-app purchases.
 - **Support email:** `eduard.pech@logophilia.eu`
@@ -104,13 +103,13 @@ Use one option per field. Character counts are given for Play Console limits.
 
 ## Release notes / What's new (500 characters max)
 
-### Option 1 — full first-release notes
+### Option 1 — 0.0.3 release notes (recommended)
 
-`First Play Store release. 100 free levels across five tiers, Vault, Call Frank hints, Auto-Resolve, five themes (System, Light, Dark, C=64, ZX Spectrum), four languages, 32 Play Games achievements and ten leaderboards. Operator Galore adds the 200-level paid edition. No ads, no in-app purchases.` — 296 chars
+`Free edition expands to 100 levels across five tiers. New Google Play Games achievements (32) and ten leaderboards, with in-app Achievements and Leaderboards views on Home. New Auto-Resolve setting; Music defaults to 30%; level cards show manuscript and car icons; free-edition startup announcements; About shows the app version and compact credits. No ads or in-app purchases.` — 377 chars
 
-### Option 2 — shorter Play-focused variant
+### Option 2 — shorter 0.0.3 variant
 
-`First Play Store release. 100 free levels in five tiers, Vault, Call Frank hints, Auto-Resolve, five themes, four languages, 32 Play Games achievements and ten leaderboards. No ads, no in-app purchases.` — 202 chars
+`Free edition expands to 100 levels. New Play Games achievements and leaderboards with in-app views from Home, Auto-Resolve setting, 30% default music, new card icons, startup announcements and updated About/credits. No ads or in-app purchases.` — 243 chars
 
 ## Screenshot captions (reference)
 
@@ -186,4 +185,4 @@ When adding **Logophilia Operator Galore** to Play Console:
 
 ### Galore release notes (500 characters max)
 
-`First Play Store release of Operator Galore. 200 levels across five tiers (40 per tier), including 100 paid-exclusive levels, Vault, Call Frank hints, Auto-Resolve, five themes, four languages, 32 Play Games achievements and ten leaderboards. No ads, no in-app purchases.` — 271 chars
+`Operator Galore 0.0.3: 200 levels across five tiers (40 per tier), including 100 paid-exclusive levels, Vault, Call Frank hints, Auto-Resolve, five themes, four languages, 32 Play Games achievements and ten leaderboards. No ads, no in-app purchases.` — 249 chars

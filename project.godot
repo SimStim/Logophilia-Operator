@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Logophilia Operator"
-config/version="0.0.2"
+config/version="0.0.3"
 config/description="Logophilia Operator — deterministic exit-corridor bus puzzle"
 config/icon="res://assets/app-icon.png"
 run/main_scene="res://src/presentation/app_root.tscn"

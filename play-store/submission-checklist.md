@@ -1,7 +1,21 @@
-# Play Console submission checklist — Logophilia Operator 0.0.2
+# Play Console submission checklist — Logophilia Operator 0.0.3
 
 ## Current upload state (1 January 2027)
 
+- **Play Console internal testing release:** **4 (0.0.3)** created, uploaded and
+  released on 1 January 2027; status **Available to internal testers** (not
+  reviewed). Free AAB `LogophiliaOperator-0.0.3.aab` (41 MB), release notes
+  0.0.3 option 1, and native debug symbols `native-debug-symbols.zip` (796 MB)
+  uploaded for bundle 4 (0.0.3). Production remains inactive; Galore is not yet
+  in Play Console.
+- **Release artifacts staged** in
+  `/home/Ed/Nextcloud-Logophilia/Logophilia.eu/Apps/Logophilia-Operator/`:
+  `LogophiliaOperator-0.0.3.{aab,apk}` and
+  `LogophiliaOperator-paid-0.0.3.{aab,apk}`; R8 mappings remain beside the
+  build artifacts in `build/`. The Godot native debug symbols are unchanged
+  from 0.0.2 (same Godot 4.8 engine build), so no new 0.0.3 copy is staged;
+  reuse the existing `LogophiliaOperator-0.0.2-debug-symbols.zip` in the Apps
+  folder (the staging script only writes a new copy when the symbols change).
 - **Play Console free store listing:** saved as **Draft** — app name
   `Logophilia Operator`, short description option 1, full description option A,
   app icon `app-icon-512.png`, replacement feature graphic
@@ -19,15 +33,15 @@
   not sent for review). Store Listing contact details were left unchanged
   because that dialog only offers **Save and publish**; use
   `eduard.pech@logophilia.eu` and `https://logophilia.eu/operator/` when ready.
-- **Still to do before release:** complete the remaining App content
-  declarations; create and link `Logophilia Operator Galore`; rebuild the
-  release AABs after the latest UI changes; final release approval before
-  clicking Publish / Save and publish.
+- **Still to do before public release:** complete the remaining App content
+  declarations; create and link `Logophilia Operator Galore`; final production
+  release approval before promoting from internal testing or publishing the
+  store listing / Play Games project.
 
 ## Artifacts
 
 - **Free edition package:** `eu.logophilia.operator`; current source version
-  `0.0.2` (`versionCode 3`).
+  `0.0.3` (`versionCode 4`).
 - **Paid edition package:** `eu.logophilia.operator.galore` (Logophilia
   Operator Galore); same version settings. It is **not yet present in Play
   Console** and must be created/linked to the Play Games project separately.
@@ -40,8 +54,7 @@
 
   Confirm the final version name/version code before building; current
   `build/operator-free-release.aab` and `build/operator-paid-release.aab`
-  (0.0.2 / 3) were built before the latest UI/settings changes and should be
-  rebuilt before upload.
+  (0.0.3 / 4) are the release artifacts built for this cut.
 - Signing: release/upload key from the git-ignored `keystore.properties`
   (`operator-release.keystore`, alias `operator`). R8 mapping is copied beside
   each AAB; official Godot native debug symbols zip is copied beside the AAB
@@ -59,7 +72,7 @@
     (`zipalign -c -P 16 -v 4`).
   - Free/paid isolation scan passes in `tools/build_release.sh`
     (`tools/scan_artifact.py`).
-  - Latest local suites: core 13,615 checks and UI 9,292 checks, 0 failures.
+  - Latest local suites: core 13,615 checks and UI 9,309 checks, 0 failures.
 
 ## Play Console — App content
 
@@ -110,8 +123,8 @@ Complete each section for the free app (`4971979729557200900`):
   `https://logophilia.eu/operator/` in Store settings → Store Listing contact
   details. Deliberately not saved yet because that dialog requires
   **Save and publish**; apply when ready to publish the listing.
-- [ ] **Release notes / What's new:** option 1 or 2 from `store-listing.md`
-  (≤500 chars).
+- [x] **Release notes / What's new:** 0.0.3 option 1 used in internal testing
+  release 4 (≤500 chars).
 - [x] **English (default) language:** app name and descriptions filled.
 - [x] **Save as draft** — not published.
 
@@ -139,8 +152,8 @@ until the release decision is made.
 
 ## Testing and rollout
 
-- [ ] Upload the rebuilt free AAB to an internal testing track first (do not
-  publish to production yet).
+- [x] Upload the rebuilt free AAB to the internal testing track (release
+  4 / 0.0.3) with the native debug symbols; do not publish to production yet.
 - [ ] Install the Play-signed build on a device with a Google Play Games
   profile: verify sign-in, achievements unlocking, leaderboard submissions and
   rankings, own-row highlight/pinning, Free/Paid toggles and stars-only tabs.
@@ -155,8 +168,9 @@ until the release decision is made.
 
 - Operator (`eu.logophilia.operator`) is free with no ads and no in-app
   purchases. Operator Galore is a separate paid app, not an IAP.
-- Current release AABs predate the latest UI/settings changes; rebuild before
-  uploading.
+- Release 0.0.3 artifacts are built and staged; the free AAB is released on
+  internal testing. Paid Operator Galore artifacts are staged only (not yet in
+  Play Console).
 - The emulator has no signed-in Google Play Games profile, so
   `phone-05-leaderboards-dark.png` shows the local fallback row rather than
   live multiplayer rows. Re-capture after signing in if desired; it is not a

@@ -18,9 +18,13 @@ class FakePlayGamesPlugin extends RefCounted:
 	var player_score_requests: Array = []
 	var current_player_requests: int = 0
 	var sign_in_calls: int = 0
+	var is_authenticated_calls: int = 0
 
 	func signIn() -> void:
 		sign_in_calls += 1
+
+	func isAuthenticated() -> void:
+		is_authenticated_calls += 1
 
 	func loadCurrentPlayer(_force_reload: bool) -> void:
 		current_player_requests += 1
@@ -278,7 +282,7 @@ static func _test_play_games_backend(t) -> void:
 	backend.submit_score("free_common", 1500)
 	backend.submit_score("paid_rare", 700)
 	t.check(backend.show_leaderboard("paid_legendary"), "show leaderboard queues before auth")
-	t.eq(plugin.sign_in_calls, 2, "queued leaderboard view prompts sign-in")
+	t.eq(plugin.sign_in_calls, 1, "queued leaderboard view does not re-prompt sign-in")
 	t.eq(plugin.submitted.size(), 0, "scores wait for authentication")
 	t.eq(plugin.shown_ids.size(), 0, "leaderboard view waits for authentication")
 	plugin.userAuthenticated.emit(true)
@@ -305,7 +309,7 @@ static func _test_play_games_ranking(t) -> void:
 	var plugin := FakePlayGamesPlugin.new()
 	backend._attach_plugin(plugin)
 	t.check(backend.request_leaderboard_scores("free_common", true), "ranking request queues before sign-in")
-	t.eq(plugin.sign_in_calls, 2, "ranking request before auth prompts sign-in")
+	t.eq(plugin.sign_in_calls, 1, "ranking request before auth does not re-prompt sign-in")
 	plugin.userAuthenticated.emit(true)
 	t.eq(plugin.current_player_requests, 1, "authentication loads current player")
 	t.eq(plugin.top_score_requests.size(), 1, "authentication loads queued top scores")
@@ -364,6 +368,24 @@ static func _test_play_games_ranking(t) -> void:
 	backend.request_leaderboard_scores("free_common", false)
 	t.eq(plugin.top_score_requests.size(), 2, "authenticated reload requests top scores immediately")
 	t.eq(plugin.player_score_requests.size(), 2, "authenticated reload requests player score immediately")
+
+	# After a failed/cancelled startup sign-in, leaderboard requests only make a
+	# silent isAuthenticated() check and never trigger another sign-in prompt.
+	var failed_backend = PlayGamesBackend.new()
+	var failed_plugin := FakePlayGamesPlugin.new()
+	failed_backend._attach_plugin(failed_plugin)
+	failed_plugin.userAuthenticated.emit(false)
+	failed_backend.request_leaderboard_scores("free_common", true)
+	t.eq(failed_plugin.sign_in_calls, 1, "leaderboard request after failed sign-in does not prompt again")
+	t.eq(failed_plugin.is_authenticated_calls, 1, "leaderboard request after failed sign-in performs silent auth check")
+	failed_plugin.userAuthenticated.emit(false)
+	t.eq(str(failed_backend.get_leaderboard_scores("free_common").get("status", "")), "error", "silent auth failure marks ranking error for local fallback")
+	failed_backend.request_leaderboard_scores("free_common", true)
+	t.eq(failed_plugin.sign_in_calls, 1, "subsequent leaderboard tier change still does not prompt sign-in")
+	t.eq(failed_plugin.is_authenticated_calls, 2, "subsequent tier change uses another silent auth check")
+	failed_plugin.userAuthenticated.emit(false)
+	t.eq(str(failed_backend.get_leaderboard_scores("free_common").get("status", "")), "error", "signed-out ranking keeps local fallback status")
+	t.eq(failed_plugin.top_score_requests.size(), 0, "signed-out ranking never requests Play Games scores")
 
 	var no_plugin = PlayGamesBackend.new()
 	t.check(not no_plugin.request_leaderboard_scores("free_common"), "desktop/no-plugin ranking request returns false")
