@@ -28,6 +28,8 @@ signal vault_requested
 signal levels_requested
 signal back_requested
 signal home_requested
+signal leaderboards_requested
+signal achievements_requested
 signal idle_timeout
 
 var catalog: RefCounted = null
@@ -494,6 +496,18 @@ func _header_center_y() -> float:
 	return float(m["menu_center_y"])
 
 
+func _header_leaderboard_center() -> Vector2:
+	## Leaderboard button at top-right on the app-name/title row.
+	var hm: Dictionary = BoardLayout.header_metrics(size)
+	return hm["leaderboard_center"]
+
+
+func _header_achievements_center() -> Vector2:
+	## Achievements button just left of the leaderboard button on the title row.
+	var hm: Dictionary = BoardLayout.header_metrics(size)
+	return hm["achievements_center"]
+
+
 func _header_vault_center() -> Vector2:
 	## Persistent top-left Vault button (same position in every view).
 	var m: Dictionary = _metrics()
@@ -573,6 +587,11 @@ func _tier_at(pos: Vector2) -> String:
 func _header_button_at(pos: Vector2) -> String:
 	var m: Dictionary = _metrics()
 	var r: float = float(m["hud_radius"])
+	var title_hit_radius: float = r * 1.15
+	if _hud_square_rect(_header_achievements_center(), title_hit_radius).has_point(pos):
+		return "achievements"
+	if _hud_square_rect(_header_leaderboard_center(), title_hit_radius).has_point(pos):
+		return "leaderboards"
 	if _hud_square_rect(_header_settings_center(), r * 1.15).has_point(pos):
 		return "settings"
 	if _hud_square_rect(_header_about_center(), r * 1.15).has_point(pos):
@@ -973,6 +992,12 @@ func _handle_pointer(pos: Vector2) -> void:
 	if button == "home":
 		home_requested.emit()
 		return
+	if button == "leaderboards":
+		leaderboards_requested.emit()
+		return
+	if button == "achievements":
+		achievements_requested.emit()
+		return
 	if button == "vault":
 		if vault_mode:
 			refresh_entries()
@@ -1015,6 +1040,8 @@ func _draw() -> void:
 	var header_rect := Rect2(0.0, 0.0, size.x, float(m["grid_y"]))
 	draw_rect(header_rect, Palette.BACKGROUND, true)
 	AppHeader.draw_title(self, size)
+	_draw_achievements_button(_header_achievements_center(), float(m["hud_radius"]))
+	_draw_leaderboard_button(_header_leaderboard_center(), float(m["hud_radius"]))
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
@@ -1061,6 +1088,18 @@ func _draw_scrollbar(m: Dictionary) -> void:
 	var thumb_y: float = grid_y + (grid_h - thumb_h) * clampf(scroll_offset / max_s, 0.0, 1.0)
 	draw_rect(Rect2(track_x, grid_y, track_w, grid_h), Palette.alpha(Palette.BORDER, 0.35), true)
 	draw_rect(Rect2(track_x, thumb_y, track_w, thumb_h), Palette.alpha(Palette.WHITE, 0.65), true)
+
+
+func _draw_achievements_button(center: Vector2, radius: float) -> void:
+	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	IconArt.draw_button_icon(self, center, radius, "achievements", Palette.WHITE)
+
+
+func _draw_leaderboard_button(center: Vector2, radius: float) -> void:
+	var rect := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	_draw_box(rect, Palette.alpha(Palette.PANEL_LIGHT, 0.95), Palette.BORDER, int(radius * 0.45), 2)
+	IconArt.draw_button_icon(self, center, radius, "leaderboard", Palette.WHITE)
 
 
 func _draw_levels_button(center: Vector2, radius: float) -> void:

@@ -10,12 +10,18 @@ const PlayGamesBackend = preload("res://src/app/play_games_backend.gd")
 
 class FakePlayGamesPlugin extends RefCounted:
 	signal userAuthenticated(is_authenticated: bool)
+	signal topScoresLoaded(leaderboard_id: String, json_data: String)
+	signal scoreLoaded(leaderboard_id: String, json_data: String)
+	signal currentPlayerLoaded(player_json: String)
 
 	var unlocked_ids: Array[String] = []
 	var sign_in_calls: int = 0
 
 	func signIn() -> void:
 		sign_in_calls += 1
+
+	func loadCurrentPlayer(_force_reload: bool) -> void:
+		pass
 
 	func unlockAchievement(achievement_id: String) -> void:
 		unlocked_ids.append(achievement_id)
@@ -128,6 +134,7 @@ static func run(t) -> void:
 	_test_free_flow(t)
 	_test_paid_flow(t)
 	_test_backfill(t)
+	_test_unlock_sequence(t)
 	_test_play_games_backend(t)
 
 
@@ -378,6 +385,26 @@ static func _test_backfill(t) -> void:
 	t.check(service.is_unlocked("ach_polyglot"), "backfill Polyglot from flags")
 	t.check(service.is_unlocked("ach_old_school"), "backfill Old School from saved theme/flag")
 	t.check(not service.is_unlocked("ach_both_eras"), "backfill Older School waits for zx")
+	_cleanup(path)
+
+
+static func _test_unlock_sequence(t) -> void:
+	var base: String = "user://test_ach_sequence_%d" % OS.get_process_id()
+	var path: String = base + ".json"
+	_cleanup(path)
+	var store = SaveStore.new(path)
+	store.load_save()
+	var catalog = _make_catalog()
+	var progression = FakeProgression.new(catalog, store)
+	var service = AchievementService.new(store, catalog, progression, null, false)
+	service.unlock("ach_meet_frank")
+	service.unlock("ach_smartass")
+	service.unlock("ach_cosmopolitan")
+	t.check(service.unlock_sequence() == ["ach_meet_frank", "ach_smartass", "ach_cosmopolitan"], "unlock sequence preserves chronological unlock order")
+	var store2 = SaveStore.new(path)
+	store2.load_save()
+	var service2 = AchievementService.new(store2, catalog, FakeProgression.new(catalog, store2), null, false)
+	t.check(service2.unlock_sequence() == ["ach_meet_frank", "ach_smartass", "ach_cosmopolitan"], "unlock sequence persists across reload")
 	_cleanup(path)
 
 

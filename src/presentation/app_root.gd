@@ -18,6 +18,8 @@ const PlayGamesBackend = preload("res://src/app/play_games_backend.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
+const LeaderboardView = preload("res://src/presentation/leaderboard_view.gd")
+const AchievementsView = preload("res://src/presentation/achievements_view.gd")
 const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
 const StartupSpinner = preload("res://src/presentation/startup_spinner.gd")
 const WindowOverlay = preload("res://src/presentation/window_overlay.gd")
@@ -45,6 +47,8 @@ var achievement_service: RefCounted = null
 var leaderboard_service: RefCounted = null
 var current_view: Control = null
 var level_screen: Control = null
+var leaderboard_view: Control = null
+var achievements_view: Control = null
 var announcement_modal: Control = null
 var startup_spinner: Control = null
 var _startup_pending: bool = true
@@ -184,7 +188,7 @@ func _warm_up_level_visuals() -> void:
 func _process(delta: float) -> void:
 	if save_store == null:
 		return
-	if _announcement_open() and current_view != null and is_instance_valid(current_view):
+	if (_announcement_open() or _secondary_overlay_open()) and current_view != null and is_instance_valid(current_view):
 		if current_view.has_method("_reset_idle"):
 			current_view._reset_idle()
 		elif current_view.has_method("reset_idle_timer"):
@@ -203,6 +207,10 @@ func _on_track_downloaded(file_name: String) -> void:
 
 
 func _clear_current() -> void:
+	if _leaderboard_overlay_open():
+		_close_leaderboards()
+	if _achievements_overlay_open():
+		_close_achievements()
 	if current_view != null and is_instance_valid(current_view):
 		if current_view.get_parent() == self:
 			remove_child(current_view)
@@ -216,12 +224,132 @@ func _announcement_open() -> bool:
 			and announcement_modal.visible
 
 
+func _leaderboard_overlay_open() -> bool:
+	return leaderboard_view != null and is_instance_valid(leaderboard_view)
+
+
+func _achievements_overlay_open() -> bool:
+	return achievements_view != null and is_instance_valid(achievements_view)
+
+
+func _secondary_overlay_open() -> bool:
+	return _leaderboard_overlay_open() or _achievements_overlay_open()
+
+
+func _pause_underlying_for_overlay() -> void:
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	if current_view.has_method("begin_leaderboard_overlay"):
+		current_view.begin_leaderboard_overlay()
+	else:
+		if current_view.has_method("_reset_idle"):
+			current_view._reset_idle()
+		current_view.set_process(false)
+
+
+func _resume_underlying_after_overlay() -> void:
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	if current_view.has_method("end_leaderboard_overlay"):
+		current_view.end_leaderboard_overlay()
+	else:
+		current_view.set_process(true)
+
+
+func _show_leaderboards() -> void:
+	if _announcement_open():
+		return
+	if _leaderboard_overlay_open():
+		_refresh_leaderboards()
+		return
+	if _achievements_overlay_open():
+		_close_achievements()
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	leaderboard_view = LeaderboardView.new()
+	add_child(leaderboard_view)
+	leaderboard_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	leaderboard_view.bind_leaderboard(leaderboard_service, catalog, progression, save_store, audio_service, achievement_service)
+	leaderboard_view.back_requested.connect(_close_leaderboards)
+	leaderboard_view.home_requested.connect(_show_home)
+	leaderboard_view.levels_requested.connect(_show_level_select)
+	leaderboard_view.vault_requested.connect(_show_vault.bind("levels"))
+	leaderboard_view.leaderboards_requested.connect(_refresh_leaderboards)
+	leaderboard_view.achievements_requested.connect(_show_achievements)
+	_pause_underlying_for_overlay()
+	move_child(leaderboard_view, get_child_count() - 1)
+	_apply_announcement_block()
+
+
+func _refresh_leaderboards() -> void:
+	if _leaderboard_overlay_open() and leaderboard_view.has_method("refresh_scores"):
+		leaderboard_view.refresh_scores(true)
+
+
+func _close_leaderboards() -> void:
+	if not _leaderboard_overlay_open():
+		return
+	var closing: Control = leaderboard_view
+	leaderboard_view = null
+	if closing.get_parent() == self:
+		remove_child(closing)
+	closing.queue_free()
+	_resume_underlying_after_overlay()
+	_apply_announcement_block()
+
+
+func _show_achievements() -> void:
+	if _announcement_open():
+		return
+	if _achievements_overlay_open():
+		_refresh_achievements()
+		return
+	if _leaderboard_overlay_open():
+		_close_leaderboards()
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	achievements_view = AchievementsView.new()
+	add_child(achievements_view)
+	achievements_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	achievements_view.bind_achievements(achievement_service, catalog, progression, save_store, audio_service)
+	achievements_view.back_requested.connect(_close_achievements)
+	achievements_view.home_requested.connect(_show_home)
+	achievements_view.levels_requested.connect(_show_level_select)
+	achievements_view.vault_requested.connect(_show_vault.bind("levels"))
+	achievements_view.achievements_requested.connect(_refresh_achievements)
+	achievements_view.leaderboards_requested.connect(_show_leaderboards)
+	_pause_underlying_for_overlay()
+	move_child(achievements_view, get_child_count() - 1)
+	_apply_announcement_block()
+
+
+func _refresh_achievements() -> void:
+	if _achievements_overlay_open() and achievements_view.has_method("refresh_achievements"):
+		achievements_view.refresh_achievements()
+
+
+func _close_achievements() -> void:
+	if not _achievements_overlay_open():
+		return
+	var closing: Control = achievements_view
+	achievements_view = null
+	if closing.get_parent() == self:
+		remove_child(closing)
+	closing.queue_free()
+	_resume_underlying_after_overlay()
+	_apply_announcement_block()
+
+
 func _apply_announcement_block() -> void:
 	if _announcement_open():
 		move_child(announcement_modal, get_child_count() - 1)
+	if _leaderboard_overlay_open():
+		move_child(leaderboard_view, get_child_count() - 1)
+	if _achievements_overlay_open():
+		move_child(achievements_view, get_child_count() - 1)
 	if current_view == null or not is_instance_valid(current_view):
 		return
-	var blocked: bool = _announcement_open()
+	var blocked: bool = _announcement_open() or _secondary_overlay_open()
 	current_view.set_meta("operator_modal_open", blocked)
 	current_view.set_process_input(not blocked)
 
@@ -281,6 +409,8 @@ func _show_home() -> void:
 	view.play_requested.connect(_show_level_select)
 	view.levels_requested.connect(_show_level_select)
 	view.vault_requested.connect(_show_vault.bind("home"))
+	view.leaderboards_requested.connect(_show_leaderboards)
+	view.achievements_requested.connect(_show_achievements)
 	view.idle_timeout.connect(_show_demo.bind("home"))
 	view.exit_requested.connect(_on_exit_requested)
 	_apply_announcement_block()
@@ -308,6 +438,8 @@ func _show_level_select(source_level_id: String = "") -> void:
 	view.vault_requested.connect(_show_vault.bind("levels"))
 	view.back_requested.connect(_show_home)
 	view.home_requested.connect(_show_home)
+	view.leaderboards_requested.connect(_show_leaderboards)
+	view.achievements_requested.connect(_show_achievements)
 	view.idle_timeout.connect(_show_demo.bind("levels"))
 	_prefetch_level_screen_scene()
 	_apply_announcement_block()
@@ -334,6 +466,8 @@ func _show_vault(back_to: String = "home") -> void:
 	view.levels_requested.connect(_show_level_select)
 	view.back_requested.connect(_on_vault_back.bind(back_to))
 	view.home_requested.connect(_show_home)
+	view.leaderboards_requested.connect(_show_leaderboards)
+	view.achievements_requested.connect(_show_achievements)
 	view.idle_timeout.connect(_show_demo.bind(back_to))
 	_apply_announcement_block()
 
@@ -437,6 +571,8 @@ func _configure_level_screen(scene: Control, level_id: String) -> void:
 	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
+	scene.leaderboards_requested.connect(_show_leaderboards)
+	scene.achievements_requested.connect(_show_achievements)
 	scene.idle_timeout.connect(_show_demo.bind("levels"))
 
 
@@ -444,7 +580,7 @@ func _show_demo(origin: String = "levels") -> void:
 	## Solver-driven attract/auto-play mode triggered by level-select idleness:
 	## plays level-0001 using the exact witness with no save/progress/score
 	## writes; player can exit at any time via Android Back/restart/settings.
-	if catalog == null or _announcement_open():
+	if catalog == null or _announcement_open() or _secondary_overlay_open():
 		return
 	_open_serial += 1
 	var demo_id: String = "level-0001"
@@ -471,6 +607,8 @@ func _show_demo(origin: String = "levels") -> void:
 	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
+	scene.leaderboards_requested.connect(_show_leaderboards)
+	scene.achievements_requested.connect(_show_achievements)
 	scene.idle_timeout.connect(_show_demo.bind(origin))
 	_apply_announcement_block()
 

@@ -355,6 +355,90 @@
       "de": "Frank, der Boss: etwas seltsam, aber man sieht es ihm nicht an.",
       "es": "Frank, el jefe: es un poco raro, pero no se le nota en la cara.",
       "pt": "Frank, o chefe: ele é meio esquisito, mas não dá para perceber pela aparência."
+    },
+    "leaderboards.title": {
+      "en": "Leaderboards",
+      "de": "Ranglisten",
+      "es": "Clasificaciones",
+      "pt": "Classificações"
+    },
+    "leaderboards.free": {
+      "en": "Free",
+      "de": "Kostenlos",
+      "es": "Gratis",
+      "pt": "Grátis"
+    },
+    "leaderboards.paid": {
+      "en": "Paid",
+      "de": "Bezahlt",
+      "es": "De pago",
+      "pt": "Pago"
+    },
+    "tier.common": {
+      "en": "Common",
+      "de": "Gewöhnlich",
+      "es": "Común",
+      "pt": "Comum"
+    },
+    "tier.uncommon": {
+      "en": "Uncommon",
+      "de": "Ungewöhnlich",
+      "es": "Poco común",
+      "pt": "Incomum"
+    },
+    "tier.rare": {
+      "en": "Rare",
+      "de": "Selten",
+      "es": "Raro",
+      "pt": "Raro"
+    },
+    "tier.epic": {
+      "en": "Epic",
+      "de": "Episch",
+      "es": "Épico",
+      "pt": "Épico"
+    },
+    "tier.legendary": {
+      "en": "Legendary",
+      "de": "Legendär",
+      "es": "Legendario",
+      "pt": "Lendário"
+    },
+    "leaderboards.loading": {
+      "en": "Loading…",
+      "de": "Lädt…",
+      "es": "Cargando…",
+      "pt": "Carregando…"
+    },
+    "leaderboards.empty": {
+      "en": "No scores yet",
+      "de": "Noch keine Punkte",
+      "es": "Aún no hay puntuaciones",
+      "pt": "Ainda sem pontuações"
+    },
+    "leaderboards.you": {
+      "en": "You",
+      "de": "Du",
+      "es": "Tú",
+      "pt": "Você"
+    },
+    "achievements.title": {
+      "en": "Achievements",
+      "de": "Erfolge",
+      "es": "Logros",
+      "pt": "Conquistas"
+    },
+    "achievements.earned": {
+      "en": "Unlocked",
+      "de": "Freigeschaltet",
+      "es": "Desbloqueados",
+      "pt": "Desbloqueadas"
+    },
+    "achievements.locked": {
+      "en": "Locked",
+      "de": "Gesperrt",
+      "es": "Bloqueados",
+      "pt": "Bloqueadas"
     }
   }
 }

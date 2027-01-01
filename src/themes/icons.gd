@@ -34,6 +34,8 @@ const GLYPHS: Dictionary = {
 	"toggle_off": "\uF204",
 	"bullseye": "\uF140",
 	"medal": "\uF5A2",
+	"achievements": "\uF5A2",
+	"leaderboard": "\uF091",
 	"check_circle": "\uF058",
 	"close": "\uF00D",
 }

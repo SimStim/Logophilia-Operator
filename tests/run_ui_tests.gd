@@ -36,10 +36,43 @@ const FrankQuips = preload("res://src/app/frank_quips.gd")
 const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
+const LeaderboardView = preload("res://src/presentation/leaderboard_view.gd")
 const TestWav = preload("res://tests/test_wav.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
+
+
+class FakeLeaderboardViewService extends RefCounted:
+	signal scores_changed(board_set: String, tier: String)
+
+	var shown: Array[String] = []
+	var requested: Array[String] = []
+
+	func available_board_sets() -> Array:
+		return ["free", "paid"]
+
+	func cumulative_score(_board_set: String, _tier: String) -> int:
+		return 12345
+
+	func request_scores(board_set: String, tier: String, _force_reload: bool = false) -> bool:
+		requested.append(board_set + "_" + tier)
+		scores_changed.emit(board_set, tier)
+		return true
+
+	func scores_state(_board_set: String, _tier: String) -> Dictionary:
+		return {
+			"status": "ready",
+			"entries": [
+				{"rank": 1, "display_rank": "1", "name": "Tester", "score": 5000, "display_score": "5,000", "is_self": true},
+				{"rank": 2, "display_rank": "2", "name": "Rival", "score": 4000, "display_score": "4,000", "is_self": false},
+			],
+			"self": {},
+		}
+
+	func show_leaderboard(board_set: String, tier: String) -> bool:
+		shown.append(board_set + "_" + tier)
+		return true
 
 
 class FakeAnnouncementClient extends RefCounted:
@@ -342,6 +375,8 @@ func _initialize() -> void:
 	await _test_i18n_and_language_flag()
 	await _test_home_screen_and_back()
 	await _test_home_title_navigation()
+	await _test_leaderboard_ui()
+	await _test_achievements_view()
 	await _test_instructions()
 	await _test_announcement_modal()
 	await _test_rejected_feedback()
@@ -1865,6 +1900,150 @@ func _test_home_title_navigation() -> void:
 	t.check(not screen.run_timer.is_running(), "confirming app-name leave stops timer")
 	t.eq(screen.mode, UI.MENU, "confirming app-name leave enters menu state")
 	await _free_screen(screen)
+
+
+func _test_leaderboard_ui() -> void:
+	var fake := FakeLeaderboardViewService.new()
+	var view = LeaderboardView.new()
+	root.add_child(view)
+	view.size = Vector2(720, 1280)
+	view.bind_leaderboard(fake, null, null, null, null, null)
+	await process_frame
+	t.check(view.board_sets == ["free", "paid"], "leaderboard view always offers Free and Paid sets")
+	t.eq(view.button_at(view._header_vault_center()), "vault", "leaderboard top menu has Vault")
+	t.eq(view.button_at(view._header_levels_center()), "levels", "leaderboard top menu has Levels")
+	t.eq(view.button_at(view._header_flag_center()), "language", "leaderboard top menu has language flag")
+	t.eq(view.button_at(view._header_about_center()), "about", "leaderboard top menu has About")
+	t.eq(view.button_at(view._header_settings_center()), "settings", "leaderboard top menu has Settings")
+	var levels_emitted: Array = [false]
+	view.levels_requested.connect(func() -> void: levels_emitted[0] = true)
+	view._handle_pointer(view._header_levels_center())
+	t.check(bool(levels_emitted[0]), "leaderboard Levels menu button emits navigation")
+	var tiers: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+	for i in range(5):
+		t.eq(view.button_at(view.tier_tab_rect(i).get_center()), "tier:" + tiers[i], "leaderboard tab %d hit" % i)
+	t.check(fake.requested.has("free_common"), "opening leaderboard requests Free Common ranking")
+	var entries: Array = view._ranking_entries()
+	t.eq(entries.size(), 2, "ranking entries displayed from service state")
+	t.check(bool((entries[0] as Dictionary).get("is_self", false)), "top ranking row marks current player")
+	t.eq(str((entries[0] as Dictionary).get("name", "")), "Tester", "ranking row shows player name")
+	view._handle_pointer(view.tier_tab_rect(4).get_center())
+	t.eq(view.selected_tier, "legendary", "Legendary tab selects legendary ranking")
+	t.check(fake.requested.has("free_legendary"), "tier tab click requests that ranking")
+	var toggles: Dictionary = view._set_toggle_rects()
+	view._handle_pointer((toggles["paid"] as Rect2).get_center())
+	t.eq(view.selected_set, "paid", "Paid toggle selects Paid board set")
+	t.check(fake.requested.has("paid_legendary"), "Paid toggle requests selected Paid ranking")
+	view.queue_free()
+	await process_frame
+
+	var save_path: String = "user://operator_ui_lb_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var app = await _spawn_app(save_path, "free", true)
+	var home_view = app.current_view
+	t.eq(home_view.button_at(home_view._header_leaderboard_center()), "leaderboards", "home leaderboard button hit")
+	t.check(home_view._header_leaderboard_center().x > (AppHeader.title_rect(home_view.size) as Rect2).end.x, "home leaderboard button sits top-right")
+	t.check(home_view._header_leaderboard_center().x > home_view.size.x * 0.75, "home leaderboard button in top-right corner")
+	home_view._handle_pointer(home_view._header_leaderboard_center())
+	await process_frame
+	t.check(app.leaderboard_view != null, "home leaderboard button opens overlay screen")
+	t.check(app.leaderboard_view.board_sets == ["free", "paid"], "free edition sees both Free and Paid boards")
+	t.check(not home_view.is_processing(), "home processing paused under leaderboard overlay")
+	app._close_leaderboards()
+	await process_frame
+	t.check(app.leaderboard_view == null and home_view.is_processing(), "closing leaderboard restores home")
+	home_view._handle_pointer(home_view._header_leaderboard_center())
+	await process_frame
+	app.leaderboard_view._handle_pointer(app.leaderboard_view._header_levels_center())
+	await process_frame
+	t.check(app.leaderboard_view == null and not app.current_view.has_method("_home_play_rect"), "leaderboard top menu Levels navigates to explorer")
+	var select_view = app.current_view
+	t.eq(select_view.button_at(select_view._header_leaderboard_center()), "leaderboards", "explorer leaderboard button hit")
+	t.check(select_view._header_leaderboard_center().x > select_view.size.x * 0.75, "explorer leaderboard button in top-right corner")
+	select_view._handle_pointer(select_view._header_leaderboard_center())
+	await process_frame
+	t.check(app.leaderboard_view != null, "explorer leaderboard button opens overlay screen")
+	app._close_leaderboards()
+	await process_frame
+	t.check(app.leaderboard_view == null and app.current_view == select_view, "closing leaderboard returns to explorer")
+
+	app._open_level("level-0001")
+	await _wait_level_screen(app)
+	var screen = app.level_screen
+	await process_frame
+	t.eq(screen.overlay_view.button_at(screen.overlay_view._leaderboard_center()), "leaderboards", "level screen leaderboard button hit")
+	t.check(screen.overlay_view._leaderboard_center().x > screen.overlay_view.size.x * 0.75, "level leaderboard button in top-right corner")
+	screen._handle_pointer(screen.overlay_view._leaderboard_center())
+	await process_frame
+	t.check(app.leaderboard_view != null, "level leaderboard button opens overlay screen")
+	t.check(app.level_screen == screen, "leaderboard overlay keeps underlying level screen alive")
+	app._close_leaderboards()
+	await process_frame
+	t.check(app.leaderboard_view == null and app.level_screen == screen, "closing leaderboard returns to level screen")
+	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
+
+
+func _test_achievements_view() -> void:
+	var save_path: String = "user://operator_ui_achview_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var app = await _spawn_app(save_path, "free", true)
+	var home_view = app.current_view
+	t.eq(home_view.button_at(home_view._header_achievements_center()), "achievements", "home achievements button hit")
+	t.check(home_view._header_achievements_center().x < home_view._header_leaderboard_center().x, "achievements button sits left of leaderboard button")
+	t.check(home_view._header_achievements_center().x > home_view.size.x * 0.70, "achievements button sits top-right")
+	app.achievement_service.unlock("ach_smartass")
+	app.achievement_service.unlock("ach_cosmopolitan")
+	home_view._handle_pointer(home_view._header_achievements_center())
+	await process_frame
+	var view = app.achievements_view
+	t.check(view != null, "home achievements button opens achievements view")
+	t.check(not home_view.is_processing(), "home processing paused under achievements overlay")
+	t.eq(view.button_at(view._header_vault_center()), "vault", "achievements view top menu has Vault")
+	t.eq(view.button_at(view._header_levels_center()), "levels", "achievements view top menu has Levels")
+	t.eq(view.button_at(view._header_flag_center()), "language", "achievements view top menu has flag")
+	t.eq(view.button_at(view._header_about_center()), "about", "achievements view top menu has About")
+	t.eq(view.button_at(view._header_settings_center()), "settings", "achievements view top menu has Settings")
+	t.check(view.max_scroll() > 0.0, "achievements list is scrollable")
+	var entries: Array = view.achievement_entries()
+	t.eq(entries.size(), 30, "free edition lists its 30 available achievements")
+	var keys: Array[String] = []
+	for raw in entries:
+		keys.append(str((raw as Dictionary).get("key", "")))
+	t.check(not keys.has("ach_completionist_galore") and not keys.has("ach_platinum_galore"), "Galore-only achievements hidden in free view")
+	t.eq(keys[0], "ach_cosmopolitan", "latest unlocked achievement first")
+	t.eq(keys[1], "ach_smartass", "second latest unlocked achievement next")
+	t.eq(keys[2], "ach_meet_frank", "earliest unlocked achievement after newer unlocks")
+	t.check(bool((entries[0] as Dictionary).get("unlocked", false)) and bool((entries[2] as Dictionary).get("unlocked", false)), "achieved rows marked unlocked")
+	var unachieved_sorted: bool = true
+	var seen_unachieved: bool = false
+	var previous_name: String = ""
+	for raw2 in entries:
+		var row: Dictionary = raw2
+		if bool(row.get("unlocked", false)):
+			t.check(not seen_unachieved, "achieved achievements precede unachieved ones")
+			continue
+		seen_unachieved = true
+		var name_lower: String = str(row.get("name", "")).to_lower()
+		if previous_name != "" and name_lower < previous_name:
+			unachieved_sorted = false
+		previous_name = name_lower
+	t.check(unachieved_sorted, "unachieved achievements sorted alphabetically by name")
+	view.scroll_by(120.0)
+	t.check(view.scroll_offset > 0.0, "achievements list scrolls")
+	view.scroll_by(-100000.0)
+	t.eq(view.scroll_offset, 0.0, "achievements scroll clamps at top")
+	view._handle_pointer(view._header_leaderboard_center())
+	await process_frame
+	t.check(app.leaderboard_view != null and app.achievements_view == null, "achievements top-right leaderboard button switches to leaderboard view")
+	app.leaderboard_view._handle_pointer(app.leaderboard_view._header_achievements_center())
+	await process_frame
+	t.check(app.achievements_view != null and app.leaderboard_view == null, "leaderboard top-right achievements button switches to achievements view")
+	app._close_achievements()
+	await process_frame
+	t.check(app.achievements_view == null and home_view.is_processing(), "closing achievements restores home")
+	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
 
 
 func _test_level_select_and_progression() -> void:

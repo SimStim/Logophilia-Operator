@@ -102,6 +102,25 @@ func unlocked_keys() -> Array[String]:
 	return out
 
 
+func unlock_sequence() -> Array[String]:
+	## Keys in chronological unlock order (oldest -> newest). Persisted in the
+	## unlocked_keys flag array; the achievements view reverses this for
+	## latest-first ordering.
+	var out: Array[String] = []
+	var seen: Dictionary = {}
+	for raw in _flags_array(FLAG_UNLOCKED):
+		var key: String = str(raw)
+		if key != "" and not seen.has(key):
+			seen[key] = true
+			out.append(key)
+	for key2 in unlocked.keys():
+		var key_str: String = str(key2)
+		if key_str != "" and not seen.has(key_str):
+			seen[key_str] = true
+			out.append(key_str)
+	return out
+
+
 func is_unlocked(key: String) -> bool:
 	return unlocked.has(key)
 

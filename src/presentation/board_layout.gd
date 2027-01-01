@@ -76,6 +76,11 @@ static func header_metrics(host_size: Vector2) -> Dictionary:
 	var menu_center_y: float = title_h + menu_h * 0.5
 	var logo_h: float = clampf(title_h * 0.78, 26.0, 60.0)
 	var title_font_size: int = int(clampf(title_h * 0.46, 18.0, 34.0))
+	# Persistent achievements + leaderboard buttons sit in the top-right corner
+	# on the app-name/title row (leaderboard outermost/rightmost).
+	var leaderboard_center := Vector2(w - margin - hud_radius, title_center_y)
+	var title_button_gap: float = clampf(w * 0.018, 6.0, 14.0)
+	var achievements_center := Vector2(leaderboard_center.x - hud_radius * 2.0 - title_button_gap, title_center_y)
 	var logo_rect := Rect2(margin, title_center_y - logo_h * 0.5, logo_h, logo_h)
 	var title_x: float = logo_rect.end.x + clampf(w * 0.020, 8.0, 18.0)
 	return {
@@ -83,6 +88,8 @@ static func header_metrics(host_size: Vector2) -> Dictionary:
 		"row_h": row_h, "title_h": title_h, "menu_h": menu_h,
 		"top_bar": top_bar, "hud_radius": hud_radius,
 		"title_center_y": title_center_y, "menu_center_y": menu_center_y,
+		"leaderboard_center": leaderboard_center,
+		"achievements_center": achievements_center,
 		"logo_rect": logo_rect, "title_x": title_x, "title_font_size": title_font_size,
 	}
 

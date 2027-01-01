@@ -40,6 +40,8 @@ func _draw() -> void:
 	var h: float = float(m["h"])
 	var top: float = float(m["top_bar"])
 	AppHeader.draw_title(self, size)
+	_draw_achievements_button(_header_achievements_center(), float(m["hud_radius"]))
+	_draw_leaderboard_button(_header_leaderboard_center(), float(m["hud_radius"]))
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))

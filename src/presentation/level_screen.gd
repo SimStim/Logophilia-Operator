@@ -47,6 +47,8 @@ signal level_select_requested
 signal home_requested
 signal vault_screen_requested
 signal level_vaulted(level_id: String)
+signal leaderboards_requested
+signal achievements_requested
 signal idle_timeout
 
 var level_path: String = DEFAULT_LEVEL_PATH
@@ -162,6 +164,8 @@ var _vault_timer_was_running: bool = false
 var _vault_confirm_action: String = "vault_open"
 var _app_paused: bool = false
 var _paused_by_background: bool = false
+var _leaderboard_overlay_open: bool = false
+var _leaderboard_paused_timer: bool = false
 var _android_back_guard_until_ms: int = 0
 var _license_drag_active: bool = false
 var _license_drag_moved: bool = false
@@ -867,7 +871,34 @@ func _vehicle_at(pos: Vector2) -> String:
 	return ""
 
 
+func begin_leaderboard_overlay() -> void:
+	## AppRoot overlays the leaderboard screen above this level screen; pause
+	## the running timer and demo until it closes without forfeiting the run.
+	_leaderboard_overlay_open = true
+	_demo_idle_elapsed = 0.0
+	if _auto_play_active:
+		_stop_auto_play()
+	if run_timer != null and run_timer.is_running():
+		run_timer.pause()
+		_leaderboard_paused_timer = true
+
+
+func end_leaderboard_overlay() -> void:
+	_leaderboard_overlay_open = false
+	_demo_idle_elapsed = 0.0
+	if _leaderboard_paused_timer:
+		_leaderboard_paused_timer = false
+		if run_timer != null and run_timer.is_paused() and not _app_paused and not _paused_by_background:
+			run_timer.resume()
+
+
 func _on_overlay_button(button: String) -> void:
+	if button == "leaderboards":
+		leaderboards_requested.emit()
+		return
+	if button == "achievements":
+		achievements_requested.emit()
+		return
 	if button.begins_with("settings_theme_"):
 		_set_theme_setting(button.trim_prefix("settings_theme_"))
 		return
@@ -2258,7 +2289,7 @@ func _process_level_idle(delta: float) -> void:
 	## Auto-play is blocked only while a level run is actually in progress; on
 	## a fresh/win/loss level screen the shared 5s idle timer asks AppRoot to
 	## open the demo screen like any other view.
-	if _app_paused or _is_level_run_active() or not _is_auto_play_enabled() or auto_play_idle_seconds <= 0.0:
+	if _leaderboard_overlay_open or _app_paused or _is_level_run_active() or not _is_auto_play_enabled() or auto_play_idle_seconds <= 0.0:
 		_demo_idle_elapsed = 0.0
 		return
 	_demo_idle_elapsed += maxf(delta, 0.0)
@@ -2269,6 +2300,9 @@ func _process_level_idle(delta: float) -> void:
 
 func _process_demo_idle(delta: float) -> void:
 	if not demo_mode:
+		return
+	if _leaderboard_overlay_open:
+		_demo_idle_elapsed = 0.0
 		return
 	if _auto_play_active:
 		_demo_idle_elapsed = 0.0

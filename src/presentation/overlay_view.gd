@@ -165,6 +165,18 @@ func _hud_center_y() -> float:
 	return float(m["menu_center_y"])
 
 
+func _leaderboard_center() -> Vector2:
+	## Leaderboard button at top-right on the app-name/title row.
+	var hm: Dictionary = BoardLayout.header_metrics(size)
+	return hm["leaderboard_center"]
+
+
+func _achievements_center() -> Vector2:
+	## Achievements button just left of the leaderboard button on the title row.
+	var hm: Dictionary = BoardLayout.header_metrics(size)
+	return hm["achievements_center"]
+
+
 func _hud_vault_center() -> Vector2:
 	## Persistent top-left Vault button (same position in every view).
 	var m: Dictionary = _metrics()
@@ -755,6 +767,10 @@ func _menu_play_radius() -> float:
 func _hud_action_at(pos: Vector2) -> String:
 	var m: Dictionary = _metrics()
 	var r: float = float(m["hud_radius"])
+	if _hud_button_rect(_achievements_center(), r * 1.2).has_point(pos):
+		return "achievements"
+	if _hud_button_rect(_leaderboard_center(), r * 1.2).has_point(pos):
+		return "leaderboards"
 	if _hud_button_rect(_hud_vault_center(), _hud_vault_radius() * 1.2).has_point(pos):
 		return "vault"
 	if _hud_button_rect(_hud_levels_center(), r * 1.2).has_point(pos):
@@ -821,6 +837,10 @@ func button_at(pos: Vector2) -> String:
 		UI.MENU:
 			var m2: Dictionary = _metrics()
 			var hr: float = float(m2["hud_radius"])
+			if _hud_button_rect(_achievements_center(), hr * 1.2).has_point(pos):
+				return "achievements"
+			if _hud_button_rect(_leaderboard_center(), hr * 1.2).has_point(pos):
+				return "leaderboards"
 			if AppHeader.title_hit_rect(size).has_point(pos):
 				return "home"
 			if _hud_button_rect(_hud_about_center(), hr * 1.2).has_point(pos):
@@ -932,6 +952,8 @@ func _draw_menu() -> void:
 	_draw_box(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Palette.PANEL, Palette.BORDER, int(r * 0.45), 3)
 	_draw_play_icon(c + Vector2(r * 0.08, 0.0), r * 0.42, Palette.WHITE)
 	var m: Dictionary = _metrics()
+	_draw_icon_button(_achievements_center(), float(m["hud_radius"]), "achievements", 1.0)
+	_draw_icon_button(_leaderboard_center(), float(m["hud_radius"]), "leaderboard", 1.0)
 	_draw_icon_button(_hud_about_center(), float(m["hud_radius"]), "about", 1.0)
 	_draw_icon_button(_menu_settings_center(), float(m["hud_radius"]), "settings", 1.0)
 
@@ -941,6 +963,8 @@ func _draw_hud(active: bool) -> void:
 	var r: float = float(m["hud_radius"])
 	var alpha: float = 1.0 if active else 0.28
 	AppHeader.draw_title(self, size)
+	_draw_icon_button(_achievements_center(), r, "achievements", alpha)
+	_draw_icon_button(_leaderboard_center(), r, "leaderboard", alpha)
 	_draw_vault_button(_hud_vault_center(), _hud_vault_radius(), alpha, true)
 	_draw_icon_button(_hud_levels_center(), r, "levels", alpha)
 	_draw_icon_button(_hud_restart_center(), r, "restart", alpha)
@@ -1567,7 +1591,7 @@ func _draw_icon_button(center: Vector2, radius: float, icon_name: String, alpha:
 	match icon_name:
 		"settings":
 			icon_key = "gear"
-		"back", "restart", "forfeit", "about", "levels", "next":
+		"back", "restart", "forfeit", "about", "levels", "next", "leaderboard", "achievements":
 			pass
 		_:
 			icon_key = ""
