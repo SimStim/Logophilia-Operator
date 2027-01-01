@@ -1412,10 +1412,11 @@ func _test_save_and_settings() -> void:
 	t.eq(screen2.best_score, win_score, "reload restores saved best score")
 	t.eq(bool(screen2.level_record.get("solved", false)), true, "reload restores solved status")
 	t.eq(screen2.overlay_view.settings_sound_volume, 10, "default sound volume shown")
-	t.eq(screen2.overlay_view.settings_music_volume, 20, "default music volume shown")
+	t.eq(screen2.overlay_view.settings_music_volume, 30, "default music volume shown")
 	t.eq(screen2.overlay_view.settings_font_scale_index, 2, "default font scale Normal shown")
 	t.eq(screen2.overlay_view.settings_auto_play, true, "default auto play on idle setting shown")
 	t.eq(screen2.overlay_view.settings_weather_effects, true, "default weather effects setting shown")
+	t.eq(screen2.overlay_view.settings_auto_resolve, true, "default auto resolve setting shown")
 	t.eq(screen2.overlay_view.settings_theme, "system", "default theme setting shown")
 
 	# Open settings from READY after a dispatch: timer pauses and resumes on close.
@@ -1537,6 +1538,21 @@ func _test_save_and_settings() -> void:
 	t.eq(bool(screen2.save_store.get_settings()["weatherEffects"]), true, "weather effects setting restored")
 	screen2._handle_pointer(screen2.overlay_view._settings_weather_effects_center())
 	t.eq(bool(screen2.save_store.get_settings()["weatherEffects"]), false, "weather effects disabled for persistence test")
+	var auto_c: Vector2 = screen2.overlay_view._settings_auto_play_center()
+	var weather_c: Vector2 = screen2.overlay_view._settings_weather_effects_center()
+	var resolve_c: Vector2 = screen2.overlay_view._settings_auto_resolve_center()
+	t.check(auto_c.x < weather_c.x and weather_c.x < resolve_c.x, "three settings toggles run left to right")
+	t.check(absf(weather_c.x - screen2.overlay_view._settings_panel_rect().get_center().x) < 0.01, "Weather Effects is the middle toggle")
+	t.check(absf(auto_c.y - resolve_c.y) < 0.01 and absf(weather_c.y - resolve_c.y) < 0.01, "three settings toggles share one row")
+	t.eq(screen2.overlay_view.button_at(resolve_c), "settings_auto_resolve", "auto resolve toggle hit area")
+	screen2._handle_pointer(resolve_c)
+	t.eq(screen2.overlay_view.settings_auto_resolve, false, "auto resolve toggle off")
+	t.eq(bool(screen2.save_store.get_settings()["autoResolve"]), false, "auto resolve setting saved")
+	screen2._handle_pointer(resolve_c)
+	t.eq(screen2.overlay_view.settings_auto_resolve, true, "auto resolve toggle back on")
+	t.eq(bool(screen2.save_store.get_settings()["autoResolve"]), true, "auto resolve setting restored")
+	screen2._handle_pointer(resolve_c)
+	t.eq(bool(screen2.save_store.get_settings()["autoResolve"]), false, "auto resolve disabled for persistence test")
 	# Back/Escape closes settings and resumes the paused timer.
 	screen2._on_back_pressed()
 	t.eq(screen2.mode, UI.READY, "backs closes settings to READY")
@@ -1556,6 +1572,7 @@ func _test_save_and_settings() -> void:
 	t.eq(screen2.overlay_view.settings_font_scale_index, 3, "reloaded settings font scale Large")
 	t.eq(screen2.overlay_view.settings_auto_play, false, "reloaded settings auto play off")
 	t.eq(screen2.overlay_view.settings_weather_effects, false, "reloaded settings weather effects off")
+	t.eq(screen2.overlay_view.settings_auto_resolve, false, "reloaded settings auto resolve off")
 	screen2._handle_pointer(screen2.overlay_view._settings_close_center())
 	t.eq(screen2.mode, UI.MENU, "settings close returns MENU")
 	await _free_screen(screen2, false)
@@ -1568,6 +1585,7 @@ func _test_save_and_settings() -> void:
 	t.check(is_equal_approx(Fonts.FONT_SCALE, 1.2), "persisted font scale applied on reload")
 	t.eq(screen3.overlay_view.settings_auto_play, false, "persisted auto play setting reloaded")
 	t.eq(screen3.overlay_view.settings_weather_effects, false, "persisted weather effects setting reloaded")
+	t.eq(screen3.overlay_view.settings_auto_resolve, false, "persisted auto resolve setting reloaded")
 	t.eq(screen3.overlay_view.settings_theme, "dark", "persisted theme setting reloaded")
 	await _free_screen(screen3, false)
 	_cleanup_save_file(save_path)
@@ -1718,7 +1736,7 @@ func _test_i18n_and_language_flag() -> void:
 	home_view._input(release)
 	t.eq(I18n.current_language(), "de", "language modal selects German")
 	t.eq(str(app.save_store.get_settings()["language"]), "de", "German language setting saved")
-	t.eq(int(app.save_store.get_settings()["musicVolume"]), 20, "language option tap does not change hidden music volume")
+	t.eq(int(app.save_store.get_settings()["musicVolume"]), 30, "language option tap does not change hidden music volume")
 	t.eq(str(app.save_store.get_settings()["theme"]), "system", "language option tap does not change hidden theme")
 	t.check(not home_view.settings_open, "language modal closes after selection without opening Settings")
 	t.eq(I18n.t(UiText.HOME_TAGLINE), "Ein Verlagsalbtraum", "home tagline renders German")
@@ -1941,10 +1959,12 @@ func _test_leaderboard_ui() -> void:
 	_cleanup_save_file(save_path)
 	var app = await _spawn_app(save_path, "free", true)
 	var home_view = app.current_view
-	t.eq(home_view.button_at(home_view._header_leaderboard_center()), "leaderboards", "home leaderboard button hit")
-	t.check(home_view._header_leaderboard_center().x > (AppHeader.title_rect(home_view.size) as Rect2).end.x, "home leaderboard button sits top-right")
-	t.check(home_view._header_leaderboard_center().x > home_view.size.x * 0.75, "home leaderboard button in top-right corner")
-	home_view._handle_pointer(home_view._header_leaderboard_center())
+	t.check(not home_view.has_method("_header_leaderboard_center") and not home_view.has_method("_header_achievements_center"), "home title row has no achievements/leaderboard icons")
+	t.eq(home_view.button_at(home_view._home_leaderboards_center()), "home_leaderboards", "home leaderboard circle button hit")
+	t.check(absf(home_view._home_leaderboards_center().x - home_view._header_about_center().x) < 0.01, "home leaderboard icon aligns under About top icon")
+	t.check(home_view._home_leaderboards_center().x > home_view._home_help_center().x, "home leaderboard icon sits right of help button")
+	t.check(absf(home_view._home_leaderboards_center().y - home_view._home_help_center().y) < 0.01, "home leaderboard icon shares help row height")
+	home_view._handle_pointer(home_view._home_leaderboards_center())
 	await process_frame
 	t.check(app.leaderboard_view != null, "home leaderboard button opens overlay screen")
 	t.check(app.leaderboard_view.board_sets == ["free", "paid"], "free edition sees both Free and Paid boards")
@@ -1952,34 +1972,18 @@ func _test_leaderboard_ui() -> void:
 	app._close_leaderboards()
 	await process_frame
 	t.check(app.leaderboard_view == null and home_view.is_processing(), "closing leaderboard restores home")
-	home_view._handle_pointer(home_view._header_leaderboard_center())
+	home_view._handle_pointer(home_view._home_leaderboards_center())
 	await process_frame
 	app.leaderboard_view._handle_pointer(app.leaderboard_view._header_levels_center())
 	await process_frame
 	t.check(app.leaderboard_view == null and not app.current_view.has_method("_home_play_rect"), "leaderboard top menu Levels navigates to explorer")
 	var select_view = app.current_view
-	t.eq(select_view.button_at(select_view._header_leaderboard_center()), "leaderboards", "explorer leaderboard button hit")
-	t.check(select_view._header_leaderboard_center().x > select_view.size.x * 0.75, "explorer leaderboard button in top-right corner")
-	select_view._handle_pointer(select_view._header_leaderboard_center())
-	await process_frame
-	t.check(app.leaderboard_view != null, "explorer leaderboard button opens overlay screen")
-	app._close_leaderboards()
-	await process_frame
-	t.check(app.leaderboard_view == null and app.current_view == select_view, "closing leaderboard returns to explorer")
-
+	t.check(not select_view.has_method("_header_leaderboard_center") and not select_view.has_method("_header_achievements_center"), "explorer title row has no achievements/leaderboard icons")
 	app._open_level("level-0001")
 	await _wait_level_screen(app)
 	var screen = app.level_screen
 	await process_frame
-	t.eq(screen.overlay_view.button_at(screen.overlay_view._leaderboard_center()), "leaderboards", "level screen leaderboard button hit")
-	t.check(screen.overlay_view._leaderboard_center().x > screen.overlay_view.size.x * 0.75, "level leaderboard button in top-right corner")
-	screen._handle_pointer(screen.overlay_view._leaderboard_center())
-	await process_frame
-	t.check(app.leaderboard_view != null, "level leaderboard button opens overlay screen")
-	t.check(app.level_screen == screen, "leaderboard overlay keeps underlying level screen alive")
-	app._close_leaderboards()
-	await process_frame
-	t.check(app.leaderboard_view == null and app.level_screen == screen, "closing leaderboard returns to level screen")
+	t.check(not screen.overlay_view.has_method("_leaderboard_center") and not screen.overlay_view.has_method("_achievements_center"), "level screen top bar has no achievements/leaderboard icons")
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)
 
@@ -1989,12 +1993,13 @@ func _test_achievements_view() -> void:
 	_cleanup_save_file(save_path)
 	var app = await _spawn_app(save_path, "free", true)
 	var home_view = app.current_view
-	t.eq(home_view.button_at(home_view._header_achievements_center()), "achievements", "home achievements button hit")
-	t.check(home_view._header_achievements_center().x < home_view._header_leaderboard_center().x, "achievements button sits left of leaderboard button")
-	t.check(home_view._header_achievements_center().x > home_view.size.x * 0.70, "achievements button sits top-right")
+	t.eq(home_view.button_at(home_view._home_achievements_center()), "home_achievements", "home achievements circle button hit")
+	t.check(absf(home_view._home_achievements_center().x - home_view._header_levels_center().x) < 0.01, "home achievements icon aligns under Levels top icon")
+	t.check(home_view._home_achievements_center().x < home_view._home_help_center().x, "home achievements icon sits left of help button")
+	t.check(absf(home_view._home_achievements_center().y - home_view._home_help_center().y) < 0.01, "home achievements icon shares help row height")
 	app.achievement_service.unlock("ach_smartass")
 	app.achievement_service.unlock("ach_cosmopolitan")
-	home_view._handle_pointer(home_view._header_achievements_center())
+	home_view._handle_pointer(home_view._home_achievements_center())
 	await process_frame
 	var view = app.achievements_view
 	t.check(view != null, "home achievements button opens achievements view")
@@ -2033,12 +2038,13 @@ func _test_achievements_view() -> void:
 	t.check(view.scroll_offset > 0.0, "achievements list scrolls")
 	view.scroll_by(-100000.0)
 	t.eq(view.scroll_offset, 0.0, "achievements scroll clamps at top")
-	view._handle_pointer(view._header_leaderboard_center())
-	await process_frame
-	t.check(app.leaderboard_view != null and app.achievements_view == null, "achievements top-right leaderboard button switches to leaderboard view")
-	app.leaderboard_view._handle_pointer(app.leaderboard_view._header_achievements_center())
-	await process_frame
-	t.check(app.achievements_view != null and app.leaderboard_view == null, "leaderboard top-right achievements button switches to achievements view")
+	t.check(not view.has_method("_header_leaderboard_center") and not view.has_method("_header_achievements_center"), "achievements title row has no top-bar view icons")
+	var locked_tex: Texture2D = view._locked_icon_for(str((entries[3] as Dictionary).get("key", "")))
+	t.check(locked_tex != null, "locked achievement icon texture loads")
+	if locked_tex != null:
+		var locked_img: Image = locked_tex.get_image()
+		var px: Color = locked_img.get_pixel(locked_img.get_width() / 2, locked_img.get_height() / 2)
+		t.check(absf(px.r - px.g) < 0.06 and absf(px.g - px.b) < 0.06, "locked achievement icon is greyscale")
 	app._close_achievements()
 	await process_frame
 	t.check(app.achievements_view == null and home_view.is_processing(), "closing achievements restores home")
@@ -2550,7 +2556,7 @@ func _test_call_frank_and_scoring() -> void:
 	t.check(screen._frank_billboard_at(billboard.get_center()), "billboard is the Call Frank hit target")
 	t.check(not screen.overlay_view.has_method("_hud_frank_center"), "no Call Frank button in top HUD")
 	t.check(screen.audio_service != null, "audio service attached to level screen")
-	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.20)), "default music 20% plays at linear 0.20 dB")
+	t.check(is_equal_approx(screen.audio_service._music_player.volume_db, linear_to_db(0.30)), "default music 30% plays at linear 0.30 dB")
 	t.check(is_equal_approx(screen.audio_service._sfx_players[0].volume_db, linear_to_db(0.10)), "default SFX 10% play at linear 0.10 dB")
 	# Call Frank on the initial READY state via the billboard: proven winning
 	# move, no state/timer change.
@@ -3233,6 +3239,23 @@ func _test_auto_resolution_steady_state() -> void:
 	# with enough free parking, so auto-resolution starts immediately even
 	# though the first bus is still animating toward the terminal.
 	var early_path: String = "res://tests/fixtures/ui-early-auto-level.json"
+	var no_auto_path: String = "user://operator_ui_no_auto_%d.json" % OS.get_process_id()
+	_cleanup_save_file(no_auto_path)
+	var no_auto_store = load("res://src/app/save_store.gd").new(no_auto_path)
+	no_auto_store.load_save()
+	no_auto_store.set_setting("autoResolve", false)
+	no_auto_store.save()
+	var no_auto_screen = await _spawn_screen(Callable(), true, no_auto_path, early_path)
+	no_auto_screen.request_dispatch("a")
+	t.check(no_auto_screen.mode != UI.AUTO_FINISHING, "Auto-Resolve off never enters AUTO_FINISHING")
+	t.eq(no_auto_screen.auto_resolution_count, 0, "Auto-Resolve off does not auto-dispatch remaining garage buses")
+	t.check(no_auto_screen.state.garage_mask != 0, "Auto-Resolve off leaves remaining garage bus for manual play")
+	await no_auto_screen.request_dispatch("b")
+	t.eq(no_auto_screen.mode, UI.WON, "Auto-Resolve off manual dispatch still reaches WIN")
+	t.eq(no_auto_screen.auto_resolution_count, 0, "Auto-Resolve off manual win stays non-auto-resolved")
+	_assert_visual_sync(no_auto_screen, "Auto-Resolve off manual completion final")
+	await _free_screen(no_auto_screen)
+	_cleanup_save_file(no_auto_path)
 	var screen = await _spawn_screen(Callable(), false, "", early_path)
 	screen.animation_speed_scale = 120.0
 	screen.request_dispatch("a")

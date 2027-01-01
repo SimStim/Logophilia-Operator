@@ -439,6 +439,12 @@
       "de": "Gesperrt",
       "es": "Bloqueados",
       "pt": "Bloqueadas"
+    },
+    "settings.auto_resolve": {
+      "en": "Auto-Resolve",
+      "de": "Auto-Auflösen",
+      "es": "Auto-resolver",
+      "pt": "Auto-resolver"
     }
   }
 }

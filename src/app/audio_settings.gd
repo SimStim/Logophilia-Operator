@@ -4,7 +4,7 @@ extends RefCounted
 
 const VOLUME_LEVELS: Array[int] = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 const DEFAULT_SOUND_VOLUME: int = 10
-const DEFAULT_MUSIC_VOLUME: int = 20
+const DEFAULT_MUSIC_VOLUME: int = 30
 
 
 static func default_volume_for_key(key: String) -> int:

@@ -39,6 +39,7 @@ var settings_music_volume: int = AudioSettings.DEFAULT_MUSIC_VOLUME
 var settings_font_scale_index: int = FontScale.DEFAULT_INDEX
 var settings_auto_play: bool = true
 var settings_weather_effects: bool = true
+var settings_auto_resolve: bool = true
 var settings_theme: String = "system"
 var vault_available: bool = true
 var vault_target_rect: Rect2 = Rect2()
@@ -122,11 +123,12 @@ func hide_frank_quip() -> void:
 	queue_redraw()
 
 
-func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX, weather_effects_on: bool = true) -> void:
+func set_settings(sound_percent: int, music_percent: int, auto_play_on: bool = true, theme_mode: String = "system", font_scale_index: int = FontScale.DEFAULT_INDEX, weather_effects_on: bool = true, auto_resolve_on: bool = true) -> void:
 	settings_sound_volume = AudioSettings.normalize_volume(sound_percent, AudioSettings.DEFAULT_SOUND_VOLUME)
 	settings_music_volume = AudioSettings.normalize_volume(music_percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	settings_auto_play = auto_play_on
 	settings_weather_effects = weather_effects_on
+	settings_auto_resolve = auto_resolve_on
 	settings_theme = theme_mode if THEME_CHOICES.has(theme_mode) else "system"
 	settings_font_scale_index = clampi(font_scale_index, 0, FontScale.VALUES.size() - 1)
 	queue_redraw()
@@ -163,18 +165,6 @@ func _metrics() -> Dictionary:
 func _hud_center_y() -> float:
 	var m: Dictionary = _metrics()
 	return float(m["menu_center_y"])
-
-
-func _leaderboard_center() -> Vector2:
-	## Leaderboard button at top-right on the app-name/title row.
-	var hm: Dictionary = BoardLayout.header_metrics(size)
-	return hm["leaderboard_center"]
-
-
-func _achievements_center() -> Vector2:
-	## Achievements button just left of the leaderboard button on the title row.
-	var hm: Dictionary = BoardLayout.header_metrics(size)
-	return hm["achievements_center"]
 
 
 func _hud_vault_center() -> Vector2:
@@ -356,22 +346,32 @@ func _settings_toggle_radius() -> float:
 
 func _settings_auto_play_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.30, panel.position.y + panel.size.y * 0.725)
+	return Vector2(panel.position.x + panel.size.x * 0.20, panel.position.y + panel.size.y * 0.725)
 
 
 func _settings_weather_effects_center() -> Vector2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Vector2(panel.position.x + panel.size.x * 0.70, panel.position.y + panel.size.y * 0.725)
+	return Vector2(panel.position.x + panel.size.x * 0.50, panel.position.y + panel.size.y * 0.725)
+
+
+func _settings_auto_resolve_center() -> Vector2:
+	var panel: Rect2 = _settings_panel_rect()
+	return Vector2(panel.position.x + panel.size.x * 0.80, panel.position.y + panel.size.y * 0.725)
 
 
 func _settings_auto_play_label_area() -> Rect2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Rect2(panel.position.x + panel.size.x * 0.10, panel.position.y, panel.size.x * 0.40, panel.size.y)
+	return Rect2(panel.position.x + panel.size.x * 0.04, panel.position.y, panel.size.x * 0.32, panel.size.y)
 
 
 func _settings_weather_effects_label_area() -> Rect2:
 	var panel: Rect2 = _settings_panel_rect()
-	return Rect2(panel.position.x + panel.size.x * 0.50, panel.position.y, panel.size.x * 0.40, panel.size.y)
+	return Rect2(panel.position.x + panel.size.x * 0.34, panel.position.y, panel.size.x * 0.32, panel.size.y)
+
+
+func _settings_auto_resolve_label_area() -> Rect2:
+	var panel: Rect2 = _settings_panel_rect()
+	return Rect2(panel.position.x + panel.size.x * 0.64, panel.position.y, panel.size.x * 0.32, panel.size.y)
 
 
 func _settings_close_center() -> Vector2:
@@ -767,10 +767,6 @@ func _menu_play_radius() -> float:
 func _hud_action_at(pos: Vector2) -> String:
 	var m: Dictionary = _metrics()
 	var r: float = float(m["hud_radius"])
-	if _hud_button_rect(_achievements_center(), r * 1.2).has_point(pos):
-		return "achievements"
-	if _hud_button_rect(_leaderboard_center(), r * 1.2).has_point(pos):
-		return "leaderboards"
 	if _hud_button_rect(_hud_vault_center(), _hud_vault_radius() * 1.2).has_point(pos):
 		return "vault"
 	if _hud_button_rect(_hud_levels_center(), r * 1.2).has_point(pos):
@@ -837,10 +833,6 @@ func button_at(pos: Vector2) -> String:
 		UI.MENU:
 			var m2: Dictionary = _metrics()
 			var hr: float = float(m2["hud_radius"])
-			if _hud_button_rect(_achievements_center(), hr * 1.2).has_point(pos):
-				return "achievements"
-			if _hud_button_rect(_leaderboard_center(), hr * 1.2).has_point(pos):
-				return "leaderboards"
 			if AppHeader.title_hit_rect(size).has_point(pos):
 				return "home"
 			if _hud_button_rect(_hud_about_center(), hr * 1.2).has_point(pos):
@@ -872,6 +864,8 @@ func button_at(pos: Vector2) -> String:
 				return "settings_auto_play"
 			if _hud_button_rect(_settings_weather_effects_center(), toggle_r).has_point(pos):
 				return "settings_weather_effects"
+			if _hud_button_rect(_settings_auto_resolve_center(), toggle_r).has_point(pos):
+				return "settings_auto_resolve"
 			if _settings_close_rect().has_point(pos):
 				return "settings_close"
 			if not settings_panel.has_point(pos):
@@ -952,8 +946,6 @@ func _draw_menu() -> void:
 	_draw_box(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Palette.PANEL, Palette.BORDER, int(r * 0.45), 3)
 	_draw_play_icon(c + Vector2(r * 0.08, 0.0), r * 0.42, Palette.WHITE)
 	var m: Dictionary = _metrics()
-	_draw_icon_button(_achievements_center(), float(m["hud_radius"]), "achievements", 1.0)
-	_draw_icon_button(_leaderboard_center(), float(m["hud_radius"]), "leaderboard", 1.0)
 	_draw_icon_button(_hud_about_center(), float(m["hud_radius"]), "about", 1.0)
 	_draw_icon_button(_menu_settings_center(), float(m["hud_radius"]), "settings", 1.0)
 
@@ -963,8 +955,6 @@ func _draw_hud(active: bool) -> void:
 	var r: float = float(m["hud_radius"])
 	var alpha: float = 1.0 if active else 0.28
 	AppHeader.draw_title(self, size)
-	_draw_icon_button(_achievements_center(), r, "achievements", alpha)
-	_draw_icon_button(_leaderboard_center(), r, "leaderboard", alpha)
 	_draw_vault_button(_hud_vault_center(), _hud_vault_radius(), alpha, true)
 	_draw_icon_button(_hud_levels_center(), r, "levels", alpha)
 	_draw_icon_button(_hud_restart_center(), r, "restart", alpha)
@@ -1325,12 +1315,15 @@ func _draw_settings() -> void:
 	var tr: float = _settings_toggle_radius()
 	var auto_c: Vector2 = _settings_auto_play_center()
 	var weather_c: Vector2 = _settings_weather_effects_center()
+	var auto_resolve_c: Vector2 = _settings_auto_resolve_center()
 	_draw_toggle_button(auto_c, tr, "auto", settings_auto_play)
 	_draw_toggle_button(weather_c, tr, "weather", settings_weather_effects)
+	_draw_toggle_button(auto_resolve_c, tr, "auto_resolve", settings_auto_resolve)
 	var label_y: float = auto_c.y + tr + 30.0
 	_draw_fitted_centered_text(I18n.t(UiText.AUTO_PLAY), _settings_auto_play_label_area(), label_y, body, 14)
 	_draw_fitted_centered_text(I18n.t(UiText.AUTO_PLAY_IDLE), _settings_auto_play_label_area(), label_y + float(body) * 1.18, body, 12)
 	_draw_fitted_centered_text(I18n.t(UiText.WEATHER_EFFECTS), _settings_weather_effects_label_area(), label_y, body, 14)
+	_draw_fitted_centered_text(I18n.t(UiText.AUTO_RESOLVE), _settings_auto_resolve_label_area(), label_y, body, 12)
 	_draw_text_button(_settings_close_rect(), I18n.t(UiText.COMMON_CLOSE))
 
 
@@ -1572,7 +1565,7 @@ func _draw_toggle_button(center: Vector2, radius: float, icon_name: String, acti
 	var color: Color = Palette.WHITE if active else Palette.alpha(Palette.WHITE, 0.55)
 	if icon_name == "sound":
 		_draw_speaker_icon(center, radius * 0.50, color)
-	elif icon_name == "auto" or icon_name == "weather":
+	elif icon_name == "auto" or icon_name == "weather" or icon_name == "auto_resolve":
 		IconArt.draw(self, center, radius * 1.15,
 			"toggle_on" if active else "toggle_off", color)
 		return

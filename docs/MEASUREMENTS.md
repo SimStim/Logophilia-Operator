@@ -21,7 +21,7 @@
 
 ## 3. Audio and demo
 
-- `src/app/audio_service.gd` synthesizes SFX cues; settings sliders 0–100% in 10% steps (fresh defaults Sound 10% / Music 20%; 100% = 0 dB; normalized peaks); music comes exclusively from the runtime cached Ogg/MP3/WAV playlist loaded from `user://music` via remote OST sync; no music files are bundled in the repo or exports.
+- `src/app/audio_service.gd` synthesizes SFX cues; settings sliders 0–100% in 10% steps (fresh defaults Sound 10% / Music 30%; 100% = 0 dB; normalized peaks); music comes exclusively from the runtime cached Ogg/MP3/WAV playlist loaded from `user://music` via remote OST sync; no music files are bundled in the repo or exports.
 - **Idle auto-play/demo:** no demo icon; triggers after 15s global idle on any view unless a run timer is active; plays `level-0001` witness one bus at a time with Frank ring highlight, no score screen, no save/progress writes, loops; any input stops playback but icon tap still executes; board/Restart tap converts demo into a normal playable level reset to initial state; Android Back/Escape exits to level select. Gated by `autoPlay` setting (default on).
 
 ## 4. Content and verification

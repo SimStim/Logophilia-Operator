@@ -40,8 +40,6 @@ func _draw() -> void:
 	var h: float = float(m["h"])
 	var top: float = float(m["top_bar"])
 	AppHeader.draw_title(self, size)
-	_draw_achievements_button(_header_achievements_center(), float(m["hud_radius"]))
-	_draw_leaderboard_button(_header_leaderboard_center(), float(m["hud_radius"]))
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
@@ -105,7 +103,9 @@ func _draw() -> void:
 		draw_string(title_font,
 			Vector2(start_x + prefix_size.x + gap + glyph_w + gap, baseline_y),
 			suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
+	_draw_home_achievements_button()
 	_draw_home_help_button()
+	_draw_home_leaderboards_button()
 	if instructions_open:
 		_draw_instructions()
 	elif exit_confirm_open:
@@ -225,9 +225,12 @@ func button_at(pos: Vector2) -> String:
 func _extra_button_at(pos: Vector2) -> String:
 	if _home_play_rect().has_point(pos):
 		return "home_play"
-	var help_center: Vector2 = _home_help_center()
-	if pos.distance_to(help_center) <= _home_help_radius() * 1.25:
+	if pos.distance_to(_home_achievements_center()) <= _home_help_radius() * 1.25:
+		return "home_achievements"
+	if pos.distance_to(_home_help_center()) <= _home_help_radius() * 1.25:
 		return "home_help"
+	if pos.distance_to(_home_leaderboards_center()) <= _home_help_radius() * 1.25:
+		return "home_leaderboards"
 	return ""
 
 
@@ -237,6 +240,12 @@ func _handle_extra_button(button: String, _pos: Vector2) -> bool:
 		return true
 	if button == "home_help":
 		_open_instructions()
+		return true
+	if button == "home_achievements":
+		achievements_requested.emit()
+		return true
+	if button == "home_leaderboards":
+		leaderboards_requested.emit()
 		return true
 	return false
 
@@ -327,12 +336,32 @@ func _home_help_center() -> Vector2:
 	return Vector2(play_rect.get_center().x, play_rect.end.y + gap + r)
 
 
-func _draw_home_help_button() -> void:
-	var center: Vector2 = _home_help_center()
-	var radius: float = _home_help_radius()
+func _home_achievements_center() -> Vector2:
+	## Left of the help button, vertically aligned under the Levels top icon.
+	return Vector2(_header_levels_center().x, _home_help_center().y)
+
+
+func _home_leaderboards_center() -> Vector2:
+	## Right of the help button, vertically aligned under the About top icon.
+	return Vector2(_header_about_center().x, _home_help_center().y)
+
+
+func _draw_home_circle_button(center: Vector2, radius: float, icon_key: String) -> void:
 	draw_circle(center, radius, Palette.alpha(Palette.PANEL_LIGHT, 0.95))
 	draw_arc(center, radius, 0.0, TAU, 40, Palette.WHITE, 2.5, true)
-	IconArt.draw_button_icon(self, center, radius, "question", Palette.WHITE)
+	IconArt.draw_button_icon(self, center, radius, icon_key, Palette.WHITE)
+
+
+func _draw_home_achievements_button() -> void:
+	_draw_home_circle_button(_home_achievements_center(), _home_help_radius(), "achievements")
+
+
+func _draw_home_help_button() -> void:
+	_draw_home_circle_button(_home_help_center(), _home_help_radius(), "question")
+
+
+func _draw_home_leaderboards_button() -> void:
+	_draw_home_circle_button(_home_leaderboards_center(), _home_help_radius(), "leaderboard")
 
 
 func _open_instructions() -> void:

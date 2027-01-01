@@ -274,8 +274,6 @@ func _show_leaderboards() -> void:
 	leaderboard_view.home_requested.connect(_show_home)
 	leaderboard_view.levels_requested.connect(_show_level_select)
 	leaderboard_view.vault_requested.connect(_show_vault.bind("levels"))
-	leaderboard_view.leaderboards_requested.connect(_refresh_leaderboards)
-	leaderboard_view.achievements_requested.connect(_show_achievements)
 	_pause_underlying_for_overlay()
 	move_child(leaderboard_view, get_child_count() - 1)
 	_apply_announcement_block()
@@ -316,8 +314,6 @@ func _show_achievements() -> void:
 	achievements_view.home_requested.connect(_show_home)
 	achievements_view.levels_requested.connect(_show_level_select)
 	achievements_view.vault_requested.connect(_show_vault.bind("levels"))
-	achievements_view.achievements_requested.connect(_refresh_achievements)
-	achievements_view.leaderboards_requested.connect(_show_leaderboards)
 	_pause_underlying_for_overlay()
 	move_child(achievements_view, get_child_count() - 1)
 	_apply_announcement_block()
@@ -438,8 +434,6 @@ func _show_level_select(source_level_id: String = "") -> void:
 	view.vault_requested.connect(_show_vault.bind("levels"))
 	view.back_requested.connect(_show_home)
 	view.home_requested.connect(_show_home)
-	view.leaderboards_requested.connect(_show_leaderboards)
-	view.achievements_requested.connect(_show_achievements)
 	view.idle_timeout.connect(_show_demo.bind("levels"))
 	_prefetch_level_screen_scene()
 	_apply_announcement_block()
@@ -466,8 +460,6 @@ func _show_vault(back_to: String = "home") -> void:
 	view.levels_requested.connect(_show_level_select)
 	view.back_requested.connect(_on_vault_back.bind(back_to))
 	view.home_requested.connect(_show_home)
-	view.leaderboards_requested.connect(_show_leaderboards)
-	view.achievements_requested.connect(_show_achievements)
 	view.idle_timeout.connect(_show_demo.bind(back_to))
 	_apply_announcement_block()
 
@@ -571,8 +563,6 @@ func _configure_level_screen(scene: Control, level_id: String) -> void:
 	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
-	scene.leaderboards_requested.connect(_show_leaderboards)
-	scene.achievements_requested.connect(_show_achievements)
 	scene.idle_timeout.connect(_show_demo.bind("levels"))
 
 
@@ -607,8 +597,6 @@ func _show_demo(origin: String = "levels") -> void:
 	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
-	scene.leaderboards_requested.connect(_show_leaderboards)
-	scene.achievements_requested.connect(_show_achievements)
 	scene.idle_timeout.connect(_show_demo.bind(origin))
 	_apply_announcement_block()
 

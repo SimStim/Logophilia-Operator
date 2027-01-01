@@ -9,6 +9,7 @@ const UiText = preload("res://src/app/ui_text.gd")
 var _items_cache: Array = []
 var _items_dirty: bool = true
 var _icon_cache: Dictionary = {}
+var _locked_icon_cache: Dictionary = {}
 
 
 func bind_achievements(p_achievement_service: RefCounted, p_catalog: RefCounted, p_progression: RefCounted, p_save_store: RefCounted = null, p_audio_service: Node = null) -> void:
@@ -45,7 +46,7 @@ func refresh_entries() -> void:
 
 func refresh_achievements() -> void:
 	_items_dirty = true
-	_items_cache = _build_content_items()
+	_items_cache = achievement_entries()
 	scroll_offset = clampf(scroll_offset, 0.0, max_scroll())
 	queue_redraw()
 
@@ -104,34 +105,9 @@ func _row_for_key(key: String, unlocked: bool) -> Dictionary:
 	}
 
 
-func _build_content_items() -> Array:
-	var items: Array = []
-	var rows: Array = achievement_entries()
-	var earned_count: int = 0
-	var locked_count: int = 0
-	for row in rows:
-		if bool((row as Dictionary).get("unlocked", false)):
-			earned_count += 1
-		else:
-			locked_count += 1
-	var current_group: String = ""
-	for row2 in rows:
-		var row: Dictionary = row2
-		var group: String = "earned" if bool(row.get("unlocked", false)) else "locked"
-		if group != current_group:
-			current_group = group
-			items.append({
-				"type": "header",
-				"label": I18n.t(UiText.ACHIEVEMENTS_EARNED if group == "earned" else UiText.ACHIEVEMENTS_LOCKED),
-				"count": earned_count if group == "earned" else locked_count,
-			})
-		items.append({"type": "row", "data": row})
-	return items
-
-
 func _cached_items() -> Array:
 	if _items_dirty:
-		_items_cache = _build_content_items()
+		_items_cache = achievement_entries()
 		_items_dirty = false
 	return _items_cache
 
@@ -150,9 +126,6 @@ func _metrics() -> Dictionary:
 	var list_h: float = maxf(1.0, list_bottom - list_y)
 	var row_h: float = clampf(float(Fonts.body_size()) * 3.35 + float(Fonts.heading_size()) * 1.30 + 30.0, 120.0, 220.0)
 	var row_gap: float = clampf(gap * 0.60, 6.0, 12.0)
-	var header_h: float = clampf(float(Fonts.body_size()) * 1.55, 24.0, 44.0)
-	var header_gap: float = clampf(gap * 0.55, 6.0, 12.0)
-	var scrollbar_w: float = 8.0
 	return {
 		"w": w, "h": h, "margin": margin, "gap": gap,
 		"top_bar": top_bar, "hud_radius": float(hm["hud_radius"]),
@@ -166,23 +139,15 @@ func _metrics() -> Dictionary:
 		"page_title_center_y": content_y + page_title_h * 0.5,
 		"list_y": list_y, "list_bottom": list_bottom, "list_h": list_h,
 		"row_h": row_h, "row_gap": row_gap,
-		"header_h": header_h, "header_gap": header_gap,
-		"scrollbar_w": scrollbar_w,
-		"row_x": margin, "row_w": maxf(40.0, w - margin * 2.0 - scrollbar_w - 6.0),
-		"scrollbar_x": w - margin - scrollbar_w,
+		"row_x": margin, "row_w": maxf(40.0, w - margin * 2.0),
 	}
 
 
 func _content_height(m: Dictionary) -> float:
-	var items: Array = _cached_items()
-	var total: float = 0.0
-	for raw in items:
-		var item: Dictionary = raw
-		if str(item.get("type", "")) == "header":
-			total += float(m["header_h"]) + float(m["header_gap"])
-		else:
-			total += float(m["row_h"]) + float(m["row_gap"])
-	return maxf(0.0, total - float(m["row_gap"]))
+	var rows: Array = _cached_items()
+	if rows.is_empty():
+		return 0.0
+	return float(rows.size()) * float(m["row_h"]) + float(rows.size() - 1) * float(m["row_gap"])
 
 
 func max_scroll() -> float:
@@ -212,26 +177,19 @@ func _draw() -> void:
 	var list_y: float = float(m["list_y"])
 	var list_bottom: float = float(m["list_bottom"])
 	var y: float = list_y - scroll_offset
-	var items: Array = _cached_items()
-	for raw in items:
-		var item: Dictionary = raw
-		if str(item.get("type", "")) == "header":
-			var header_h: float = float(m["header_h"])
-			if y + header_h >= list_y and y <= list_bottom:
-				_draw_section_header(m, item, y, header_h)
-			y += header_h + float(m["header_gap"])
-		else:
-			var row_h: float = float(m["row_h"])
-			if y + row_h >= list_y and y <= list_bottom:
-				_draw_achievement_row(m, item.get("data", {}), y, row_h)
-			y += row_h + float(m["row_gap"])
+	var rows: Array = _cached_items()
+	var row_h: float = float(m["row_h"])
+	var row_gap: float = float(m["row_gap"])
+	for raw in rows:
+		var row: Dictionary = raw
+		if y + row_h >= list_y and y <= list_bottom:
+			_draw_achievement_row(m, row, y, row_h)
+		y += row_h + row_gap
 	# Bottom margin mask.
 	draw_rect(Rect2(0.0, list_bottom, size.x, size.y - list_bottom), Palette.BACKGROUND, true)
 	# Opaque header + page-title band.
 	draw_rect(Rect2(0.0, 0.0, size.x, list_y), Palette.BACKGROUND, true)
 	AppHeader.draw_title(self, size)
-	_draw_achievements_button(_header_achievements_center(), float(m["hud_radius"]))
-	_draw_leaderboard_button(_header_leaderboard_center(), float(m["hud_radius"]))
 	var count: int = progression.vault_count() if progression != null else 0
 	_draw_vault_button(_header_vault_center(), _header_vault_radius(), count)
 	_draw_levels_button(_header_levels_center(), float(m["hud_radius"]))
@@ -246,38 +204,6 @@ func _draw() -> void:
 		draw_string(heading,
 			Vector2(float(m["w"]) * 0.5 - tw.x * 0.5, float(m["page_title_center_y"]) + tw.y * 0.32),
 			title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
-	_draw_scrollbar(m)
-
-
-func _draw_scrollbar(m: Dictionary) -> void:
-	var max_s: float = max_scroll()
-	if max_s <= 0.5:
-		return
-	var list_y: float = float(m["list_y"])
-	var list_h: float = float(m["list_h"])
-	var content_h: float = list_h + max_s
-	var track_w: float = float(m["scrollbar_w"])
-	var track_x: float = float(m["scrollbar_x"])
-	var thumb_h: float = clampf(list_h * list_h / maxf(1.0, content_h), 28.0, list_h)
-	var thumb_y: float = list_y + (list_h - thumb_h) * clampf(scroll_offset / max_s, 0.0, 1.0)
-	draw_rect(Rect2(track_x, list_y, track_w, list_h), Palette.alpha(Palette.BORDER, 0.35), true)
-	draw_rect(Rect2(track_x, thumb_y, track_w, thumb_h), Palette.alpha(Palette.WHITE, 0.65), true)
-
-
-func _draw_section_header(m: Dictionary, item: Dictionary, y: float, header_h: float) -> void:
-	var font: Font = Fonts.heading()
-	if font == null:
-		return
-	var label: String = str(item.get("label", ""))
-	var count_text: String = str(int(item.get("count", 0)))
-	var x: float = float(m["margin"])
-	var text_size: int = int(clampf(header_h * 0.52, 14.0, 24.0))
-	var baseline: float = y + header_h * 0.66
-	draw_string(font, Vector2(x, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Palette.alpha(Palette.WHITE, 0.86))
-	var count_size: Vector2 = font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size)
-	draw_string(font, Vector2(float(m["w"]) - float(m["margin"]) - count_size.x, baseline), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Palette.alpha(Palette.WHITE, 0.62))
-	var line_y: float = y + header_h - 2.0
-	draw_line(Vector2(x, line_y), Vector2(float(m["w"]) - float(m["margin"]), line_y), Palette.alpha(Palette.BORDER, 0.45), 1.0)
 
 
 func _icon_for(key: String) -> Texture2D:
@@ -289,6 +215,25 @@ func _icon_for(key: String) -> Texture2D:
 		texture = load(path) as Texture2D
 	_icon_cache[key] = texture
 	return texture
+
+
+func _locked_icon_for(key: String) -> Texture2D:
+	if _locked_icon_cache.has(key):
+		return _locked_icon_cache[key] as Texture2D
+	var source: Texture2D = _icon_for(key)
+	if source == null:
+		return null
+	var image: Image = source.get_image()
+	if image == null:
+		return source
+	image = image.duplicate()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.adjust_bcs(1.0, 1.0, 0.0)
+	var locked_texture := ImageTexture.create_from_image(image)
+	_locked_icon_cache[key] = locked_texture
+	return locked_texture
 
 
 func _draw_texture_fit(texture: Texture2D, target: Rect2, modulate: Color) -> void:
@@ -318,16 +263,12 @@ func _draw_achievement_row(m: Dictionary, row: Dictionary, y: float, row_h: floa
 	var badge_border: Color = Palette.tier_color("legendary") if unlocked else Palette.BORDER
 	if not Palette.is_retro():
 		badge_border = Palette.alpha(Palette.tier_color("legendary"), 0.95) if unlocked else Palette.alpha(Palette.BORDER, 0.55)
-	var texture: Texture2D = _icon_for(str(row.get("key", "")))
+	var key: String = str(row.get("key", ""))
+	var texture: Texture2D = _icon_for(key) if unlocked else _locked_icon_for(key)
 	if texture != null:
-		var modulate: Color = Color.WHITE if unlocked else Color(0.56, 0.60, 0.68, 0.68)
+		var modulate: Color = Color.WHITE if unlocked else Color(0.82, 0.84, 0.88, 0.86)
 		_draw_texture_fit(texture, badge_rect.grow(-2.0), modulate)
 		_draw_box(badge_rect, Color(0.0, 0.0, 0.0, 0.0), badge_border, int(badge_side * 0.26), 2)
-		if not unlocked:
-			var lock_side: float = badge_side * 0.36
-			var lock_rect := Rect2(badge_rect.end.x - lock_side * 0.85, badge_rect.end.y - lock_side * 0.85, lock_side, lock_side)
-			_draw_box(lock_rect, Palette.PANEL, Palette.BORDER, int(lock_side * 0.5), 1)
-			IconArt.draw(self, lock_rect.get_center(), lock_side * 0.62, "lock", Palette.alpha(Palette.WHITE, 0.82))
 	else:
 		var badge_fill: Color = Palette.tier_color("legendary") if unlocked else Palette.PANEL
 		if not Palette.is_retro():

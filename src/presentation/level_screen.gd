@@ -47,8 +47,6 @@ signal level_select_requested
 signal home_requested
 signal vault_screen_requested
 signal level_vaulted(level_id: String)
-signal leaderboards_requested
-signal achievements_requested
 signal idle_timeout
 
 var level_path: String = DEFAULT_LEVEL_PATH
@@ -893,12 +891,6 @@ func end_leaderboard_overlay() -> void:
 
 
 func _on_overlay_button(button: String) -> void:
-	if button == "leaderboards":
-		leaderboards_requested.emit()
-		return
-	if button == "achievements":
-		achievements_requested.emit()
-		return
 	if button.begins_with("settings_theme_"):
 		_set_theme_setting(button.trim_prefix("settings_theme_"))
 		return
@@ -936,6 +928,8 @@ func _on_overlay_button(button: String) -> void:
 				_toggle_setting("autoPlay")
 			"settings_weather_effects":
 				_toggle_setting("weatherEffects")
+			"settings_auto_resolve":
+				_toggle_setting("autoResolve")
 			"settings_about":
 				_open_about()
 			"about_close":
@@ -978,6 +972,8 @@ func _on_overlay_button(button: String) -> void:
 			_toggle_setting("autoPlay")
 		"settings_weather_effects":
 			_toggle_setting("weatherEffects")
+		"settings_auto_resolve":
+			_toggle_setting("autoResolve")
 		"settings_about":
 			_open_about()
 		"about_close":
@@ -1399,7 +1395,8 @@ func _apply_settings_to_overlay(settings: Dictionary) -> void:
 		bool(settings.get("autoPlay", true)),
 		str(settings.get("theme", "system")),
 		clampi(FontScale.index_for_value(settings.get("fontScale", FontScale.DEFAULT_VALUE)), 0, FontScale.VALUES.size() - 1),
-		bool(settings.get("weatherEffects", true))
+		bool(settings.get("weatherEffects", true)),
+		bool(settings.get("autoResolve", true))
 	)
 
 
@@ -1737,6 +1734,8 @@ func _try_start_auto_resolution() -> bool:
 	## (on manual dispatch or a bay-freeing departure), even while a cascade is
 	## still animating. The steady-idle check remains a fallback for cases such
 	## as closing a modal after the condition became true under it.
+	if not _is_auto_resolve_enabled():
+		return false
 	if mode != UI.READY and mode != UI.RESOLVING:
 		return false
 	if demo_mode or _is_modal_mode():
@@ -1754,6 +1753,8 @@ func _try_start_auto_resolution() -> bool:
 
 
 func _schedule_early_auto_resolve_check() -> void:
+	if not _is_auto_resolve_enabled():
+		return
 	if mode != UI.READY and mode != UI.RESOLVING:
 		return
 	if demo_mode or _is_modal_mode():
@@ -2257,6 +2258,12 @@ func _is_auto_play_enabled() -> bool:
 	if save_store == null:
 		return true
 	return bool(save_store.get_settings().get("autoPlay", true))
+
+
+func _is_auto_resolve_enabled() -> bool:
+	if save_store == null:
+		return true
+	return bool(save_store.get_settings().get("autoResolve", true))
 
 
 func _start_auto_play() -> void:

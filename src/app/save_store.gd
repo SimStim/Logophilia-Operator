@@ -15,7 +15,7 @@ const I18n = preload("res://src/app/i18n.gd")
 
 const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
-const SETTING_KEYS: Array[String] = ["autoPlay", "weatherEffects"]
+const SETTING_KEYS: Array[String] = ["autoPlay", "weatherEffects", "autoResolve"]
 const VOLUME_SETTING_KEYS: Array[String] = ["soundVolume", "musicVolume"]
 const LEGACY_VOLUME_BOOL_KEYS: Dictionary = {"soundVolume": "sound", "musicVolume": "music"}
 const FONT_SCALE_SETTING_KEY: String = "fontScale"
@@ -74,6 +74,7 @@ func _clean_data() -> Dictionary:
 			"musicVolume": AudioSettings.DEFAULT_MUSIC_VOLUME,
 			"autoPlay": true,
 			"weatherEffects": true,
+			"autoResolve": true,
 			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
 			"language": DEFAULT_LANGUAGE,
@@ -112,7 +113,7 @@ func _migrate(raw: Dictionary) -> Dictionary:
 		for key in SETTING_KEYS:
 			if s.has(key):
 				out["settings"][key] = bool(s[key])
-		# Volumes are 0..100 in 10% steps; fresh defaults are sound 10%, music 20%.
+		# Volumes are 0..100 in 10% steps; fresh defaults are sound 10%, music 30%.
 		# Migrate legacy bool sound/music settings (true -> 100, false -> 0) when
 		# volumes are absent; older 25% steps snap to the nearest 10% step.
 		for volume_key in VOLUME_SETTING_KEYS:
