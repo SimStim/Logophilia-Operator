@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless layout calibration report (Milestone 3).
+## Headless layout calibration report.
 ## Usage: godot --headless --path . --script res://tools/layout_calibration.gd
 
 const BoardLayout = preload("res://src/presentation/board_layout.gd")

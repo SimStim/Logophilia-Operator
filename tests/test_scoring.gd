@@ -1,5 +1,5 @@
 extends RefCounted
-## Milestone 5 tests: final scoring (scoreVersion 2), hint/clean score ranking,
+## Scoring tests: final scoring (scoreVersion 2), hint/clean score ranking,
 ## Frank quip table rotation and score-version save resets.
 
 const Scoring = preload("res://src/app/scoring.gd")

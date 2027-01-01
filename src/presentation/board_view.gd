@@ -1,5 +1,5 @@
 extends Control
-## Board renderer (Milestone 5): queues, waiting row, angled single-row bus
+## Board renderer: queues, waiting row, angled single-row bus
 ## terminal with drive lane and the separate CRT-camera-feed garage viewport.
 ## Rendering-only; never computes rules.
 

@@ -1,5 +1,5 @@
 extends RefCounted
-## Presentation UI state machine names (see IMPLEMENTATION_PLAN 6.3/7.2).
+## Presentation UI state machine names (see docs/ARCHITECTURE.md).
 
 const MENU: String = "menu"
 const READY: String = "ready"

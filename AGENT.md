@@ -1,92 +1,66 @@
-# AGENT.md — Operator session orientation
+# AGENT.md — Operator developer reference
 
-Read this first, then `README.md`, `docs/GAME_RULES.md`, `docs/LEVEL_FORMAT.md`, `docs/IMPLEMENTATION_PLAN.md` and `docs/ASSET_HANDOFF.md`. **Milestone 5 is complete (2026-12-29)** (app names **Logophilia Operator** / short **Operator**; paid **Logophilia Operator Galore** / short **Operator Galore**; release version **0.0.2** / version code **3**). Release signing is configured outside the repo (`Documents/keystores/operator-release.keystore` + password file via git-ignored `keystore.properties`); signed free/paid APK/AABs build through `tools/build_release.sh <flavor> <release|aab>` and copy Play Console native debug symbols beside each artifact. Remaining work beyond M5 is optional fine-tuning, final level generation/content expansion, the next art pass (higher-fidelity car sprites, final level backgrounds, CRT/window shader), physical-device QA/Play Console testing and human playtests.
+Project documentation: `README.md`, `docs/GAME_RULES.md`, `docs/LEVEL_FORMAT.md`, `docs/ARCHITECTURE.md`, `docs/ASSET_HANDOFF.md`, `docs/MEASUREMENTS.md`.
 
 ## What this project is
 
-**Logophilia Operator** is a portrait Android puzzle game built in **Godot 4.8 / GDScript**: an exit-only Rush Hour-style garage, colour-matching vehicles and automatic boarding cascades. A PC/Steam release is a planned later target from the same source. The game is offline-first, deterministic, data-driven and solver-verified.
+**Logophilia Operator** is a portrait Android puzzle game built in **Godot 4.8 / GDScript**: an exit-only Rush Hour-style garage, colour-matching vehicles and automatic boarding cascades. The game is offline-first, deterministic, data-driven and solver-verified. The paid edition is **Logophilia Operator Galore** (short **Operator Galore**); both app names use short **Operator** for the free edition.
 
-**Current state (2026-12-29):**
+## Overview
 
-- **Boarding** is event-driven and concurrent with a FIFO approach lane: `src/core/boarding_model.gd` (pure deterministic SQ/WA/feed + approach state machine) + `src/presentation/boarding_director.gd` (FIFO event queue, concurrent tourist token Tweens, immediate non-animated vertical queue shift on request). Core `Rules._dispatch_core` reconstructs a quiescent `BoardingModel` from `GameState` and settles effects deterministically, so solver, validator, generator and runtime share the same rules. `rulesVersion = 2` / `schemaVersion = 2` provisional; current `data/levels/` files are temporary dev content (proofs not re-solved/CI-gated).
-- **Temporary pacing:** tourist token flights slowed 2× via `TOURIST_ANIMATION_SLOWDOWN = 2.0` in `boarding_director.gd` (boarding 1.44s, refill 0.64s), with 25% faster tourist flights and bus motion (`*_ANIMATION_SPEEDUP = 1.25`) and an 80 ms WA-slot empty pause (all waiting->bus flights spawn in the same frame before the pause; refill flight spawns are paced asynchronously off the boarding event queue and stay opaque on landing so waiting tokens never flicker off/re-manifest or vanish before their slot sprite appears, including during auto-resolve); auto-resolution and manual-completion speedup are 2×. Set constants to restore.
+- **Boarding** is event-driven and concurrent with a FIFO approach lane: `src/core/boarding_model.gd` (pure deterministic SQ/WA/feed + approach state machine) + `src/presentation/boarding_director.gd` (FIFO event queue, concurrent tourist token Tweens, immediate non-animated vertical queue shift on request). Core `Rules._dispatch_core` reconstructs a quiescent `BoardingModel` from `GameState` and settles effects deterministically, so solver, validator, generator and runtime share the same rules. `rulesVersion = 2` / `schemaVersion = 2`.
+- **Boarding animation pacing:** tourist token flights use `TOURIST_ANIMATION_SLOWDOWN = 2.0` in `boarding_director.gd` (boarding 1.44s, refill 0.64s), with 25% faster tourist flights and bus motion (`*_ANIMATION_SPEEDUP = 1.25`) and an 80 ms WA-slot empty pause (all waiting->bus flights spawn in the same frame before the pause; refill flight spawns are paced asynchronously off the boarding event queue and stay opaque on landing so waiting tokens never flicker off/re-manifest or vanish before their slot sprite appears, including during auto-resolve); auto-resolution and manual-completion speedup are 2×.
 - **Modals** do not freeze animations/timer: cascades continue under Settings/About/confirm modals; timer keeps running while the board animates and pauses only once steady idle under a modal, resuming on close. The CRT now-playing ticker resumes its horizontal position across new levels while still running and does not replay after finishing a song.
-- **Content:** initial-launch policy is a 1:2 free:paid split: `data/levels/paid/` holds 200 temporary indexed levels `level-0001`…`level-0200` (40 per ARPG tier) and `data/levels/free/` holds every 2nd indexed level (`level-0001`, `level-0003`, … `level-0199`; 100 levels, 20 per tier), listed by `data/packs/free.json` and `paid.json` with `levelsDir`. Any new levels generated in the future go to the paid edition first/only (not added to free). New levels are generated by `tools/generate_levels.php` (default `data/levels/paid`) + persistent `tools/rules_bridge.gd` using `tools/generator_ranges.json` and `tools/level_pipeline.gd`/`layout_generator.gd`; `tools/index_levels.php` distributes tiers and writes both edition sets/manifests using the launch 1:2 split.
+- **Content:** 1:2 free:paid split: `data/levels/paid/` holds 200 indexed levels `level-0001`…`level-0200` (40 per ARPG tier) and `data/levels/free/` holds every 2nd indexed level (`level-0001`, `level-0003`, … `level-0199`; 100 levels, 20 per tier), listed by `data/packs/free.json` and `paid.json` with `levelsDir`. New levels generated after launch go to the paid edition first/only. Levels are generated by `tools/generate_levels.php` (default `data/levels/paid`) + persistent `tools/rules_bridge.gd` using `tools/generator_ranges.json` and `tools/level_pipeline.gd`/`layout_generator.gd`; `tools/index_levels.php` distributes tiers and writes both edition sets/manifests using the 1:2 split.
 - **Save/settings:** `saveVersion = 3`, records keyed by canonical gameplay `contentHash` (`LevelDef.content_hash()`, excluding id/title/tier); removed-level records remain frozen orphans. Settings persist Sound/Music volume percentages in 10% steps (defaults Sound 10% / Music 20%; 100% = 0 dB, streams peak-normalized), `autoPlay` (default on), `weatherEffects` (default on), `fontScale`, `theme` (`system`/`light`/`dark`/`c64`/`zx`), `language` (`en`/`de`/`es`/`pt`).
-- **Presentation:** event-driven boarding, FIFO approach lane (full-parking dispatch), plain monochrome startup splash background only (Godot boot splash with no image/logo/text), level-board-only in-universe CRT now-playing ticker (`src/presentation/crt_ticker.gd`, curvature-warped behind CRT scanlines/glass inside the clipped monitor viewport; continues scroll position across new levels and once per song), 2D directional vehicles (no chevrons/markers), CRT monitor overlay over garage, single-row 45° terminal above single-occupancy drive lane (approach priority, dynamic FIFO bay handoff), full-height extended feed queues with 22px tokens and deterministic +/-10px horizontal token jitter, compact borderless waiting row (two-row >14), compact terminal platform zone (reclaimed height feeds queues), persistent top bars: level board Vault/Levels/Restart/About/Settings (Restart centered, no flag); Home/explorer/Vault Vault/Levels/Flag/About/Settings (centered raster flag (public-domain Wikimedia Commons assets) opens a modal to select English/USA, German/Germany, Spanish/Bolivia, Portuguese/Brazil; UI strings in `data/i18n/ui_strings.json`), app title/logo Home target, home “?” instructions modal (3 swipeable/paged pages: Specialists portraits chief→intern with their cars at 1/3 size + numeric capacities, Genres six colour-wired genres with genre art + manuscript sprites, untitled final page with Frank + evenly spaced slogans including “At Logophilia, we vault bad days.”), procedural window-pane weather overlay (`clear`/`hot`/`plasma` randomized per opened level, `weatherEffects` persisted Settings toggle default on; `OPERATOR_WEATHER` override), scrollable tiered explorer with auto-focus (returning from a level opens that level's tier) and vaulted non-selectable cards, animated selected-card loading spinner (threaded LevelScreen load + frame-chunked build with texture prefetch), Call Frank billboard/quips/highlight/scoring, Light/Dark/System/C=64/ZX themes, JetBrains Mono Latin-1 font, Font Awesome Free 7.3.1 Solid UI icons via `IconArt`, procedural audio, 15s global idle demo, Vault flow, release signing/AAB builds.
-- **Artwork:** integrated raster art includes Frank billboard/headshot/portrait, vault door, CRT monitor overlay, terminal/level backgrounds, five vehicle designs (2CV/SUV/Cybertruck/Ford Tourneo/Truck), six manuscript tourist tokens, five editor portraits, six genre illustrations + manuscript sprites, language flags, star icon and wordmark; UI icons use Font Awesome Free 7.3.1 Solid via `IconArt` (`src/themes/icons.gd`, shared `BUTTON_GLYPH_RATIO` for consistent button sizing, CC BY 4.0 icons / OFL font, bundled license). Raster texture imports use Godot lossy WebP at 90% (`compress/mode=1`, `lossy_quality=0.9`; project importer default + `.import` sidecars) and `tools/build_release.sh` runs `--import` before export; unused legacy `bus-platforms`, `terminal-indoors` and `window-pane-raindrops` assets were removed from `assets/`. Next art pass: higher-fidelity car sprites, final level backgrounds and the CRT/window shader; remaining code-drawn chrome is GarageFx scanlines/vignette/glass sheen, the VehicleView hint ring and the CrtMonitorView wrapper.
-- **Tests:** core tests 13,394 checks, UI tests 9,122 checks (both passing); CI runs tests + free/paid PCK dry-run isolation scans without validating temporary shipped levels. PHP lint clean.
-- **Music:** `src/app/music_*` + `network_gate.gd` fetch remote OST from `/`, `/operator/manifest`, `/operator/download` into `user://music` (backgrounded, size/SHA-256 verified, persisted state/keys, offline-tolerant); no music files are bundled anywhere (assets/music removed, no fallback tracks) — `AudioService` starts with an empty playlist until MusicSync populates the cache. Build config via `tools/generate_music_config.py` (reads `OPERATOR_API_KEY`/`secrets.properties`/`../hermes/secrets.properties`; optional `OPERATOR_API_BASE_URL`). Cached tracks play via `AudioService`. **Free edition announcement & startup:** AppRoot first shows the plain-color `StartupSpinner` (`src/presentation/startup_spinner.gd`, centered animated level-selector-style ring) instead of Home. After a successful greeting MusicSync fetches `GET /operator/announcement` and emits `announcement_checked` (plus `announcement_received` when rows exist). If rows exist AppRoot removes/stops the spinner before showing the full-size scrollable `AnnouncementModal` (`src/presentation/announcement_modal.gd`, centered localized “Announcement” title, base64/WebP/PNG/JPG/BMP decode, oversized images downscaled to content width, smaller images centered at native size, tappable underlined/accent http(s) links opening via `OS.shell_open` like license pages, fixed bottom Close button), waits for Close, then shows Home. Empty/failed/no-network checks remove the spinner and show Home directly. Paid edition skips the announcement check via `AppIdentity.is_paid()` (spinner still precedes Home).
-
-## Authority order
-
-1. **The user's current request** — highest authority; outranks this file and docs. If it contradicts rules/plan, update docs with implementation.
-2. **Code and tests** once they exist — ground truth for current behaviour.
-3. **Docs** — `README.md`, `docs/GAME_RULES.md`, `docs/LEVEL_FORMAT.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/ASSET_HANDOFF.md`, `docs/M5_MEASUREMENTS.md`.
-
-Keep `GAME_RULES.md`, `LEVEL_FORMAT.md` and `IMPLEMENTATION_PLAN.md` consistent. Any further rule change bumps `rulesVersion` and requires re-solving/re-verifying every level.
+- **Presentation:** event-driven boarding, FIFO approach lane (full-parking dispatch), plain monochrome startup splash background only (Godot boot splash with no image/logo/text), startup plain-color spinner page before Home, free-edition announcement modal (centered “Announcement” title, ordered text/image rows, tappable http(s) links, bottom Close button; paid edition skips the announcement check), level-board-only in-universe CRT now-playing ticker (`src/presentation/crt_ticker.gd`, curvature-warped behind CRT scanlines/glass inside the clipped monitor viewport; continues scroll position across new levels and once per song), 2D directional vehicles (no chevrons/markers), CRT monitor overlay over garage, single-row 45° terminal above single-occupancy drive lane (approach priority, dynamic FIFO bay handoff), full-height extended feed queues with 22px tokens and deterministic +/-10px horizontal token jitter, compact borderless waiting row (two-row >14), compact terminal platform zone (reclaimed height feeds queues), persistent top bars: level board Vault/Levels/Restart/About/Settings (Restart centered, no flag); Home/explorer/Vault Vault/Levels/Flag/About/Settings (centered raster flag (public-domain Wikimedia Commons assets) opens a modal to select English/USA, German/Germany, Spanish/Bolivia, Portuguese/Brazil; UI strings in `data/i18n/ui_strings.json`), app title/logo Home target, home “?” instructions modal (3 swipeable/paged pages: Specialists portraits chief→intern with their cars at 1/3 size + numeric capacities, Genres six colour-wired genres with genre art + manuscript sprites, untitled final page with Frank + evenly spaced slogans including “At Logophilia, we vault bad days.”), procedural window-pane weather overlay (`clear`/`hot`/`plasma` randomized per opened level, `weatherEffects` persisted Settings toggle default on; `OPERATOR_WEATHER` override), scrollable tiered explorer with auto-focus (returning from a level opens that level's tier) and vaulted non-selectable cards, animated selected-card loading spinner (threaded LevelScreen load + frame-chunked build with texture prefetch), Call Frank billboard/quips/highlight/scoring, Light/Dark/System/C=64/ZX themes, JetBrains Mono Latin-1 font, Font Awesome Free 7.3.1 Solid UI icons via `IconArt`, procedural audio, 15s global idle demo, Vault flow.
+- **Artwork:** raster art includes Frank billboard/headshot/portrait, vault door, CRT monitor overlay, terminal/level backgrounds, five vehicle designs (2CV/SUV/Cybertruck/Ford Tourneo/Truck), six manuscript tourist tokens, five editor portraits, six genre illustrations + manuscript sprites, language flags, star icon and wordmark; UI icons use Font Awesome Free 7.3.1 Solid via `IconArt` (`src/themes/icons.gd`, shared `BUTTON_GLYPH_RATIO` for consistent button sizing, CC BY 4.0 icons / OFL font, bundled license). Raster texture imports use Godot lossy WebP at 90% (`compress/mode=1`, `lossy_quality=0.9`; project importer default + `.import` sidecars) and `tools/build_release.sh` runs `--import` before export. Code-drawn chrome is `GarageFxView` scanlines/vignette/glass sheen, the `VehicleView` hint ring and the `CrtMonitorView` wrapper.
+- **Tests:** core tests 13,394 checks, UI tests 9,122 checks; CI runs tests and free/paid PCK dry-run isolation scans.
+- **Music & API:** `src/app/music_*` + `network_gate.gd` fetch remote OST from `/`, `/operator/manifest`, `/operator/download` into `user://music` (backgrounded, size/SHA-256 verified, persisted state/keys, offline-tolerant); no music files are bundled anywhere (no fallback tracks) — `AudioService` starts with an empty playlist until MusicSync populates the cache. Build config via `tools/generate_music_config.py` (reads `OPERATOR_API_KEY`/`secrets.properties`/`../hermes/secrets.properties`; optional `OPERATOR_API_BASE_URL`). Cached tracks play via `AudioService`. **Free edition announcement & startup:** AppRoot first shows the plain-color `StartupSpinner` (`src/presentation/startup_spinner.gd`, centered animated level-selector-style ring) instead of Home. After a successful greeting MusicSync fetches `GET /operator/announcement` and emits `announcement_checked` (plus `announcement_received` when rows exist). If rows exist AppRoot removes/stops the spinner before showing the full-size scrollable `AnnouncementModal` (`src/presentation/announcement_modal.gd`, base64/WebP/PNG/JPG/BMP decode, oversized images downscaled to content width, smaller images centered at native size, tappable underlined/accent http(s) links opening via `OS.shell_open` like license pages, fixed bottom Close button), waits for Close, then shows Home. Empty/failed/no-network checks remove the spinner and show Home directly. Paid edition skips the announcement check via `AppIdentity.is_paid()` (spinner still precedes Home).
 
 ## Non-negotiables
 
 - **Single rules core:** `src/core/` is pure deterministic GDScript with no scene-tree nodes, time, floats or randomness. Runtime boarding transitions live in `BoardingModel`; `BoardingDirector` owns animation timing only and never match decisions/legality. Solver/validator/generator use `Rules` over the same model.
-- **Rules version 2 (provisional for event-driven boarding + FIFO approach lane):** oriented garage geometry (arbitrary integer angles 0–359°, forward-only, fixed-point geometry, flat `exitPaths`), schemaVersion 2. Current shipped/dev levels are temporary and will be replaced; gameplay edits change `contentHash`/identity. No runtime level generation; generator is offline tooling only.
-- **Boarding (event-driven model):** bus arrival announces vacant seats to a flat FIFO SQ `{colour, bus id, claimed flag}`; SQ seats match occupied WA slots left-to-right (claim, clear slot, request next feed tourist atomically); feed token landing fills WA slot and immediately claims first unclaimed matching SQ seat and requests next feed tourist; tourist reaching bus removes any claimed seat for that bus and queues departure when full. Old fewest-remaining-seats/oldest-parked priority is gone. Bus approach/lane priority and dynamic bay handoff are unchanged.
+- **Rules version 2:** oriented garage geometry (arbitrary integer angles 0–359°, forward-only, fixed-point geometry, flat `exitPaths`), schemaVersion 2. Gameplay edits change `contentHash`/identity. No runtime level generation; generator is offline tooling only.
+- **Boarding (event-driven model):** bus arrival announces vacant seats to a flat FIFO SQ `{colour, bus id, claimed flag}`; SQ seats match occupied WA slots left-to-right (claim, clear slot, request next feed tourist atomically); feed token landing fills WA slot and immediately claims first unclaimed matching SQ seat and requests next feed tourist; tourist reaching bus removes any claimed seat for that bus and queues departure when full. Bus approach/lane priority and dynamic bay handoff are unchanged.
 - **No undo, recall, boosters, cheats, special delivery vehicles or decoy vehicles.** Unlimited Restart. No mid-level save; Back/Levels uses active-run forfeit confirm. Vault/Frank included as documented.
 - **Counts/win:** per-colour vehicle seats = tourists; win = all vehicles departed (garage, parked and approach FIFO empty). Initial levels must not already satisfy auto-finish. Outcomes: win → auto-finish trigger → immediate deadlock → exact early-doom solver (runtime early-doom only with full terminal parking; stored-solution levels latch it as soon as parking fills so garage buses are not drained into approach, overlay after active visuals). Auto-resolution triggers as soon as `can_auto_finish` holds (dispatch/departure, with steady-idle fallback; modals/demo/blocked-feedback defer; approach FIFO empty + free bays enough); manual garage-empty completion gets the same 2× animation speedup; losses freeze board and never auto-reset; failed/Vaulted runs score nothing.
 - **Timer:** hidden during play; starts on first legal dispatch; pauses in background; modal timers pause only at steady idle as above; stops on win/loss/auto-finish trigger. Confirmations only while run is active; otherwise Vault/Levels/Back/title Home exit directly.
 - **Exit-only oriented garage:** no grid; each vehicle moves forward along its facing angle; corridor swept to garage boundary with arbitrary blockers; peeling invariant validated. Unblocked garage buses can dispatch even when parking is full, joining a FIFO approach lane (no bay/seats until promoted). Blocked taps bumper-car to contact + blocker shake; no persistent block markers or chevrons.
 - **Themes/ink:** logical colour IDs are generic `color-1`…`color-6`; `Palette.COLOR_VISUALS` centrally assigns visible hues (red, blue, green, yellow, teal, purple). Raster vehicle/tourist sprites (`VehicleArt`, `TokenArt`; car=2CV, minibus=SUV, coaster=Cybertruck, long_bus=Ford Tourneo, double_decker=Truck; tourist tokens are the six coloured manuscript sprites) resolve the assigned hue asset; themes System/Light (Pearled Ivory)/Dark (Bright Cobalt)/C=64 (exact Pepto)/ZX Spectrum (exact palette) drive UI/chrome/ink tokens; retro themes never shade/blend palette tokens. Font size slider 5 TeX-like levels via `Fonts.FONT_SCALE`; JetBrains Mono Latin-1 font with OFL license in About → Licenses; UI icons use Font Awesome Free 7.3.1 Solid (`IconArt`, CC BY 4.0 icons / OFL font, bundled license).
-- **Editions:** Free fully playable (initial-launch level set: every 2nd indexed level, 1:2 free:paid); Paid gets all launch levels (twice the free level count) + all levels generated in the future first/only + later paid-only online leaderboards; compile-time isolation selects `data/packs/free.json` + `data/levels/free/**` for free and `data/packs/paid.json` + `data/levels/paid/**` for paid, and removes `src/paid/**` from free artifacts; `tools/scan_artifact.py`/`ci_checks.sh` enforce. App IDs `eu.logophilia.operator` / `eu.logophilia.operator.galore`. No ads/consumables/subscriptions.
-- **Vehicles:** frozen capacities car 4, minibus 8, coaster 12, long bus 16, double-decker 24 (`data/vehicle_types.json`); content bounds W 2–30, P 4–7; 20–30 vehicle levels gated by solver budgets/readability/fallback packaging.
+- **Editions:** Free fully playable (level set: every 2nd indexed level, 1:2 free:paid); Paid gets all levels (twice the free level count) + all new levels generated after launch first/only; compile-time isolation selects `data/packs/free.json` + `data/levels/free/**` for free and `data/packs/paid.json` + `data/levels/paid/**` for paid, and removes `src/paid/**` from free artifacts; `tools/scan_artifact.py`/`ci_checks.sh` enforce. App IDs `eu.logophilia.operator` / `eu.logophilia.operator.galore`. No ads/consumables/subscriptions.
+- **Vehicles:** frozen capacities car 4, minibus 8, coaster 12, long bus 16, double-decker 24 (`data/vehicle_types.json`); content bounds W 2–30, P 4–7.
 - **Solver/hints:** exact solver required for early doom and Frank hints; `next_winning_action` returns proven winning move or null; never show unproven hint. Stored proofs keep one complete cut in `solver.solutions`: smaller of complete winning sequences (`vehicle_indices_v1`) or complete minimal losing-prefix conditions (`losing_indices_v1`; empty for allWinnable). Never truncate a stored cut.
-- **Clearing/wildcard courier deferred**; not in v1 (requires rule/win-condition change).
+- **UI text/localization:** icons/numbers + short strings where clarifying; UI localized in English/German/Spanish/Brazilian Portuguese via stable key constants in `src/app/ui_text.gd`, `src/app/i18n.gd`, `data/i18n/ui_strings.json` and `data/i18n/licenses.json`, persisted as save setting `language` (`en`/`de`/`es`/`pt`); flag button centered on Home/explorer/Vault toggles language; no flag on level board (Restart centered); Settings labels support embedded `\n` line breaks; About splits Godot License (official MIT text verbatim English) and Other Licenses (music/fonts/Font Awesome icons, translated); URLs are underlined/tappable via `OS.shell_open`. App icon is the Frank headshot (`assets/app-icon.png`) on dark radial background.
 
 ## Repo map
 
 ```text
-README.md                     project summary + current decisions
-AGENT.md / AGENTS.md          orientation (AGENTS.md pointer)
-docs/GAME_RULES.md            current rules + event-driven boarding
+README.md                     project summary + design decisions
+AGENT.md / AGENTS.md          developer reference (AGENTS.md pointer)
+docs/GAME_RULES.md            rules + event-driven boarding
 docs/LEVEL_FORMAT.md          schema v2 format/validation/solver output
-docs/IMPLEMENTATION_PLAN.md   current plan, architecture, decisions, next actions
-docs/ASSET_HANDOFF.md         graphics status and placement contract
-docs/VECTOR_ART_PIPELINE.md   inkable vector/palette-mode raster design + art-src/vector
-docs/M5_MEASUREMENTS.md       current presentation/scoring/audio/content measurements
+docs/ARCHITECTURE.md          architecture, systems and design decisions
+docs/ASSET_HANDOFF.md         graphics asset reference and placement contract
+docs/MEASUREMENTS.md          presentation/scoring/audio/content measurements
 data/vehicle_types.json       frozen capacity table (4/8/12/16/24)
-data/levels/                  temporary dev sets: free/ (100, every 2nd, 1:2 launch split) / paid/ (200, 40 per tier)
+data/levels/                  edition sets: free/ (100, every 2nd) / paid/ (200, 40 per tier)
 data/packs/                   free.json (priority 0) / paid.json (priority 10) with levelsDir
 data/i18n/frank_quips.json    Frank billboard/quips (en/de/es/pt)
 data/i18n/ui_strings.json     UI strings (stable semantic keys, explicit en/de/es/pt) + language flags
 data/i18n/licenses.json       Godot / Other license bodies (other localized de/es/pt)
 src/core/                     pure deterministic rules/boarding model/solver/validator/geometry/feed
 src/app/                      SaveStore, scoring v2, Frank quips, i18n/ui_text, audio, music sync, catalog/pack loader, progression, timer
-src/paid/                     paid-only placeholders (physically excluded from free exports)
+src/paid/                     paid-only modules (physically excluded from free exports)
 src/presentation/             app_root, explorer/Vault/demo, level_screen, boarding_director, board/vehicle/overlay/CRT views, tokens
 src/themes/                   palette tokens, font scale, tier colours, JetBrains Mono helper, Font Awesome IconArt
 tests/                        headless core + UI flow test runners and fixtures
-tools/                        current generator/bridge/pipeline, indexer, validator, solver, proof updater, replay, reports, build/release/scan scripts
+tools/                        generator/bridge/pipeline, indexer, validator, solver, proof updater, replay, reports, build/release/scan scripts
 ```
 
-Tools currently in use: `generate_levels.php`, `rules_bridge.gd`, `level_pipeline.gd`, `layout_generator.gd`, `generator_ranges.json`, `index_levels.php`, `validate_levels.gd`, `update_level_proof.gd`, `solve_level.gd`, `replay_witness.gd`, `difficulty_report.gd`, `layout_calibration.gd`, `generate_export_presets.py`, `generate_music_config.py`, `build_release.sh`, `scan_artifact.py`, `ci_checks.sh`.
+Tools: `generate_levels.php`, `rules_bridge.gd`, `level_pipeline.gd`, `layout_generator.gd`, `generator_ranges.json`, `index_levels.php`, `validate_levels.gd`, `update_level_proof.gd`, `solve_level.gd`, `replay_witness.gd`, `difficulty_report.gd`, `layout_calibration.gd`, `generate_export_presets.py`, `generate_music_config.py`, `build_release.sh`, `scan_artifact.py`, `ci_checks.sh`.
 
-## Working agreements
-
-- **Rapid iteration priority:** game prototype, not mission-critical infrastructure. Tests/docs need not run after every change — prioritize iteration and emulator builds. Update/run tests/docs summarily at session end unless asked otherwise.
-- **Emulator at session start:** check `adb devices`/`pgrep -af qemu-system-x86_64`; if not running, start `medium_phone_36` in GUI mode, detached (below). Leave it running; never shut it down. (Device serial may be `emulator-5554` or another port when multiple AVDs are attached; use `adb devices`.)
-- **After each change:** build free debug APK and install on emulator (`GODOT=... tools/build_release.sh android-free debug build/operator-free-debug.apk`; `adb install -r build/operator-free-debug.apk`). Smoke-check optionally.
-- **Godot binary:** download official Godot 4.8-stable Linux build to `/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64` when missing:
-  ```sh
-  mkdir -p /tmp/opencode/godot
-  curl -sSL -o /tmp/opencode/godot/godot.zip \
-    https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
-  unzip -o -q /tmp/opencode/godot/godot.zip -d /tmp/opencode/godot
-  chmod +x /tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64
-  ```
-- Prefer small typed GDScript. Update docs with behavior/decisions. Never commit `.idea/`, `build/`, keystores, API keys, tokens or signing secrets; `export_presets.cfg` with passwords is generated/ignored.
-- UI text policy: icons/numbers + short strings where clarifying; UI localized in English/German/Spanish/Brazilian Portuguese via stable key constants in `src/app/ui_text.gd`, `src/app/i18n.gd`, `data/i18n/ui_strings.json` (explicit en/de/es/pt entries) and `data/i18n/licenses.json`, persisted as save setting `language` (`en`/`de`/`es`/`pt`); flag button centered in the Home/explorer/Vault top menu bar opens a four-option language modal (USA/English, Germany/German, Bolivia/Spanish, Brazil/Brazilian Portuguese); no flag on level board (Restart centered); Settings slider/theme/toggle input only active in Settings mode; Settings labels support embedded `\n` line breaks (e.g. “Weather\nEffects”). Frank billboard/quips in JSON (`en`/`de`/`es`/`pt`). About splits Godot License (official MIT text verbatim English) and Other Licenses (music/fonts/Font Awesome icons, translated); URLs in licenses are highlighted/underlined and open via `OS.shell_open` (Android default handler). App icon is the Frank headshot (`assets/app-icon.png`) on dark radial background.
-- **Before release/build changes:** run `tools/ci_checks.sh` (core/UI tests + free/paid PCK dry-run scans; temporary shipped levels are not validated there). **Release cut checklist:** bump version in `tools/generate_export_presets.py` defaults (versionCode +1 / versionName), `project.godot` `config/version`, `src/app/music_config.gd` `CLIENT_VERSION` + `tests/test_music_sync.gd`, and version/test-count docs; build release APK/AABs for free+paid sequentially (parallel Godot exports collide); verify versions/signatures; stage APK/AABs and the two native debug symbols zips (same official Godot ~759 MB zip, one per edition) to `../Apps/Logophilia-Operator/` as `LogophiliaOperator[-paid]-<version>.{apk,aab}` and `LogophiliaOperator[-paid]-<version>-debug-symbols.zip`; upload AABs + matching debug symbols in Play Console. Full checklist in `README.md` → Release cut checklist / staging note.
-
-## Headless commands (Godot 4.8)
+## Commands (Godot 4.8)
 
 Set `GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64` and run from repo root.
 
@@ -97,10 +71,10 @@ Set `GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64` and run from repo
 # Presentation/UI flow tests
 "$GODOT" --headless --path . --script res://tests/run_ui_tests.gd
 
-# Desktop level screen windowed
+# Desktop app windowed
 "$GODOT" --path .
 
-# Validate levels/pack manifests (final campaign content; not CI-gated for temporary dev levels)
+# Validate levels/pack manifests
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd -- data/levels/paid/level-0001.json
 
@@ -142,44 +116,3 @@ GODOT="$GODOT" tools/ci_checks.sh
 ```
 
 Core API: `src/core/core.gd` is facade (`apply_action`, `auto_finish`, `blocked_feedback`, `clear_corridor`, `rejection_reason`, `evaluate_outcome`, `can_auto_finish`, `legal_actions`); `rules.gd` holds pure transitions/canonical key over `BoardingModel`; `solver.gd` exposes exact `is_winnable`, `solve`, `witness`, `next_winning_action`, `count_solutions`, `collect_metrics`, `enumerate_winning_sequences`, `enumerate_losing_conditions` (optional shared `Solver.new_cache()` via `{"solver_cache": cache}`); `tools/proof_builder.gd` builds stored proofs choosing the smaller complete winning/losing cut. Presentation binds to core/data classes, never imports rules logic. `Core.apply_action` options `{auto_finish:false, early_doom:false}` for witness replay.
-
-## Android emulator and SDK (shared with user)
-
-The emulator is shared with the user and may contain other apps' data. Do not wipe data, uninstall other apps, or clear shared AVD state. Start at session start if not running; leave it running; never shut it down after a change. If `default_boot` snapshot crashes with gfxstream errors, cold-boot with `-no-snapshot-load` rather than wiping data.
-
-Paths:
-
-- adb: `~/Android/Sdk/platform-tools/adb`
-- emulator: `~/Android/Sdk/emulator/emulator`
-- Android SDK root: `~/Android/Sdk`
-- Working AVD: **`medium_phone_36`** (API 36). `medium_phone_29` holds Embers data; Android 37 images crash on this machine. AVD files in `~/.android/avd/`.
-- Godot 4.8 Android export templates under `~/.local/share/godot/export_templates/4.8.stable/` (`android_debug.apk`, `android_release.apk`, `android_source.zip` for Gradle/AAB, version.txt); SDK platform android-36, build-tools 36.1.0; `~/.android/avd/medium_phone_36.avd`. Release keys in Nextcloud `Documents/keystores/operator-release.keystore` + `operator-release-KEYSTORE-PASSWORD.txt`; git-ignored `keystore.properties` in repo root. Debug APKs `build/operator-free-debug.apk` / `build/operator-paid-debug.apk`; signed AABs `build/operator-free-release.aab` / `build/operator-paid-release.aab`. Device: Android 16 / `sdk_gphone64_x86_64` / 1080×2400 420 dpi (Godot logical viewport 720×1600).
-
-Check/start:
-
-```sh
-export PATH="$HOME/Android/Sdk/platform-tools:$HOME/Android/Sdk/emulator:$PATH"
-adb devices
-pgrep -af qemu-system-x86_64 || true
-
-# If none running (GUI detached):
-mkdir -p /tmp/opencode
-DISPLAY=:0 WAYLAND_DISPLAY=wayland-1 nohup setsid \
-  "$HOME/Android/Sdk/emulator/emulator" -avd medium_phone_36 -gpu auto \
-  >/tmp/opencode/emulator-gui.log 2>&1 < /dev/null &
-adb wait-for-device
-adb shell getprop sys.boot_completed    # wait until 1
-```
-
-- Use `adb -s <serial> ...` when multiple devices are attached.
-- Install: `adb -s <serial> install -r <apk>`; free `eu.logophilia.operator` and paid `eu.logophilia.operator.galore` coexist. Resolve signature mismatches with user, never uninstall data silently.
-- Launch/lifecycle:
-  ```sh
-  adb -s <serial> shell am force-stop eu.logophilia.operator
-  adb -s <serial> logcat -c
-  adb -s <serial> shell am start -W -n eu.logophilia.operator/com.godot.game.GodotAppLauncher
-  sleep 5
-  adb -s <serial> logcat -d | grep OPERATOR_PERF
-  ```
-- Leave emulator running; shut down only if necessary by closing window or `adb -s <serial> emu kill`.
-- If boot fails check `/tmp/opencode/emulator-gui.log`/process; do not relaunch live instance.

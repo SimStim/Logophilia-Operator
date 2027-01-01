@@ -308,7 +308,7 @@ func _assert_visual_sync(screen: Control, label: String) -> void:
 			t.check(vv.pivot_offset.distance_to(dims * 0.5) < 0.05, "%s: %s pivot center" % [label, v.id])
 			t.check(center_actual.distance_to(center_board) < 0.05, "%s: %s garage center" % [label, v.id])
 			t.check(abs(vv.rotation - deg_to_rad(float(data["angle"]))) < 0.001, "%s: %s rotation matches pose angle" % [label, v.id])
-			# No persistent blocked/unblocked state marker or chevron in M5.
+			# No persistent blocked/unblocked state marker or chevron in the UI.
 			t.eq(vv.get("unblocked"), null, "%s: %s has no unblocked marker property" % [label, v.id])
 			t.check(not vv.has_method("_draw_chevron"), "%s: %s has no chevron drawing" % [label, v.id])
 			t.check(not vv.has_method("_draw_type_body"), "%s: %s has no vector body drawing" % [label, v.id])

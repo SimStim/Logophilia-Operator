@@ -1,5 +1,5 @@
 extends RefCounted
-## Active level catalog from data/packs manifests (Milestone 4).
+## Active level catalog from data/packs manifests.
 ## The artifact/edition chooses which manifests exist; the highest-priority
 ## present manifest is active (free-only artifacts have only the free pack,
 ## paid artifacts also ship the paid pack). No paid path is referenced here.

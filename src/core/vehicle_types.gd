@@ -1,5 +1,5 @@
 extends RefCounted
-## Loader/validator for data/vehicle_types.json (provisional capacity table).
+## Loader/validator for data/vehicle_types.json (frozen capacity table).
 
 
 static func load_file(path: String) -> Dictionary:

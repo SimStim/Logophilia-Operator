@@ -1,6 +1,6 @@
 # Operator — Level Data Format v2
 
-**Status:** `schemaVersion = 2`, `rulesVersion = 2` (provisional for the event-driven boarding and FIFO approach-lane revision). Format unchanged; runtime/core boarding uses the event-driven SQ/WA transition plus approach FIFO (`BoardingModel`). Current `data/levels/free/` and `data/levels/paid/` files are temporary development content; their proofs are not CI-gated, and the final campaign will be regenerated/proven after the generator is locked down. Levels live under edition-specific sets, indexed by `data/packs/free.json` and `paid.json` in five balanced ARPG tiers Common/Uncommon/Rare/Epic/Legendary; current dev sets follow the initial-launch 1:2 free:paid policy with 200 paid levels (`level-0001`…`level-0200`, 40 per tier) and 100 free levels (every 2nd indexed level starting at `level-0001`, 20 per tier). Any new levels generated in the future go to the paid edition first/only. Content bands: `waitingSlots` 2–30 (UI splits >14 into two rows inside the same height; generator ranges common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30), `parkingBays` 4–7; capacities car 4, minibus 8, coaster 12, long bus 16, double-decker 24. Single-row 45° terminal/lane/waiting row are presentation-only.
+`schemaVersion = 2`, `rulesVersion = 2`. Runtime/core boarding uses the event-driven SQ/WA transition plus approach FIFO (`BoardingModel`). Levels live under edition-specific sets, indexed by `data/packs/free.json` and `paid.json` in five balanced ARPG tiers Common/Uncommon/Rare/Epic/Legendary; the 1:2 free:paid split has 200 paid levels (`level-0001`…`level-0200`, 40 per tier) and 100 free levels (every 2nd indexed level starting at `level-0001`, 20 per tier). New levels go to the paid edition first/only. Content bands: `waitingSlots` 2–30 (UI splits >14 into two rows inside the same height; generator ranges common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30), `parkingBays` 4–7; capacities car 4, minibus 8, coaster 12, long bus 16, double-decker 24. Single-row 45° terminal/lane/waiting row are presentation-only.
 
 ---
 
@@ -9,7 +9,7 @@
 - **Self-contained gameplay data.** A level file plus the vehicle-type table contains everything the rules engine needs. Art/theme metadata is separate from logical blocking.
 - **Oriented geometry drives blocking.** Each vehicle has an oriented rectangular footprint and facing angle in a rectangular garage design space. Its single forward exit corridor is the sweep of that footprint along its facing angle to the garage boundary. `exitPaths` records the exact blocker set derived from that geometry; the validator recomputes and verifies it.
 - **Solver fields are build artefacts.** `solver`, `contentHash` and difficulty metrics are written by tooling and verified again in CI. The runtime rules never trust them to decide legality.
-- **Immutable IDs / content identity.** A shipped level is never edited in place. Any gameplay data change produces a new `contentHash` and requires re-verification. Local saves and future leaderboard entries are keyed by `contentHash`, not by `id`/filename, so renumbering/retitling/re-tiering preserves records and old records for changed/removed content remain frozen under their old hash.
+- **Immutable IDs / content identity.** A shipped level is never edited in place. Any gameplay data change produces a new `contentHash` and requires re-verification. Local saves and leaderboard entries are keyed by `contentHash`, not by `id`/filename, so renumbering/retitling/re-tiering preserves records and old records for changed/removed content remain frozen under their old hash.
 - **No hidden counts in presentation.** Numeric totals in the file are internal data and must never leak into the in-play HUD.
 - **Theme-independent colours.** Levels refer only to logical colour IDs. Themes map those IDs to display colours and symbols; the level does not know which theme is active.
 
@@ -17,12 +17,12 @@
 
 ## 2. File locations and naming
 
-- Levels live under edition-specific directories: `data/levels/free/<id>.json` and `data/levels/paid/<id>.json` (paid is the full indexed pool; free is the initial-launch 1:2 subset; future generated levels go to paid first/only).
-- IDs are lowercase kebab-case and stable; the current indexed sets use sequential generic IDs `level-0001`…`level-0200` for paid and every 2nd ID (`level-0001`, `level-0003`, … `level-0199`) for free (difficulty is stored in `tier`, not encoded in filenames).
-- Level packs are ordered manifests under `data/packs/<pack>.json`: currently `free.json` (base pack) and `paid.json` (marked `paidOnly`, superset of free levels). Free and paid editions use different pack manifests and `levelsDir` directories, not different level formats. Shared `src/app/level_pack.gd` discovers manifests dynamically and `src/app/level_catalog.gd` resolves the active manifest's `levelsDir`; free exports physically omit the paid manifest and `data/levels/paid/**`, paid exports omit the free manifest and `data/levels/free/**`.
+- Levels live under edition-specific directories: `data/levels/free/<id>.json` and `data/levels/paid/<id>.json` (paid is the full indexed pool; free is the 1:2 subset; new levels go to paid first/only).
+- IDs are lowercase kebab-case and stable; the indexed sets use sequential generic IDs `level-0001`…`level-0200` for paid and every 2nd ID (`level-0001`, `level-0003`, … `level-0199`) for free (difficulty is stored in `tier`, not encoded in filenames).
+- Level packs are ordered manifests under `data/packs/<pack>.json`: `free.json` (base pack) and `paid.json` (marked `paidOnly`, superset of free levels). Free and paid editions use different pack manifests and `levelsDir` directories, not different level formats. Shared `src/app/level_pack.gd` discovers manifests dynamically and `src/app/level_catalog.gd` resolves the active manifest's `levelsDir`; free exports physically omit the paid manifest and `data/levels/paid/**`, paid exports omit the free manifest and `data/levels/free/**`.
 - Vehicle type definitions live in `data/vehicle_types.json` (art + capacity class: frozen types car, minibus, coaster, long bus and double-decker).
 - Offline placement helper: `tools/layout_generator.gd` procedurally places vehicle footprints at arbitrary integer angles, checks non-overlap/bounds, derives `exitPaths` and filters for the peeling invariant. Generated or manually edited poses still pass the normal validator and solver.
-- Content tooling: `tools/generate_levels.php` (default `--out-dir=data/levels/paid`) + persistent `tools/rules_bridge.gd` sample candidates from `tools/generator_ranges.json`, build/solve them with `tools/level_pipeline.gd`/`layout_generator.gd` and the canonical core rules/solver; `tools/index_levels.php` reads the paid pool, sorts by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renumbers the paid set in place, writes the free subset (stride 10, starting at index 0), and updates both pack manifests with ordered IDs and `levelsDir` (saves/leaderboards follow `contentHash`, so surviving levels keep records; removed levels' records stay frozen/inert).
+- Content tooling: `tools/generate_levels.php` (default `--out-dir=data/levels/paid`) + persistent `tools/rules_bridge.gd` sample candidates from `tools/generator_ranges.json`, build/solve them with `tools/level_pipeline.gd`/`layout_generator.gd` and the canonical core rules/solver; `tools/index_levels.php` reads the paid pool, sorts by `baseScore` into equal ~20% Common/Uncommon/Rare/Epic/Legendary tiers, renumbers the paid set in place, writes the free subset (stride 2, starting at index 0), and updates both pack manifests with ordered IDs and `levelsDir` (saves/leaderboards follow `contentHash`, so surviving levels keep records; removed levels' records stay frozen/inert).
 - Active theme tokens live in `src/themes/default_palette.gd` (System, Light Pearled Ivory, Dark Bright Cobalt, C=64 exact Pepto, ZX Spectrum exact palette; default System) and map logical colour IDs to display colours/shapes without changing level data.
 
 ---
@@ -39,7 +39,7 @@
 | `colors` | string[] | yes | Logical colour IDs used in this level, in canonical order. |
 | `garage` | object | yes | Rectangular garage camera-viewport design space: `{"width": int, "height": int}`, both positive. Footprints must lie inside this rectangle; forward corridors sweep to its boundary. |
 | `feed` | object | yes | Queue definitions and feed pattern. |
-| `waitingSlots` | int | yes | `W`, number of waiting slots. Content band: 2–30 (two-row UI above 14). Generator template specs accept an int or inclusive `[min, max]` range and currently use overlapping per-tier ranges across 10–30 (common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). |
+| `waitingSlots` | int | yes | `W`, number of waiting slots. Content band: 2–30 (two-row UI above 14). Generator template specs accept an int or inclusive `[min, max]` range and use overlapping per-tier ranges across 10–30 (common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). |
 | `parkingBays` | int | yes | `P`, number of parking bays. Frozen content band: 4–7. |
 | `vehicles` | object[] | yes | All vehicles in the level. |
 | `contentHash` | string | shipped | Canonical hash of gameplay-relevant level data + `rulesVersion`. Generated by tooling. |
@@ -116,7 +116,7 @@ Metrics keys (written by tooling; the validator requires every key below to be p
 | `autoFinishStates` | Reachable ongoing states that satisfy the auto-finish condition (all remaining garage vehicles unblocked and free bays ≥ garage count). |
 | `maxSolutionDepth` | Maximum number of dispatches in a winning sequence (always the vehicle count when every vehicle must be dispatched). |
 
-`metrics` may grow in later schema versions; unknown extra keys are allowed.
+Unknown extra keys are allowed.
 
 ### 3.4 `data/vehicle_types.json` (frozen)
 
@@ -135,7 +135,7 @@ Frozen capacity table (schema unchanged):
 }
 ```
 
-The validator loads this table and requires each vehicle's `type` to exist and its `capacity` to match. Capacities are frozen for the current content pipeline: car 4, minibus 8, coaster 12, long bus 16, double-decker 24 (double-decker remains the candidate top class to validate in playtests). Changing a capacity requires re-validating every affected level and updating its `contentHash`; rules-semantics changes still require a `rulesVersion` bump.
+The validator loads this table and requires each vehicle's `type` to exist and its `capacity` to match. Capacities are frozen: car 4, minibus 8, coaster 12, long bus 16, double-decker 24. Changing a capacity requires re-validating every affected level and updating its `contentHash`; rules-semantics changes require a `rulesVersion` bump.
 
 ### 3.5 Pack manifests
 
@@ -151,7 +151,7 @@ The validator loads this table and requires each vehicle's `type` to exist and i
 | `levelsDir` | string | Optional `res://` directory resolving `levels` files (`res://data/levels/free` / `res://data/levels/paid`); defaults to `res://data/levels` when omitted. |
 | `levels` | string[] | Ordered level IDs; each must resolve to `<levelsDir>/<id>.json`. |
 
-Free artifacts bundle only `data/packs/free.json` and `data/levels/free/**`; paid artifacts bundle only `data/packs/paid.json` and `data/levels/paid/**` (each excludes the other edition's manifest and directory). The current dev sets have 100 free levels (every 2nd indexed level, initial-launch 1:2 free:paid split) and all 200 paid levels; any new levels generated in the future are paid-first/only, and final campaign sets will be regenerated after the generator is locked. Paid build-isolation placeholder fields live only in the paid manifest/isolated `src/paid/**` tree and are scanned out of free artifacts by `tools/scan_artifact.py`.
+Free artifacts bundle only `data/packs/free.json` and `data/levels/free/**`; paid artifacts bundle only `data/packs/paid.json` and `data/levels/paid/**` (each excludes the other edition's manifest and directory). The level sets have 100 free levels (every 2nd indexed level, 1:2 free:paid split) and all 200 paid levels; new levels go to the paid edition first/only. Paid build-isolation fields live only in the paid manifest/isolated `src/paid/**` tree and are scanned out of free artifacts by `tools/scan_artifact.py`.
 
 ### 3.6 `contentHash` canonicalisation
 
@@ -164,7 +164,7 @@ Free artifacts bundle only `data/packs/free.json` and `data/levels/free/**`; pai
 
 `id`, `title`, `tier`, `contentHash` and `solver` are excluded, so a title/ID/tier-only edit leaves the hash unchanged while any gameplay data edit changes it. The implementation is `LevelDef.canonical_gameplay_json()` / `LevelDef.content_hash()`.
 
-`contentHash` is also the runtime identity for local saves (`user://save.json`, `saveVersion = 3`) and future leaderboard records: renumbering, retitling or re-tiering a level keeps its hash and therefore its saved progress/scores; changing gameplay content creates a new identity with a fresh record; removing a level leaves its old hash-keyed record present in saves/leaderboards but unrouted/unshown and unchallengeable (frozen in time).
+`contentHash` is also the runtime identity for local saves (`user://save.json`, `saveVersion = 3`) and leaderboard records: renumbering, retitling or re-tiering a level keeps its hash and therefore its saved progress/scores; changing gameplay content creates a new identity with a fresh record; removing a level leaves its old hash-keyed record present in saves/leaderboards but unrouted/unshown and unchallengeable (frozen in time).
 
 ---
 
@@ -376,7 +376,7 @@ For every level in the repository, CI must:
 | Typo in `title` only | Update title; proof/hash unaffected. |
 | Any gameplay data change (capacity, queues, poses/angles/footprints, exitPaths, garage bounds, bays, waiting slots, colours) | New `contentHash`, re-run solver + witness + CI. Old hash-keyed saves/leaderboard records stay frozen under the old hash; the new content starts with a fresh record. If players could have solved the old version, give it a new level ID too for clarity. |
 | Vehicle-type capacity change | Re-validate every level using that type; update `contentHash`; bump `rulesVersion` only if the rules engine semantics changed. |
-| Gameplay rule or format geometry change | Lock a new `rulesVersion`/`schemaVersion`; regenerate/prove final campaign levels and solver artefacts (temporary dev levels are replaced). |
+| Gameplay rule or format geometry change | Lock a new `rulesVersion`/`schemaVersion`; regenerate and prove level sets and solver artefacts. |
 | Scoring formula change | Bump `scoreVersion`; keep old leaderboards separate. |
 
 The runtime will reject levels whose `rulesVersion` is not supported or whose `contentHash` does not match the bundled manifest.

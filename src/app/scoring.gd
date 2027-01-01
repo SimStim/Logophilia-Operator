@@ -1,6 +1,6 @@
 extends RefCounted
 ## Final scoring, scoreVersion = 2 (see GAME_RULES.md section 9 and
-## IMPLEMENTATION_PLAN.md section 9.2). Pure deterministic integer/float math
+## docs/ARCHITECTURE.md section 8). Pure deterministic integer/float math
 ## over the stored offline solver metrics; never runs a solver at runtime.
 
 const SCORE_VERSION: int = 2

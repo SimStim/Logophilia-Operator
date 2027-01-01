@@ -1,8 +1,8 @@
 # Operator — Game Rules v2
 
-**Status:** `rulesVersion = 2`, `schemaVersion = 2` (provisional for the event-driven boarding model and FIFO approach lane). Runtime/core boarding uses the SQ/WA/feed model and approach FIFO described in §3–§4; `Rules`, solver, validator and generator share that transition. The current `data/levels/` files are temporary development content; their stored proofs are not a CI gate, and the final campaign will be generated and proven under the locked rules/generator before release.
+`rulesVersion = 2`, `schemaVersion = 2`. Runtime/core boarding uses the SQ/WA/feed model and approach FIFO described in §3–§4; `Rules`, solver, validator and generator share that transition.
 
-These rules are the single source of truth for the game, the solver, the level validator and the level generator. Any change to a rule locks a new `rulesVersion`; final campaign levels are generated and proven under the locked version (temporary development levels are replaced rather than re-solved). The runtime event-driven `BoardingModel` is the current game and core implementation: `Rules` reconstructs a quiescent model from `GameState`, solver/validator/generator use the same transition, and presentation replays the resulting events.
+These rules are the single source of truth for the game, the solver, the level validator and the level generator. Any change to a rule locks a new `rulesVersion`. `Rules` reconstructs a quiescent `BoardingModel` from `GameState`, solver/validator/generator use the same transition, and presentation replays the resulting events.
 
 ---
 
@@ -147,16 +147,16 @@ Example: bus A (red, 4 seats) arrives with waiting slots `[red, blue]`. A announ
 - Presentation runs multiple tourist token flights (WA→bus and feed→WA) concurrently using fresh Tween-driven token nodes. Vertical feed queues are not animated: when a feed request removes a queue's front tourist, the displayed queue immediately shifts down one step (the next tourist takes the front position as the leaving token starts its flight). The display cursor is aligned to the feed request before capturing the source front, so the front token is always the one flying to the WA slot and source tokens never start off-screen from pending-depth offsets.
 - Only motion of the same bus is chained (garage exit → lane arrival/park → later departure), and the shared terminal drive lane is single-occupancy (approaching buses priority; departures wait until lane clear). Different buses/slots run concurrently.
 - **Arrival trigger:** boarding starts only when a dispatched bus finishes parking; a bus with no vacant bay waits in the FIFO approach lane before entering the lane. Dynamic bay handoff after departures is unchanged; a queued approach bus never changes owned boarding/feed state until promoted and arrived.
-- **Modal/timer behavior:** opening Settings, About, leave-confirm or Vault-confirm no longer freezes animations or the timer. An active cascade continues animating and the timer keeps running while the modal is open; once the board is steady idle under a modal the timer pauses, and resumes when the modal closes.
+- **Modal/timer behavior:** opening Settings, About, leave-confirm or Vault-confirm does not freeze animations or the timer. An active cascade continues animating and the timer keeps running while the modal is open; once the board is steady idle under a modal the timer pauses, and resumes when the modal closes.
 - Taps during animations/feedback apply immediately against the latest model snapshot; duplicate/already-dispatched or blocked taps are rejected with presentation-only feedback. Full parking does not reject an unblocked dispatch; it enters the approach FIFO.
 - Terminal outcomes: win is recognized when the last bus queues departure (timer stops then) and requires the approach FIFO empty; deadlock/early-doom are evaluated at steady idle after animations settle (approach-waiting jobs do not count as active visual jobs). Early-doom only applies when all terminal parking bays are occupied; stored-solution levels latch it as soon as parking fills (using the exact action tracker), which locks further dispatches so remaining garage buses stay put, while legacy levels evaluate at steady idle. Overlays appear only after active visual jobs finish. Auto-resolution starts as soon as `can_auto_finish` holds (checked on dispatch and bay-freeing departure, with steady-idle fallback; deferred by modals/demo/feedback; requires empty approach and enough free bays).
-- Tourist token flight timings: base boarding 0.72s, refill flight 0.32s; currently temporarily slowed 2× (`TOURIST_ANIMATION_SLOWDOWN = 2.0`: 1.44s/0.64s) for inspection, with 25% animation speedup on tourist flights and all bus motion animations (`TOURIST_ANIMATION_SPEEDUP` / `BUS_ANIMATION_SPEEDUP = 1.25`). Vertical feed queues have no animation (immediate one-step shift on request). Auto-resolution and manual-completion speedup use 2×. The WA-slot empty pacing pause is 80 ms at normal speed.
+- Tourist token flight timings: base boarding 0.72s, refill flight 0.32s, slowed 2× (`TOURIST_ANIMATION_SLOWDOWN = 2.0`: 1.44s/0.64s), with 25% animation speedup on tourist flights and all bus motion animations (`TOURIST_ANIMATION_SPEEDUP` / `BUS_ANIMATION_SPEEDUP = 1.25`). Vertical feed queues have no animation (immediate one-step shift on request). Auto-resolution and manual-completion speedup use 2×. The WA-slot empty pacing pause is 80 ms at normal speed.
 
 ### 4.4 Blocked-tap feedback
 
 When the player taps a blocked vehicle, the presentation layer gives immediate visual feedback without changing the board or starting the timer:
 
-- **Blocked vehicle:** the tapped vehicle moves forward along its facing angle until it reaches contact with the nearest blocking vehicle in its forward corridor (the blocker stays still during the approach), then at contact the blocker shakes/vibrates while the tapped vehicle backs off to its garage spot. The contact/nearest blocker is read from the core; the bump animation is presentation-only. **M5 presentation decision:** every vehicle's forward direction is communicated by its top-down vehicle art — a large dark front windshield/cab glass, front mirrors/headlights/destination board at the front, and a darker rear engine deck with louvres/exhaust/tail lights at the back — rather than a chevron. There are **no persistent blocked/unblocked markers or outlines**; players discover blocking by experimentation/bumper-car taps. Core still computes unblocked legality exactly. (Call Frank's temporary pulsing hint highlight is a separate on-demand hint, not a state marker.)
+- **Blocked vehicle:** the tapped vehicle moves forward along its facing angle until it reaches contact with the nearest blocking vehicle in its forward corridor (the blocker stays still during the approach), then at contact the blocker shakes/vibrates while the tapped vehicle backs off to its garage spot. The contact/nearest blocker is read from the core; the bump animation is presentation-only. **Presentation decision:** every vehicle's forward direction is communicated by its top-down vehicle art — a large dark front windshield/cab glass, front mirrors/headlights/destination board at the front, and a darker rear engine deck with louvres/exhaust/tail lights at the back — rather than a chevron. There are **no persistent blocked/unblocked markers or outlines**; players discover blocking by experimentation/bumper-car taps. Core still computes unblocked legality exactly. (Call Frank's temporary pulsing hint highlight is a separate on-demand hint, not a state marker.)
 - Full parking is not a rejection: tapping an unblocked bus while all bays are occupied dispatches it into the FIFO approach lane (no parking-full warning cue).
 - Feedback is non-blocking presentation-only: it never triggers a cascade, changes state, or affects the timer, and other legal bus taps can still be accepted while it plays. Repeated blocked taps while feedback is already active do not change state.
 
@@ -304,7 +304,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 The scoring algorithm is finalized as follows and implemented in `src/app/scoring.gd` (`scoreVersion = 2`; rulesVersion is independent):
 
 - **Base score:** derived from the level's pre-calculated exact solver state graph:
-  - `ratio = losingStates / max(1, winningStates)` (from the stored exact solver metrics; final campaign proofs are generated under the locked rules — current temporary dev levels are not proof-gated in CI)
+  - `ratio = losingStates / max(1, winningStates)` (from the stored exact solver metrics)
   - `baseScore = 1000 + round(1000 * ratio)`, rounded to the nearest integer (halves up).
   - Base score is fixed per level version and depends only on the offline proof, never on runtime search.
 - **Time adjustment (bounded deduction):**
@@ -325,24 +325,24 @@ The scoring algorithm is finalized as follows and implemented in `src/app/scorin
   - `rulesVersion`
   - `scoreVersion`
 - Individual scoring factors do not need to be persisted.
-- Per-level-content best score and solved status are saved locally (clean/hinted bests separate); online sync is a later, paid-edition, offline-first enhancement. Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
+- Per-level-content best score and solved status are saved locally (clean/hinted bests separate). Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
 - `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages in 10% steps (0, 10, …, 100); fresh-install defaults are Sound 10% / Music 20%, older 25% step values snap to the nearest 10% step, and legacy bool settings map `true`→100 / `false`→0. `fontScale` (TeX-like 0.694/0.83/1.0/1.2/1.44), `theme` (`system`/`light`/`dark`/`c64`/`zx`), `language` (`en`/`de`/`es`/`pt`), `autoPlay` (default on) and `weatherEffects` (default on) are also persisted; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
 
 ---
 
-## 10. Explicitly out of scope for rules version 1
+## 10. Explicitly out of scope
 
-The following are intentionally not part of gameplay rules version 1:
+The following are not part of gameplay rules:
 
 - Undo, cheats, boosters, extra "special delivery" vehicles or any paid solution.
 - Recall or early departure of a parked vehicle.
 - Mid-level save/resume.
-- Online leaderboards, accounts, cloud sync or any network requirement (later; leaderboards are planned as a paid-edition feature).
-- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; at initial launch the free edition has half as many levels as paid (1:2 free:paid), and any levels generated in the future go to the paid edition first/only. Paid edition content and leaderboard gating are app/build-layer concerns covered in the implementation plan, not core gameplay rules.
-- The deferred clearing-courier idea (rule-changing; not in current rules v1/v2). If ever adopted, it requires changing the win condition to "all tourists are in buses" (a new `rulesVersion`) and updating solver, witness and auto-finish semantics; see section 12.3.
-- Remaining alternate themes and renderers: colour-blind/symbol-only accessibility themes, ASCII/Hack-style icon theme, and other palettes (C=64 and ZX Spectrum exact-palette themes are implemented). Logical colour IDs and theme mapping are kept separate so these can be added later.
+- Online leaderboards, accounts, cloud sync or any network requirement.
+- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; the free edition has half as many levels as paid (1:2 free:paid), and new levels go to the paid edition first/only. Paid edition content and store integration are app/build-layer concerns outside core gameplay rules.
+- The clearing-courier idea (rule-changing; not in rules v2).
+- Alternate themes and renderers outside System/Light/Dark/C=64/ZX (such as colour-blind/symbol-only themes or ASCII/Hack-style icon themes). Logical colour IDs and theme mapping are kept separate from level data.
 - Cosmetic tourist facial expressions and annoyance animations.
-- Landscape orientation, tablet-specific layouts, and PC/Steam/other platform builds in v1. Desktop/Steam is a later target using the same rules core.
+- Landscape orientation and tablet-specific layouts.
 
 ---
 
@@ -358,7 +358,7 @@ A level is accepted into the game only if all checks pass under `rulesVersion`:
 - [ ] Every vehicle has a valid facing angle (0–359°), positive length/width, and an oriented footprint lying inside the garage rectangle; footprints do not overlap or touch.
 - [ ] `exitPaths` is the flat list of the exact garage vehicles whose footprints intersect the forward swept corridor; all references are valid, with no duplicates or self-references.
 - [ ] Peeling removes every vehicle; at least one vehicle is unblocked in the initial state.
-- [ ] The initial state does **not** satisfy the auto-finish condition (final campaign levels; current temporary dev levels may skip proof/CI gating).
+- [ ] The initial state does **not** satisfy the auto-finish condition.
 - [ ] Content bands are respected: `waitingSlots` in 2–30 and `parkingBays` in 4–7 (synthetic unit fixtures may opt out; shipped levels use the tier guidance in LEVEL_FORMAT; new template specs sample overlapping per-tier `waitingSlots` ranges across 10–30: common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). Vehicle types/capacities match the frozen `data/vehicle_types.json`.
 - [ ] Feed stream consumes every queue exactly once.
 - [ ] At least one winning solution exists; the stored witness replays to a win through the exact game rules.
@@ -369,9 +369,9 @@ A level is accepted into the game only if all checks pass under `rulesVersion`:
 
 ## 12. Meta features (outside core rules)
 
-These are planned app-layer features. They do not change the core gameplay `rulesVersion` (currently `2`); they alter progression, hints and scoring only.
+These app-layer features do not change the core gameplay `rulesVersion` (`2`); they alter progression, hints and scoring only.
 
-### 12.1 Vault (skip/archive) — definitely included
+### 12.1 Vault (skip/archive)
 
 - A Vault button (bank-vault-door icon) is always in the top-left corner in every view and always opens the **Vault** screen listing vaulted levels. Its count badge is drawn whenever the vault is non-empty (including level/demo screens). Tapping it in a level opens a short warning that entering the Vault will forfeit the current level **only while an active run timer/running cascade exists**; confirming abandons the run and opens the Vault screen without adding the current level to the Vault. Before the first dispatch or after a resolved run, it opens the Vault screen directly.
 - On the Level page, a separate interactive **vault-door** image (beside the Frank billboard) triggers the **vaulting** action: during an active run it shows the same forfeit warning; otherwise it starts directly. It plays a comic animation of the queue/waiting tourists being sucked into that on-page vault door, marks the level as **vaulted** (not solved), abandons the run with no score/no win/no assisted or courier flags/no leaderboard entry, and automatically loads the next non-vaulted level in the board view (level select if none). Cancelling returns to the previous mode and resumes the timer/animations. Solved levels hide the board vault door.
@@ -380,17 +380,11 @@ These are planned app-layer features. They do not change the core gameplay `rule
 - Vaulted levels are listed in the separate **Vault** screen (Vault stays top-left/active, Levels next to it returns to level select, About/Settings stay top-right). The player can replay them at will; winning there marks the level solved normally and removes it from the Vault. The level explorer unlocks each difficulty tier from its first level (first level of every tier always playable; later levels sequential within the tier) and uses a vertically scrollable card grid; opening the explorer selects the tier containing the next playable level and scrolls that level into view, and selecting a tier scrolls that tier's next playable level into view.
 - No core solver or level changes.
 
-### 12.2 Call Frank (next-move hint) — included, score-penalised
+### 12.2 Call Frank (next-move hint)
 
 - Call Frank is advertised by an interactive roadside billboard in the upper queue area (localized headline “Better Call Frank”, original human-sized anthropomorphic bunny-in-a-suit artwork, star −10% cost cue; no top HUD button). It can be tapped while the board is READY.
 - The exact solver computes **one legal winning next move from the current state** (`Solver.next_winning_action`). Frank never auto-plays the level; he highlights the garage vehicle to tap with a temporary pulsing double-ring highlight (plus optional vibration; theme-safe shape/pulse, not hue-only) and leaves the tap to the player. Highlight/quip clear on the next input/dispatch/timeout.
 - If the current state has no winning move, Frank cannot help: return no highlight and do not charge a hint (the early-doom overlay still applies).
 - Each successful call raises Frank's real portrait (`frank-portrait.webp`) with a short localized quip from a rotating list, e.g. “I'm kinda busy.”, “You again?”, “You're lucky I'm between carrots.”. Quips live in `data/i18n/frank_quips.json` (current 7-quip set; English originals with German/Spanish/Portuguese fields). The quip bubble measures and wraps its text and grows its width/height responsively so longer localized quips are not clipped. The About page shows “Made with Godot”, the official Godot icon from the press kit, and vertically stacked “Godot License” (Godot Engine MIT license and CC BY 4.0 icon attribution) and “Other Licenses” (music, fonts and Font Awesome icons) buttons above Close; each opens a scrollable popover. Home also shows an encircled “?” beneath “Press > on Tape” opening a three-page instruction view (Specialists editor list chief→intern, each with a 1/3-size vehicle matching seniority—chief double-decker 24, senior long bus 16, editor coaster 12, junior minibus 8, intern car 4—and numeric capacity beneath it, six colour-wired Genres each with large genre image + 1/3-width manuscript sprite + title, and an untitled final page with Frank headshot and evenly spaced slogans including “At Logophilia, we vault bad days.”); pages support horizontal swipe and previous/next/dot paging plus Close/Back. Top-bar icons are Vault / Levels / Restart / About / Settings on the level board (Restart centered, no flag) and Vault / Levels / Flag (centered) / About / Settings on Home/explorer/Vault.
 - Each successful call applies a linear score penalty of 10% of the calculated clean level score (floored, e.g. 7356 → 735 per hint; cumulative penalty capped at 0) and marks the run as hint-assisted. Clean scores always rank above hinted scores on leaderboards; hinted scores never go below zero. Local saves keep clean/hinted bests separately and the headline best prefers clean.
-- Available in both editions; leaderboard separation matters in the paid edition. No level or core-rule changes; solver must expose a next-winning-action query. A hint call never dispatches, changes state or pauses the hidden timer.
-
-### 12.3 Clearing courier — deferred, not in v1
-
-- Calling a wildcard courier to remove waiting tourists is **not** part of rules v1.
-- If revisited later, it requires a new `rulesVersion` with the win condition changed to “all tourists are in buses” (so unused/partially filled buses do not block a win), plus solver, witness, auto-finish and count checks, and a fully specified courier boarding/refill rule. It is not a no-rule-change feature.
-- The Vault is the primary skip mechanism; Frank covers next-move help; no courier work is planned for the first release.
+- Available in both editions. No level or core-rule changes; solver exposes the next-winning-action query. A hint call never dispatches, changes state or pauses the hidden timer.

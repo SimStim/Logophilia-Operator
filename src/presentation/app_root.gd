@@ -1,5 +1,5 @@
 extends Control
-## Top-level app shell (Milestone 4): level select <-> level screen <-> Vault
+## Top-level app shell: level select <-> level screen <-> Vault
 ## screen. Owns the shared SaveStore, active LevelCatalog and Progression;
 ## LevelScreen still renders Core state/events only.
 

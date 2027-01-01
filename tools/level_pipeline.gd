@@ -1,5 +1,5 @@
 extends RefCounted
-## Offline level-generation pipeline (Milestone 4): builds schema v2 level
+## Offline level-generation pipeline: builds schema v2 level
 ## candidates from compact specs, generates oriented layouts, derives/validates
 ## geometry, rejects over-budget search spaces before full solving, and returns
 ## a solved candidate with exact proof/metrics ready to write.

@@ -1,5 +1,5 @@
 extends Control
-## Icon/number-only level select and Vault screen (Milestone 4).
+## Icon/number-only level select and Vault screen.
 ## No prose: cards show level number, tier pips, solved check, lock state and
 ## best-score number; Vault screen lists vaulted levels; bank-vault-door icon
 ## carries skip/archive meaning. App-layer progression only.

@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless level validator CLI (Milestone 4).
+## Headless level validator CLI.
 ## Usage: godot --headless --path . --script res://tools/validate_levels.gd [-- path ...]
 ##
 ## With no path arguments, recursively validates every data/levels/**/*.json

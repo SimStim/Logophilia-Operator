@@ -1,6 +1,6 @@
 extends RefCounted
-## Paid-only online leaderboard port placeholder (Milestone 3). Not wired into
-## gameplay and contains no network calls yet. Kept in the isolated paid tree
+## Paid-only online leaderboard port placeholder. Not wired into
+## gameplay and contains no network calls. Kept in the isolated paid tree
 ## so free exports never ship the class, endpoint or sync fields.
 
 const PaidEdition = preload("res://src/paid/edition/paid_edition.gd")
@@ -12,9 +12,9 @@ func is_available() -> bool:
 
 
 func submit_score(_level_hash: String, _score: int, _assisted: bool) -> bool:
-	# Server-validated paid leaderboard submission is deferred to a later
-	# milestone; no fake success is reported here. _level_hash is the
-	# canonical gameplay content hash (level identity independent of id/file).
+	# Server-validated paid leaderboard submission is not wired into gameplay;
+	# no fake success is reported here. _level_hash is the canonical gameplay
+	# content hash (level identity independent of id/file).
 	return false
 
 

@@ -29,14 +29,14 @@ php tools/index_levels.php [--dry-run]
 baseScore = 1000 + floor((2000 * losingStates + winningStates) / (2 * winningStates))
 ```
 
-It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. For the initial launch it writes the free edition 1:2 subset (every 2nd indexed level starting at `level-0001`: `level-0001`, `level-0003`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). New levels generated after launch are paid-first/only and are not added to the free edition. `--dry-run` prints mapping/tier/free selection without changes.
+It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. It writes the free edition 1:2 subset (every 2nd indexed level starting at `level-0001`: `level-0001`, `level-0003`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). New levels go to the paid edition first/only and are not added to the free edition. `--dry-run` prints mapping/tier/free selection without changes.
 
 **Caution:** renumbering changes IDs/filenames; saves/leaderboard records follow canonical gameplay `contentHash` (excludes id/title/tier), so surviving levels retain progress/scores and removed levels remain frozen orphans. Run `--dry-run` first.
 
 ## Validation, solving and reports
 
 ```sh
-# Validate levels/pack manifests (final campaign content; temporary dev levels are not CI-gated)
+# Validate levels/pack manifests
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd
 "$GODOT" --headless --path . --script res://tools/validate_levels.gd -- data/levels/paid/level-0001.json
 
@@ -54,15 +54,17 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Current proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. All current `data/levels/` files are temporary development content (initial launch free every 2nd / paid all, 1:2 free:paid; future generated levels paid-first/only) to be replaced when the generator is locked down; their stored proofs are not re-solved or CI-gated. Newly generated levels with `generate_levels.php` include current-rule proofs.
+**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/` contains 200 paid levels (40 per tier) and 100 free levels (every 2nd indexed level, 20 per tier, 1:2 free:paid); new levels go to the paid edition first/only. Levels generated with `generate_levels.php` include verified proofs/witnesses under these rules.
 
 ## Art import
 
-`python3 tools/import_editor_sprites.py` (requires Pillow) resizes the five `art-src/editors/*.webp` portraits into 512×512 lossless `assets/editors/{intern,junior,editor,senior,chief}.webp` for the home instructions view.
+Editable GIMP `.xcf` ground-truth masters live alongside the source sprites under `art-src/images/` (excluded from exports).
+
+`python3 tools/import_editor_sprites.py` (requires Pillow) resizes the five `art-src/images/editors/*.webp` portraits into 512×512 lossless `assets/editors/{intern,junior,editor,senior,chief}.webp` for the home instructions view.
 
 `python3 tools/import_genre_sprites.py` (requires Pillow) resizes the six genre illustrations into 512×512 lossless `assets/genres/*.webp` and alpha-crops the `manuscript alpha <color>.webp` sources into `assets/genres/manuscript_<color>.webp`.
 
-`python3 tools/import_car_sprites.py` (requires Pillow) crops the alpha bounding box of every car sprite in `art-src/images/cars/` (accepts `<Design> alpha <color>.webp` and `<Design> <color>.webp`) and writes lossless `assets/cars/<design>_<color>.webp` using the source hue suffix. `art-src/` has a `.gdignore` so Godot never imports it or creates sidecars there. Logical colour IDs are generic `color-1`…`color-6`; `src/themes/default_palette.gd` centrally maps them to visible hues (currently red, blue, green, yellow, teal, purple). Run `godot --headless --path . --import` afterwards to regenerate `.import` sidecars (the committed sidecars enable mipmaps for downscaled sprites). `assets/genres/manuscript_*.webp` are used both as the six coloured tourist tokens on the board and as the Genres-page manuscript sprites.
+`python3 tools/import_car_sprites.py` (requires Pillow) crops the alpha bounding box of every car sprite in `art-src/images/cars/` (accepts `<Design> alpha <color>.webp` and `<Design> <color>.webp`) and writes lossless `assets/cars/<design>_<color>.webp` using the source hue suffix. `art-src/` has a `.gdignore` so Godot never imports it or creates sidecars there. Logical colour IDs are generic `color-1`…`color-6`; `src/themes/default_palette.gd` centrally maps them to visible hues (red, blue, green, yellow, teal, purple). Run `godot --headless --path . --import` afterwards to regenerate `.import` sidecars (the committed sidecars enable mipmaps for downscaled sprites). `assets/genres/manuscript_*.webp` are used both as the six coloured tourist tokens on the board and as the Genres-page manuscript sprites.
 
 ## Remote music API config
 
@@ -73,4 +75,4 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 - `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing. Free presets select `data/packs/free.json` + `data/levels/free/**` (excluding paid), paid presets select `data/packs/paid.json` + `data/levels/paid/**` (excluding free).
 - `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports the flavor's selected level set, scans artifact isolation, copies R8 mapping beside AAB, and puts the matching official Godot Android release native debug symbols (`Godot_v<tag>_debugsymbols_android_release.zip`, cached in `build/debug-symbols/` or `OPERATOR_DEBUG_SYMBOLS_PATH`) beside every release APK/AAB as `<artifact>-debug-symbols.zip` for Play Console upload.
 - `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free level-set/code isolation (free forbids `data/levels/paid/`, paid requires it) and forbidden packaged music.
-- `tools/ci_checks.sh` — CI gate: core/UI tests, free/paid PCK dry-run exports + scans (no temporary-level validator gate, no Android templates required).
+- `tools/ci_checks.sh` — CI gate: core/UI tests, free/paid PCK dry-run exports + scans (no Android templates required).

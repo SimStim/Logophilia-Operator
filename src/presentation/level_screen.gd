@@ -1,5 +1,5 @@
 extends Control
-## Single-level grey-box presentation controller (Milestone 2).
+## Single-level presentation controller.
 ## Core (`src/core/`) owns all legality, boarding, outcomes and solvability.
 ## This script only renders GameState/events, requests core queries and plays
 ## presentation animations; it never computes rules.

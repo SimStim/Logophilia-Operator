@@ -2,7 +2,7 @@ extends RefCounted
 ## Pure presentation layout math for the level board (no gameplay rules).
 ## Shared by BoardView and headless calibration tests/tools.
 ##
-## Milestone 5 terminal layout: all parking platforms sit in ONE horizontal
+## Terminal layout: all parking platforms sit in ONE horizontal
 ## row, each angled at 45 degrees (buses nose-in pointing upper-left, heading
 ## 225 in screen coordinates). A drive lane below the platforms carries
 ## arriving buses from the right and full buses reverse out before leaving

@@ -1,5 +1,5 @@
 extends RefCounted
-## Local versioned save store (Milestone 3; saveVersion 3 keys level records
+## Local versioned save store (saveVersion 3 keys level records
 ## by canonical contentHash and stores sound/music volume percentages).
 ## Stores settings + per-level-content solved/vaulted flags and clean/hinted
 ## best scores. Records for removed levels remain in the save as inert orphan

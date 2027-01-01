@@ -1,6 +1,6 @@
 extends RefCounted
 ## Raster editor artwork for the home-screen instructions view. Source masters
-## live in art-src/editors/; imported copies live in assets/editors/.
+## live in art-src/images/editors/; imported copies live in assets/editors/.
 
 const UiText = preload("res://src/app/ui_text.gd")
 const VehicleArt = preload("res://src/presentation/vehicle_art.gd")

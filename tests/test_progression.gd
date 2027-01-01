@@ -1,5 +1,5 @@
 extends RefCounted
-## M4 catalog/progression tests: pack manifests, derived unlocking, Vault
+## Catalog/progression tests: pack manifests, derived unlocking, Vault
 ## hiding/skipping/removal, Next Level order and save persistence.
 
 const SaveStore = preload("res://src/app/save_store.gd")

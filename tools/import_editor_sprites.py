@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import editor artwork from art-src/editors into assets/editors.
+"""Import editor artwork from art-src/images/editors into assets/editors.
 
 Source files are lossless square WebP portraits (intern, junior, editor,
 senior, chief). They are resized to a 512px square lossless WebP for UI use;
@@ -24,7 +24,7 @@ ORDER = ["intern", "junior", "editor", "senior", "chief"]
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--src", default=str(root / "art-src" / "editors"))
+    parser.add_argument("--src", default=str(root / "art-src" / "images" / "editors"))
     parser.add_argument("--out", default=str(root / "assets" / "editors"))
     parser.add_argument("--size", type=int, default=512)
     args = parser.parse_args()

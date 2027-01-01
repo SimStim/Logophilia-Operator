@@ -1,5 +1,5 @@
 extends RefCounted
-## Paid-edition-only metadata and build-isolation sentinel (Milestone 3).
+## Paid-edition-only metadata and build-isolation sentinel.
 ## This file is physically excluded from free exports and must never be
 ## referenced by shared code. The endpoint/ID values are placeholders used to
 ## verify free-artifact exclusion until the paid leaderboard route is wired.
