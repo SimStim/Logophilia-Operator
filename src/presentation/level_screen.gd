@@ -88,6 +88,7 @@ var _animations_paused: bool = false
 var _animation_generation: int = 0
 var _visual_jobs: int = 0
 var _pending_terminal_outcome: int = -1
+var _early_doom_timer_paused: bool = false
 var _early_auto_resolve_check_pending_gen: int = -1
 var _completion_speedup_active: bool = false
 var _vehicle_jobs: Dictionary = {}  # vid -> Array[Dictionary{job, gen}]
@@ -1633,6 +1634,7 @@ func _abort_runtime_animations() -> void:
 	_cleanup_transient_tokens()
 	_visual_jobs = 0
 	_pending_terminal_outcome = -1
+	_early_doom_timer_paused = false
 	_early_auto_resolve_check_pending_gen = -1
 	_completion_speedup_active = false
 	_vehicle_jobs.clear()
@@ -1698,6 +1700,7 @@ func _on_visual_jobs_settled() -> void:
 	if _is_modal_mode():
 		_maybe_pause_modal_idle_timer()
 		return
+	_cancel_transient_early_doom_if_parking_free()
 	if _pending_terminal_outcome != -1:
 		var outcome: int = _pending_terminal_outcome
 		_pending_terminal_outcome = -1
@@ -2553,6 +2556,31 @@ func _maybe_pause_modal_idle_timer() -> void:
 			_set_modal_pause_flag(mode, true)
 
 
+func _cancel_transient_early_doom_if_parking_free() -> bool:
+	## Early doom may latch while a cascade is still animating and terminal
+	## parking is transiently full (e.g. newly dispatched buses occupy bays in
+	## the model before earlier buses finish boarding and depart). If a bay
+	## frees before the loss overlay shows, release the latch and resume play:
+	## deadlock/doom presentation is only valid while terminal parking stays
+	## full.
+	if _pending_terminal_outcome != GameState.OUTCOME_DOOMED_LOSS:
+		return false
+	if level == null or state == null:
+		return false
+	if Core.is_parking_full(level, state):
+		return false
+	_pending_terminal_outcome = -1
+	if state.outcome == GameState.OUTCOME_DOOMED_LOSS:
+		state.outcome = GameState.OUTCOME_ONGOING
+	if _early_doom_timer_paused:
+		_early_doom_timer_paused = false
+		if run_timer != null and run_timer.is_paused() \
+				and run_outcome == GameState.OUTCOME_ONGOING \
+				and not _app_paused and not _paused_by_background:
+			run_timer.resume()
+	return true
+
+
 func _maybe_mark_early_doom_at_full_parking() -> bool:
 	## Latch early doom as soon as terminal parking is full (using the exact
 	## stored action tracker while cascades animate). This stops further garage
@@ -2560,12 +2588,16 @@ func _maybe_mark_early_doom_at_full_parking() -> bool:
 	## waits for active cascade/visual jobs before showing the final board.
 	if level == null or state == null:
 		return false
+	if _pending_terminal_outcome == GameState.OUTCOME_DOOMED_LOSS \
+			and not Core.is_parking_full(level, state):
+		_cancel_transient_early_doom_if_parking_free()
 	if _pending_terminal_outcome != -1 or run_outcome != GameState.OUTCOME_ONGOING:
 		return false
 	if state.outcome != GameState.OUTCOME_ONGOING:
 		return false
 	if mode == UI.MENU or mode == UI.VAULTING or mode == UI.WON \
-			or mode == UI.DEADLOCK_LOSS or mode == UI.DOOMED_LOSS:
+			or mode == UI.AUTO_FINISHING or mode == UI.DEADLOCK_LOSS \
+			or mode == UI.DOOMED_LOSS:
 		return false
 	if not Core.is_parking_full(level, state):
 		return false
@@ -2579,7 +2611,9 @@ func _maybe_mark_early_doom_at_full_parking() -> bool:
 	if outcome != GameState.OUTCOME_DOOMED_LOSS:
 		return false
 	state.outcome = outcome
-	run_timer.stop()
+	if run_timer != null and run_timer.is_running():
+		run_timer.pause()
+		_early_doom_timer_paused = true
 	_pending_terminal_outcome = outcome
 	return true
 
@@ -2611,6 +2645,7 @@ func _settle_or_resolve_after_action() -> void:
 	if _is_modal_mode():
 		_maybe_pause_modal_idle_timer()
 		return
+	_cancel_transient_early_doom_if_parking_free()
 	if _try_start_auto_resolution():
 		return
 	if _pending_terminal_outcome != -1:
@@ -2808,6 +2843,8 @@ func _finish_vault() -> void:
 
 func _finish_run(outcome: int) -> void:
 	var elapsed_at_finish: int = run_timer.elapsed_ms()
+	run_timer.stop()
+	_early_doom_timer_paused = false
 	_dispatch_queue.clear()
 	_preview_state = null
 	_preview_terminal = false

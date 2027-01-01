@@ -1291,6 +1291,38 @@ func _test_early_doom_fail_overlay() -> void:
 		t.eq(screen.state.garage_mask, stored_garage_mask, "fail board preserves remaining garage buses")
 		await _free_screen(screen)
 
+	# Transient full parking: rapid dispatches fill terminal parking in the
+	# model before earlier buses finish boarding; the stored tracker marks
+	# that dispatch prefix unwinnable and early-doom latches. A departure
+	# then frees a bay during the cascade, so the latch must release and no
+	# fail modal may appear while terminal parking is not full.
+	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/free/level-0175.json")
+	screen.animation_speed_scale = 4.0
+	for transient_vid in ["v7", "v6", "v5", "v4", "v0"]:
+		screen.request_dispatch(transient_vid)
+	t.check(Core.is_parking_full(screen.level, screen.state),
+		"rapid dispatch transiently fills terminal parking")
+	var saw_free_after_full: bool = false
+	var transient_frames: int = 0
+	while transient_frames < 4000:
+		if not Core.is_parking_full(screen.level, screen.state):
+			saw_free_after_full = true
+		if screen.mode == UI.DEADLOCK_LOSS or screen.mode == UI.DOOMED_LOSS:
+			t.check(Core.is_parking_full(screen.level, screen.state),
+				"fail modal never appears with free terminal parking")
+			break
+		if screen.mode == UI.READY and screen._is_steady_idle() and saw_free_after_full:
+			break
+		await process_frame
+		transient_frames += 1
+	t.check(saw_free_after_full, "cascade frees a bay after transient full parking")
+	t.eq(screen.mode, UI.READY, "transient early-doom latch releases back to READY")
+	t.eq(screen.state.outcome, GameState.OUTCOME_ONGOING, "free-parking state stays ongoing")
+	t.eq(screen._pending_terminal_outcome, -1, "pending doom cleared when a bay frees")
+	t.check(screen.run_timer.is_running(), "run timer resumes after transient early-doom latch releases")
+	_assert_visual_sync(screen, "transient early-doom release")
+	await _free_screen(screen)
+
 
 func _test_deadlock_fail_overlay() -> void:
 	# Dispatch all five buses quickly during the initial cascade: the last red
