@@ -338,7 +338,7 @@ The following are intentionally not part of gameplay rules version 1:
 - Recall or early departure of a parked vehicle.
 - Mid-level save/resume.
 - Online leaderboards, accounts, cloud sync or any network requirement (later; leaderboards are planned as a paid-edition feature).
-- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The planned free/paid **editions** share these rules; paid edition content and leaderboard gating are app/build-layer concerns covered in the implementation plan, not core gameplay rules.
+- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; at initial launch the free edition has half as many levels as paid (1:2 free:paid), and any levels generated in the future go to the paid edition first/only. Paid edition content and leaderboard gating are app/build-layer concerns covered in the implementation plan, not core gameplay rules.
 - The deferred clearing-courier idea (rule-changing; not in current rules v1/v2). If ever adopted, it requires changing the win condition to "all tourists are in buses" (a new `rulesVersion`) and updating solver, witness and auto-finish semantics; see section 12.3.
 - Remaining alternate themes and renderers: colour-blind/symbol-only accessibility themes, ASCII/Hack-style icon theme, and other palettes (C=64 and ZX Spectrum exact-palette themes are implemented). Logical colour IDs and theme mapping are kept separate so these can be added later.
 - Cosmetic tourist facial expressions and annoyance animations.

@@ -6,10 +6,12 @@ declare(strict_types=1);
  * Index all existing levels and produce the two edition-specific level sets.
  *
  * The full/paid pool lives in data/levels/paid/*.json and is renumbered/tiered
- * in place as level-0001.json ... level-NNNN.json. The free edition receives
- * every 10th indexed level (positions 1, 11, 21, ... -> level-0001,
- * level-0011, ...) copied into data/levels/free/*.json. Both pack manifests
- * are updated with their ordered level lists and levelsDir paths.
+ * in place as level-0001.json ... level-NNNN.json. For the initial launch the
+ * free edition receives every 2nd indexed level (positions 1, 3, 5, ... ->
+ * level-0001, level-0003, ...), giving the launch policy ratio of 1:2
+ * free:paid levels. New levels generated after launch are paid-first/only.
+ * Both pack manifests are updated with their ordered level lists and
+ * levelsDir paths.
  *
  * Levels are sorted easiest -> hardest by baseScore
  * (1000 + 1000 * losing / winning), reachableStates, losingStates and old ID,
@@ -26,7 +28,7 @@ declare(strict_types=1);
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const FREE_LEVEL_STRIDE = 10;
+const FREE_LEVEL_STRIDE = 2;
 $root = dirname(__DIR__);
 $levelsDir = $root . '/data/levels/paid';
 $freeLevelsDir = $root . '/data/levels/free';
@@ -138,7 +140,7 @@ echo "Distribution:";
 foreach (TIERS as $tier) {
     echo " $tier={$tierCounts[$tier]}";
 }
-echo " free={$freeCount}/{$n} (every {$freeStride}th indexed level)\n";
+echo " free={$freeCount}/{$n} (every {$freeStride}nd indexed level, initial-launch 1:2 free:paid)\n";
 
 if ($dryRun) {
     echo "Dry run: no files changed.\n";
@@ -236,7 +238,8 @@ foreach ($staged as $tmpPath) {
 }
 
 // Update pack manifests: paid gets the full indexed set, free gets the
-// every-10th subset; each manifest carries its edition-specific levelsDir.
+// initial-launch 1:2 subset (every 2nd indexed level); each manifest carries
+// its edition-specific levelsDir.
 foreach ($packPaths as $packPath) {
     if (!is_file($packPath)) {
         continue;

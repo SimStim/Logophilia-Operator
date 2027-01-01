@@ -67,7 +67,7 @@ func _ready() -> void:
 	settings_overlay.set_mode(UI.SETTINGS)
 
 
-func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null, p_audio_service: Node = null) -> void:
+func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null, p_audio_service: Node = null, p_preferred_tier: String = "") -> void:
 	catalog = p_catalog
 	progression = p_progression
 	save_store = p_save_store
@@ -85,7 +85,7 @@ func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool =
 	_idle_elapsed = 0.0
 	loading_level_id = ""
 	_loading_spinner_phase = 0.0
-	selected_tier = ""
+	selected_tier = p_preferred_tier if TIERS.has(p_preferred_tier) else ""
 	scroll_offset = 0.0
 	_sync_settings_overlay()
 	refresh_entries()
@@ -669,6 +669,8 @@ func _on_back_action() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if bool(get_meta("operator_modal_open", false)):
+			return
 		# Godot/Android can deliver the back request more than once per press.
 		if OS.get_name() == "Android":
 			var now_ms: int = Time.get_ticks_msec()

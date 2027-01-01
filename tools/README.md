@@ -29,7 +29,7 @@ php tools/index_levels.php [--dry-run]
 baseScore = 1000 + floor((2000 * losingStates + winningStates) / (2 * winningStates))
 ```
 
-It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. It writes the free edition set (every 10th indexed level starting at `level-0001`: `level-0001`, `level-0011`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). `--dry-run` prints mapping/tier/free selection without changes.
+It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. For the initial launch it writes the free edition 1:2 subset (every 2nd indexed level starting at `level-0001`: `level-0001`, `level-0003`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). New levels generated after launch are paid-first/only and are not added to the free edition. `--dry-run` prints mapping/tier/free selection without changes.
 
 **Caution:** renumbering changes IDs/filenames; saves/leaderboard records follow canonical gameplay `contentHash` (excludes id/title/tier), so surviving levels retain progress/scores and removed levels remain frozen orphans. Run `--dry-run` first.
 
@@ -54,7 +54,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Current proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. All current `data/levels/` files are temporary development content (free every 10th / paid all) to be replaced when the generator is locked down; their stored proofs are not re-solved or CI-gated. Newly generated levels with `generate_levels.php` include current-rule proofs.
+**Current proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. All current `data/levels/` files are temporary development content (initial launch free every 2nd / paid all, 1:2 free:paid; future generated levels paid-first/only) to be replaced when the generator is locked down; their stored proofs are not re-solved or CI-gated. Newly generated levels with `generate_levels.php` include current-rule proofs.
 
 ## Art import
 
@@ -66,7 +66,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 
 ## Remote music API config
 
-`tools/generate_music_config.py` writes git-ignored `data/remote_music_config.json` for the Operator soundtrack API (`/`, `/operator/manifest`, `/operator/download`). It reads `OPERATOR_API_KEY`, then git-ignored `secrets.properties` (`API_KEY=...`), then `../hermes/secrets.properties`. Base URL defaults to `https://api.logophilia.eu`; override with `OPERATOR_API_BASE_URL` or `API_BASE_URL` in `secrets.properties` for local testing (`http://localhost:55555`; Android emulator `adb reverse tcp:55555 tcp:55555`). `tools/generate_export_presets.py` also invokes it; keys are never printed.
+`tools/generate_music_config.py` writes git-ignored `data/remote_music_config.json` for the Operator API (`/`, `/operator/manifest`, `/operator/download`, `/operator/announcement`; the announcement endpoint is checked only by the free edition after greeting; the app boots to a plain-color centered spinner page first, removes/stops the spinner and shows the centered “Announcement” modal if rows exist (links tappable), waits for Close, then shows Home). It reads `OPERATOR_API_KEY`, then git-ignored `secrets.properties` (`API_KEY=...`), then `../hermes/secrets.properties`. Base URL defaults to `https://api.logophilia.eu`; override with `OPERATOR_API_BASE_URL` or `API_BASE_URL` in `secrets.properties` for local testing (`http://localhost:55555`; Android emulator `adb reverse tcp:55555 tcp:55555`). `tools/generate_export_presets.py` also invokes it; keys are never printed.
 
 ## Release/build scripts
 

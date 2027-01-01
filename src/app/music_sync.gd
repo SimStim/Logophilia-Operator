@@ -14,6 +14,10 @@ const MusicConfig = preload("res://src/app/music_config.gd")
 const MusicKeyStore = preload("res://src/app/music_key_store.gd")
 const MusicSyncStore = preload("res://src/app/music_sync_store.gd")
 const NetworkGate = preload("res://src/app/network_gate.gd")
+const AppIdentity = preload("res://src/app/app_identity.gd")
+
+signal announcement_received(entries: Array)
+signal announcement_checked(entries: Array)
 
 const SIDECAR_SUFFIX: String = ".hash"
 const COOLDOWN_DEBUG_SECONDS: float = 30.0
@@ -33,6 +37,7 @@ var cache_dir: String = "user://music"
 var temp_dir: String = "user://music.tmp"
 var running: bool = false
 var open_triggered: bool = false
+var announcements_enabled: bool = not AppIdentity.is_paid()
 var last_outcome: Dictionary = {}
 
 
@@ -103,14 +108,38 @@ func trigger_now() -> Dictionary:
 		return last_outcome
 	if not _gate_ok():
 		last_outcome = _skip("no_network")
+		announcement_checked.emit([])
 		return last_outcome
 	running = true
+	var greeting_result: String = ""
 	if client != null and client.has_method("probe_greeting"):
-		await client.probe_greeting()
+		greeting_result = str(await client.probe_greeting())
+	# API request order: greeting/key renewal -> announcement check (free
+	# edition, before any music manifest/download work) -> music sync.
+	var entries: Array = []
+	if announcements_enabled and greeting_result == MusicApi.GREETING_SUCCESS \
+			and client != null and client.has_method("fetch_announcement"):
+		entries = await _check_announcement()
+	if not entries.is_empty():
+		announcement_received.emit(entries.duplicate(true))
+	announcement_checked.emit(entries.duplicate(true))
 	var outcome: Dictionary = await _attempt_locked()
 	running = false
 	last_outcome = outcome
 	return outcome
+
+
+func _check_announcement() -> Array:
+	var res: Variant = await client.fetch_announcement()
+	if typeof(res) != TYPE_DICTIONARY:
+		return []
+	var info: Dictionary = res
+	if not bool(info.get("ok", false)):
+		return []
+	var entries_v: Variant = info.get("entries", [])
+	if typeof(entries_v) != TYPE_ARRAY:
+		return []
+	return (entries_v as Array).duplicate(true)
 
 
 func _attempt_locked() -> Dictionary:

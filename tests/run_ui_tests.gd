@@ -35,10 +35,32 @@ const UiText = preload("res://src/app/ui_text.gd")
 const FrankQuips = preload("res://src/app/frank_quips.gd")
 const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
+const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
 const TestWav = preload("res://tests/test_wav.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
 const APP_SCENE_PATH: String = "res://src/presentation/app_root.tscn"
+
+
+class FakeAnnouncementClient extends RefCounted:
+	var announcement_result: Dictionary = {"ok": true, "entries": []}
+	var greeting_result: String = "success"
+	var greeting_calls: int = 0
+	var announcement_calls: int = 0
+	var manifest_calls: int = 0
+
+	func probe_greeting() -> String:
+		greeting_calls += 1
+		return greeting_result
+
+	func fetch_announcement() -> Dictionary:
+		announcement_calls += 1
+		return announcement_result.duplicate(true)
+
+	func fetch_manifest() -> Dictionary:
+		manifest_calls += 1
+		return {"ok": true, "entries": [], "error_kind": "", "message": "", "http_code": 200}
+
 
 var t = null
 var _save_counter: int = 0
@@ -79,7 +101,7 @@ func _play_witness(screen: Control) -> void:
 		await screen.request_dispatch(str(raw_vid))
 
 
-func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_home: bool = false) -> Control:
+func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_home: bool = false, client_override: Object = null) -> Control:
 	var scene: Control = load(APP_SCENE_PATH).instantiate()
 	_save_counter += 1
 	if save_path_override != "":
@@ -91,10 +113,20 @@ func _spawn_app(save_path_override: String = "", pack_id: String = "", start_at_
 	scene.music_cache_dir = str(scene.save_path) + ".music"
 	scene.music_sync_state_path = str(scene.save_path) + ".music_sync.json"
 	scene.music_key_path = str(scene.save_path) + ".music_api.json"
-	scene.music_network_gate_override = func() -> bool: return false
+	if client_override != null:
+		scene.music_sync_client_override = client_override
+		scene.music_network_gate_override = func() -> bool: return true
+	else:
+		scene.music_network_gate_override = func() -> bool: return false
 	root.add_child(scene)
 	await process_frame
-	if not start_at_home and scene.catalog != null and scene.catalog.ok:
+	var waited: int = 0
+	while waited < 240:
+		if scene.current_view != null or (scene.announcement_modal != null and scene.announcement_modal.visible):
+			break
+		await process_frame
+		waited += 1
+	if not start_at_home and scene.catalog != null and scene.catalog.ok and scene.current_view != null:
 		scene._show_level_select()
 		await process_frame
 	return scene
@@ -311,6 +343,7 @@ func _initialize() -> void:
 	await _test_home_screen_and_back()
 	await _test_home_title_navigation()
 	await _test_instructions()
+	await _test_announcement_modal()
 	await _test_rejected_feedback()
 	await _test_legal_dispatch_timer_and_visuals()
 	await _test_input_locks()
@@ -626,6 +659,171 @@ func _test_instructions() -> void:
 	t.eq(I18n.t(UiText.POLICY_VAULT_BAD_DAYS), "At Logophilia, we vault bad days.", "English vault bad days quote")
 	await _free_screen(app)
 	_cleanup_save_file(save_path)
+
+
+func _png_data_uri(width: int, height: int, color: Color) -> String:
+	var img: Image = Image.create(width, height, false, Image.FORMAT_RGBA8)
+	img.fill(color)
+	return "data:image/png;base64," + Marshalls.raw_to_base64(img.save_png_to_buffer())
+
+
+func _test_announcement_modal() -> void:
+	var big_image_uri: String = _png_data_uri(1000, 200, Color(0.8, 0.2, 0.2, 1.0))
+	var small_image_uri: String = _png_data_uri(200, 100, Color(0.2, 0.4, 0.8, 1.0))
+	var long_text: String = "Long announcement body text that wraps across multiple lines. ".repeat(24)
+	var modal = AnnouncementModal.new()
+	root.add_child(modal)
+	modal.size = Vector2(720.0, 1280.0)
+	await process_frame
+	t.eq(modal.row_count(), 0, "announcement modal starts empty")
+	modal.set_announcement([
+		{"kind": "text", "text": "Welcome to Operator"},
+		{"kind": "image", "image": big_image_uri},
+		{"kind": "text", "text": "Second row https://example.com/announcement."},
+		{"kind": "image", "image": small_image_uri},
+		{"kind": "text", "text": long_text},
+	])
+	await process_frame
+	t.eq(modal.row_count(), 5, "announcement keeps every text/image row")
+	t.eq(modal.row_kind(0), "text", "announcement row 0 text")
+	t.eq(modal.row_kind(1), "image", "announcement row 1 image")
+	t.eq(modal.row_kind(2), "text", "announcement row 2 text")
+	t.eq(modal.row_kind(3), "image", "announcement row 3 image")
+	t.eq(modal.row_kind(4), "text", "announcement row 4 text")
+	t.check(modal.row_text(0).contains("Welcome to Operator"), "announcement text row rendered")
+	var sr: Rect2 = modal.scroll_rect()
+	var content_w: float = sr.size.x
+	var big_rect: Rect2 = modal.item_rect(1)
+	t.check(is_equal_approx(big_rect.size.x, content_w), "oversized image scaled down to fit content width")
+	t.check(absf(big_rect.size.x / big_rect.size.y - 5.0) < 0.01, "scaled image keeps aspect ratio")
+	t.check(absf(big_rect.position.x) < 0.01, "scaled-to-width image fills content width")
+	var small_rect: Rect2 = modal.item_rect(3)
+	t.check(small_rect.size.is_equal_approx(Vector2(200.0, 100.0)), "small image keeps native size")
+	t.check(absf(small_rect.position.x - (content_w - 200.0) * 0.5) < 0.01, "small image centered horizontally")
+	for i in range(1, modal.row_count()):
+		t.check(modal.item_rect(i).position.y > modal.item_rect(i - 1).end.y, "announcement rows kept in vertical order %d" % i)
+	var link_rects: Array = modal.link_rects()
+	t.check(not link_rects.is_empty(), "announcement text links detected")
+	if not link_rects.is_empty():
+		var link_entry: Dictionary = link_rects[0]
+		t.eq(str(link_entry["url"]), "https://example.com/announcement", "announcement link trims trailing punctuation")
+		var link_center: Vector2 = (link_entry["rect"] as Rect2).get_center()
+		t.eq(modal.link_at(link_center), "https://example.com/announcement", "announcement link hit area")
+		var opened_links: Array = []
+		modal.link_open_handler = func(url: String) -> void: opened_links.append(url)
+		modal._handle_pointer(link_center)
+		t.eq(opened_links, ["https://example.com/announcement"], "tapping announcement link opens it")
+		t.check(modal.visible, "opening a link keeps announcement modal open")
+	t.check(modal.max_scroll() > 0.0, "long announcement is scrollable")
+	modal.set_scroll_offset(99999.0)
+	t.check(is_equal_approx(modal.scroll_offset, modal.max_scroll()), "announcement scroll clamps to bottom")
+	modal.set_scroll_offset(0.0)
+	var press := InputEventScreenTouch.new()
+	press.index = 0
+	press.pressed = true
+	press.position = Vector2(sr.get_center().x, sr.position.y + sr.size.y * 0.75)
+	modal._input(press)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = press.position + Vector2(0.0, -140.0)
+	modal._input(drag)
+	var release := InputEventScreenTouch.new()
+	release.index = 0
+	release.pressed = false
+	release.position = drag.position
+	modal._input(release)
+	t.check(modal.scroll_offset > 50.0, "dragging scrolls announcement content")
+	modal.set_scroll_offset(0.0)
+	var close_rect: Rect2 = modal.close_button_rect()
+	t.check(close_rect.position.y > sr.end.y, "Close button sits below scrollable content")
+	t.check(modal.size.y - close_rect.end.y >= 16.0, "Close button has bottom spacing inside panel")
+	t.eq(modal.button_at(close_rect.get_center()), "announcement_close", "announcement Close hit area")
+	var closed_count: Array = [0]
+	modal.closed.connect(func() -> void: closed_count[0] += 1)
+	modal._handle_pointer(close_rect.get_center())
+	t.eq(closed_count[0], 1, "Close button emits closed")
+	t.check(not modal.visible, "Close hides announcement modal")
+	modal.queue_free()
+	await process_frame
+
+	# Startup shows the plain page with centered spinner before home appears.
+	var save_path_spin: String = "user://operator_ui_startup_spin_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path_spin)
+	var spin_client := FakeAnnouncementClient.new()
+	var spin_scene: Control = load(APP_SCENE_PATH).instantiate()
+	spin_scene.save_path = save_path_spin
+	spin_scene.music_cache_dir = save_path_spin + ".music"
+	spin_scene.music_sync_state_path = save_path_spin + ".music_sync.json"
+	spin_scene.music_key_path = save_path_spin + ".music_api.json"
+	spin_scene.music_sync_client_override = spin_client
+	spin_scene.music_network_gate_override = func() -> bool: return true
+	root.add_child(spin_scene)
+	await process_frame
+	t.check(spin_scene.startup_spinner != null and spin_scene.startup_spinner.visible,
+		"startup spinner is the first visible page")
+	t.check(spin_scene.current_view == null and spin_scene.announcement_modal == null,
+		"home waits while startup announcement check runs")
+	var spin_phase_before: float = float(spin_scene.startup_spinner._phase)
+	spin_scene.startup_spinner._process(0.1)
+	t.check(not is_equal_approx(float(spin_scene.startup_spinner._phase), spin_phase_before),
+		"startup spinner animates")
+	var home_waited: int = 0
+	while spin_scene.current_view == null and home_waited < 120:
+		await process_frame
+		home_waited += 1
+	t.check(spin_scene.current_view != null and spin_scene.current_view.has_method("_home_play_rect"),
+		"home shows after empty announcement check")
+	t.check(spin_scene.startup_spinner == null, "startup spinner removed before home")
+	await _free_screen(spin_scene, true)
+	_cleanup_save_file(save_path_spin)
+
+	# App-level flow: announcement arrives after greeting and opens modal over
+	# the startup spinner; home waits until Close.
+	var save_path: String = "user://operator_ui_announcement_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path)
+	var fake_client := FakeAnnouncementClient.new()
+	fake_client.announcement_result = {
+		"ok": true,
+		"entries": [
+			{"kind": "text", "text": "Welcome"},
+			{"kind": "image", "image": small_image_uri},
+		],
+	}
+	var app = await _spawn_app(save_path, "", false, fake_client)
+	var appeared: bool = app.announcement_modal != null and app.announcement_modal.visible
+	t.check(appeared, "announcement opens modal after greeting")
+	t.eq(fake_client.greeting_calls, 1, "app greeting ran before announcement")
+	t.eq(fake_client.announcement_calls, 1, "app checked announcement endpoint")
+	t.check(app.get_child(app.get_child_count() - 1) == app.announcement_modal, "announcement modal stays topmost")
+	t.check(app.current_view == null, "home hidden while announcement modal shown")
+	t.check(app.startup_spinner == null, "startup spinner removed before announcement modal shows")
+	app._show_demo("levels")
+	await process_frame
+	t.check(app.current_view == null, "idle demo deferred while announcement modal open")
+	var app_modal = app.announcement_modal
+	var app_close_center: Vector2 = app_modal.close_button_rect().get_center()
+	t.eq(app_modal.button_at(app_close_center), "announcement_close", "app announcement Close hit")
+	app_modal._handle_pointer(app_close_center)
+	await process_frame
+	t.check(app.announcement_modal == null, "Close dismisses app announcement modal")
+	t.check(app.startup_spinner == null, "startup spinner stays removed after Close")
+	t.check(app.current_view != null and app.current_view.has_method("_home_play_rect"),
+		"home shows after announcement Close")
+	await _free_screen(app, true)
+	_cleanup_save_file(save_path)
+
+	# Empty announcement list opens no modal and proceeds to home.
+	var save_path2: String = "user://operator_ui_announcement_empty_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path2)
+	var fake_empty := FakeAnnouncementClient.new()
+	var app_empty = await _spawn_app(save_path2, "", true, fake_empty)
+	t.check(app_empty.announcement_modal == null, "empty announcement opens no modal")
+	t.eq(fake_empty.announcement_calls, 1, "empty announcement endpoint still checked")
+	t.check(app_empty.startup_spinner == null, "startup spinner removed for empty announcement")
+	t.check(app_empty.current_view != null and app_empty.current_view.has_method("_home_play_rect"),
+		"home shows when no announcement exists")
+	await _free_screen(app_empty, true)
+	_cleanup_save_file(save_path2)
 
 
 func _test_rejected_feedback() -> void:
@@ -985,28 +1183,69 @@ func _test_early_doom_fail_overlay() -> void:
 	await _free_screen(screen)
 
 	# Stored-solution level: full parking latches doom immediately so remaining
-	# garage buses cannot be drained into the approach lane meanwhile.
-	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/free/level-0171.json")
-	screen.animation_speed_scale = 120.0
-	for vid in ["v3", "v4", "v5", "v0"]:
-		screen.request_dispatch(vid)
-		var pre_frames: int = 0
-		while pre_frames < 2000 and not screen._is_steady_idle():
+	# garage buses cannot be drained into the approach lane meanwhile. Pick a
+	# shipped level dynamically so re-indexing content does not break the test.
+	var catalog_for_doom = load("res://src/app/level_catalog.gd").new()
+	var stored_path: String = ""
+	var stored_actions: Array = []
+	var stored_garage_mask: int = 0
+	for ci_doom in range(catalog_for_doom.count()):
+		var doom_entry: Dictionary = catalog_for_doom.level_entry_at(ci_doom)
+		var parsed_doom: Dictionary = LevelDef.from_file(str(doom_entry.get("path", "")), {})
+		if not bool(parsed_doom.get("ok", false)):
+			continue
+		var doom_level = parsed_doom["level"]
+		if bool(doom_level.solver_metadata.get("allWinnable", false)):
+			continue
+		var doom_actions: Array = _find_full_parking_doom_actions(doom_level)
+		if doom_actions.is_empty():
+			continue
+		var doom_state = Core.initial_state(doom_level)
+		var valid_doom_actions: bool = true
+		for raw_a in doom_actions:
+			var res_a = Core.apply_action(doom_level, doom_state, str(raw_a), {
+				"auto_finish": false,
+				"early_doom": false,
+			})
+			if not res_a.ok:
+				valid_doom_actions = false
+				break
+			doom_state = res_a.state_after
+		if valid_doom_actions and doom_state.garage_mask != 0:
+			stored_path = str(doom_entry.get("path", ""))
+			stored_actions = doom_actions
+			stored_garage_mask = doom_state.garage_mask
+			break
+	t.check(stored_path != "" and not stored_actions.is_empty(),
+		"found a stored-solution level with a full-parking doom branch")
+	if stored_path != "":
+		screen = await _spawn_screen(Callable(), false, "", stored_path)
+		screen.animation_speed_scale = 120.0
+		for ai_doom in range(stored_actions.size()):
+			screen.request_dispatch(str(stored_actions[ai_doom]))
+			if ai_doom < stored_actions.size() - 1:
+				var pre_frames: int = 0
+				while pre_frames < 2000 and not screen._is_steady_idle():
+					await process_frame
+					pre_frames += 1
+		t.check(Core.is_parking_full(screen.level, screen.state), "final dispatch fills terminal parking")
+		t.check(screen.state.garage_mask == stored_garage_mask, "garage still has buses when parking fills")
+		var remaining_vid: String = ""
+		for vi_doom in range(screen.level.vehicles.size()):
+			if (screen.state.garage_mask & (1 << vi_doom)) != 0:
+				remaining_vid = screen.level.vehicles[vi_doom].id
+				break
+		if remaining_vid != "":
+			screen.request_dispatch(remaining_vid)
+		t.eq(screen.state.action_count, stored_actions.size(), "dispatch during full-parking doom is locked")
+		t.eq(screen.state.garage_mask, stored_garage_mask, "remaining garage buses stay in garage")
+		var doom_frames: int = 0
+		while doom_frames < 4000 and screen.mode != UI.DOOMED_LOSS:
 			await process_frame
-			pre_frames += 1
-	screen.request_dispatch("v7")
-	t.check(Core.is_parking_full(screen.level, screen.state), "fifth dispatch fills terminal parking")
-	t.check(screen.state.garage_mask != 0, "garage still has buses when parking fills")
-	screen.request_dispatch("v1")
-	t.eq(screen.state.action_count, 5, "dispatch during full-parking doom is locked")
-	t.eq(screen.state.garage_mask, 70, "remaining garage buses stay in garage")
-	var doom_frames: int = 0
-	while doom_frames < 4000 and screen.mode != UI.DOOMED_LOSS:
-		await process_frame
-		doom_frames += 1
-	t.eq(screen.mode, UI.DOOMED_LOSS, "stored full-parking doom reaches fail once idle")
-	t.eq(screen.state.garage_mask, 70, "fail board preserves remaining garage buses")
-	await _free_screen(screen)
+			doom_frames += 1
+		t.eq(screen.mode, UI.DOOMED_LOSS, "stored full-parking doom reaches fail once idle")
+		t.eq(screen.state.garage_mask, stored_garage_mask, "fail board preserves remaining garage buses")
+		await _free_screen(screen)
 
 
 func _test_deadlock_fail_overlay() -> void:
@@ -1803,6 +2042,42 @@ func _test_level_select_scrolling() -> void:
 	select_view._entries = []  # avoid touching synthetic entries during free
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)
+
+	# Tapping the level selector from a level keeps the played level's tier
+	# instead of jumping to the lowest category, and focuses next playable.
+	var save_path_tier: String = "user://operator_ui_scroll_played_tier_%d.json" % OS.get_process_id()
+	_cleanup_save_file(save_path_tier)
+	var app_tier = await _spawn_app(save_path_tier)
+	var select_tier_view = app_tier.current_view
+	var first_uncommon_id_for_open: String = ""
+	for ci_t in range(app_tier.catalog.count()):
+		var ce_t: Dictionary = app_tier.catalog.level_entry_at(ci_t)
+		if str(ce_t.get("tier", "")) == "uncommon":
+			first_uncommon_id_for_open = str(ce_t["id"])
+			break
+	t.check(first_uncommon_id_for_open != "", "free catalog has an uncommon level")
+	select_tier_view.select_tier("uncommon")
+	var uncommon_index: int = -1
+	for ci_u in range(app_tier.catalog.count()):
+		if str(app_tier.catalog.level_entry_at(ci_u).get("id", "")) == first_uncommon_id_for_open:
+			uncommon_index = ci_u
+			break
+	t.check(uncommon_index >= 0, "uncommon level found in catalog")
+	select_tier_view._handle_pointer(select_tier_view.card_rect_for_index(0).get_center())
+	await _wait_level_screen(app_tier)
+	t.eq(app_tier.active_level_id, first_uncommon_id_for_open, "opened uncommon level for tier return test")
+	app_tier.level_screen._handle_levels_button()
+	await process_frame
+	var select_after_tier = app_tier.current_view
+	t.check(select_after_tier != null and select_after_tier != app_tier.level_screen, "levels button returns to explorer")
+	t.eq(select_after_tier.selected_tier, "uncommon", "explorer keeps played level's tier")
+	var focused_entry: Dictionary = select_after_tier._next_playable_entry_in_tier("uncommon")
+	t.eq(str(focused_entry.get("id", "")), first_uncommon_id_for_open, "next playable in played tier selected")
+	var focused_rect: Rect2 = select_after_tier.card_rect_for_index(0)
+	t.check(focused_rect.position.y >= float(select_after_tier._metrics()["grid_y"]) - 0.01,
+		"next playable in played tier is in view")
+	await _free_screen(app_tier, true)
+	_cleanup_save_file(save_path_tier)
 
 	# Opening the explorer after finishing Common selects the tier containing
 	# the next playable level (first Uncommon level).

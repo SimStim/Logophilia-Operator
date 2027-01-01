@@ -54,6 +54,8 @@ class FakeTransport extends RefCounted:
 class FakeClient extends RefCounted:
 	var greeting_calls: int = 0
 	var greeting_result: String = MusicApi.GREETING_SUCCESS
+	var announcement_calls: int = 0
+	var announcement_result: Dictionary = {"ok": true, "entries": []}
 	var manifest_calls: int = 0
 	var manifest_result: Dictionary = {"ok": true, "entries": []}
 	var files: Dictionary = {}
@@ -66,6 +68,11 @@ class FakeClient extends RefCounted:
 		greeting_calls += 1
 		events.append("greeting")
 		return greeting_result
+
+	func fetch_announcement() -> Dictionary:
+		announcement_calls += 1
+		events.append("announcement")
+		return announcement_result.duplicate(true)
 
 	func fetch_manifest() -> Dictionary:
 		manifest_calls += 1
@@ -175,6 +182,7 @@ static func run(t) -> void:
 	await _test_api_key_renewal_and_downloads(t)
 	_test_sync_store(t)
 	await _test_sync_flow(t)
+	await _test_announcement_flow(t)
 	await _test_sync_failures_and_gates(t)
 	await _test_cached_audio_playback(t)
 
@@ -213,6 +221,20 @@ static func _test_parsing(t) -> void:
 	t.check(MusicApi.is_octet_stream(PackedStringArray(["Content-Type: application/octet-stream"])), "octet-stream accepted")
 	t.check(MusicApi.is_octet_stream(PackedStringArray(["content-type: application/octet-stream; charset=binary"])), "octet-stream parameters accepted")
 	t.check(not MusicApi.is_octet_stream(PackedStringArray(["Content-Type: application/json"])), "JSON download rejected")
+	var ann_body: String = "{\"message\":\"Here is your announcement!\",\"announcement\":[{\"text\":\"Welcome\"},{\"image\":\"aGVsbG8=\"},{\"text\":\"Second: with colon\"}],\"status\":\"success\"}"
+	var ann: Dictionary = MusicApi.parse_announcement_body(ann_body)
+	t.check(bool(ann["ok"]), "valid announcement accepted")
+	t.eq((ann["entries"] as Array).size(), 3, "announcement entries parsed")
+	t.eq(str((ann["entries"] as Array)[0]["kind"]), "text", "announcement first row text")
+	t.eq(str((ann["entries"] as Array)[0]["text"]), "Welcome", "announcement text preserved")
+	t.eq(str((ann["entries"] as Array)[1]["kind"]), "image", "announcement second row image")
+	t.eq(str((ann["entries"] as Array)[1]["image"]), "aGVsbG8=", "announcement image base64 preserved")
+	t.eq(str((ann["entries"] as Array)[2]["text"]), "Second: with colon", "announcement row order preserved")
+	var ann_empty: Dictionary = MusicApi.parse_announcement_body("{\"message\":\"There is no announcement.\",\"announcement\":[],\"status\":\"success\"}")
+	t.check(bool(ann_empty["ok"]) and (ann_empty["entries"] as Array).is_empty(), "empty announcement success valid")
+	t.check(not bool(MusicApi.parse_announcement_body("{\"status\":\"error\",\"announcement\":[]}")["ok"]), "error announcement rejected")
+	t.check(not bool(MusicApi.parse_announcement_body("{\"status\":\"success\"}")["ok"]), "announcement without array rejected")
+	t.check(not bool(MusicApi.parse_announcement_body("not json")["ok"]), "malformed announcement body rejected")
 
 
 static func _test_api_key_renewal_and_downloads(t) -> void:
@@ -232,11 +254,17 @@ static func _test_api_key_renewal_and_downloads(t) -> void:
 	t.eq(MusicApi.header_value(transport.json_requests[0]["headers"], "X-Client-Version"), "0.0.2", "greeting sends client version")
 	t.eq(api.current_api_key(), "renewed-key", "renewed key in force")
 	t.eq(str(MusicKeyStore.new(key_path).load_key()), "renewed-key", "renewed key persisted immediately")
+	transport.json_responses.append({"status": 200, "body": "{\"message\":\"Here is your announcement!\",\"announcement\":[{\"text\":\"Welcome\"},{\"image\":\"aGVsbG8=\"}],\"status\":\"success\"}"})
+	var announcement: Dictionary = await api.fetch_announcement()
+	t.check(bool(announcement["ok"]), "announcement after renewal succeeds")
+	t.eq((announcement["entries"] as Array).size(), 2, "announcement rows returned in order")
+	t.eq(str(transport.json_requests[1]["url"]), "http://127.0.0.1:55555/operator/announcement", "announcement endpoint used")
+	t.eq(MusicApi.header_value(transport.json_requests[1]["headers"], "X-Api-key"), "renewed-key", "announcement uses renewed key")
 	transport.json_responses.append({"status": 200, "body": "{\"status\":\"success\",\"freeloot\":[]}"})
 	var manifest: Dictionary = await api.fetch_manifest()
 	t.check(bool(manifest["ok"]), "manifest after renewal succeeds")
-	t.eq(str(transport.json_requests[1]["url"]), "http://127.0.0.1:55555/operator/manifest", "manifest endpoint used")
-	t.eq(MusicApi.header_value(transport.json_requests[1]["headers"], "X-Api-key"), "renewed-key", "later calls use renewed key")
+	t.eq(str(transport.json_requests[2]["url"]), "http://127.0.0.1:55555/operator/manifest", "manifest endpoint used")
+	t.eq(MusicApi.header_value(transport.json_requests[2]["headers"], "X-Api-key"), "renewed-key", "later calls use renewed key")
 
 	# A previously persisted key takes precedence over the compiled-in key.
 	var transport2 := FakeTransport.new()
@@ -388,10 +416,12 @@ static func _test_sync_flow(t) -> void:
 	t.eq(int(outcome["downloaded"]), 3, "three files downloaded")
 	t.eq(int(outcome["removed"]), 1, "obsolete cached track removed")
 	t.eq(client.greeting_calls, 1, "greeting probed before manifest")
+	t.eq(client.announcement_calls, 1, "announcement checked after greeting")
 	t.eq(client.manifest_calls, 1, "manifest fetched once")
 	t.eq(client.downloads, ["aa-first.ogg", "bb-second.ogg", "cc-third.ogg"], "files downloaded smallest first")
 	t.eq(events[0], "greeting", "greeting first event")
-	t.eq(events[1], "manifest", "manifest after greeting")
+	t.eq(events[1], "announcement", "announcement after greeting")
+	t.eq(events[2], "manifest", "manifest after announcement")
 	var first_play_index: int = events.find("play:aa-first")
 	var second_download_index: int = events.find("download:bb-second.ogg")
 	t.check(first_play_index > 0, "first downloaded track starts playing")
@@ -440,6 +470,76 @@ static func _test_sync_flow(t) -> void:
 	t.eq(str(empty_outcome["kind"]), "success", "empty manifest succeeds")
 	t.eq(int(empty_outcome["removed"]), 3, "empty manifest removes all cached tracks")
 	t.eq((audio.playlist_sets[audio.playlist_sets.size() - 1] as Array).size(), 0, "empty manifest sets empty remote playlist")
+	_remove_tree(base)
+	sync.free()
+
+
+static func _test_announcement_flow(t) -> void:
+	var base: String = "user://test_announcement_flow_%d" % OS.get_process_id()
+	_remove_tree(base)
+	var store := SaveStore.new(base + "/save.json")
+	store.load_save()
+	var client := FakeClient.new()
+	var rows: Array = [
+		{"kind": "text", "text": "Welcome"},
+		{"kind": "image", "image": "aGVsbG8="},
+	]
+	client.announcement_result = {"ok": true, "entries": rows}
+	var sync := MusicSync.new()
+	Engine.get_main_loop().root.add_child(sync)
+	sync.setup(store, null, {
+		"cache_dir": base + "/music",
+		"temp_dir": base + "/tmp",
+		"state_path": base + "/sync.json",
+		"key_path": base + "/key.json",
+		"client": client,
+		"network_gate": func() -> bool: return true,
+		"clock": func() -> int: return 1000,
+		"cooldown_seconds": 0.0,
+	})
+	var received: Array = []
+	sync.announcement_received.connect(func(entries: Array) -> void:
+		received.append(entries.duplicate(true))
+	)
+	var outcome: Dictionary = await sync.trigger_now()
+	t.eq(str(outcome["kind"]), "success", "sync with announcement succeeds")
+	t.eq(client.greeting_calls, 1, "greeting runs before announcement")
+	t.eq(client.announcement_calls, 1, "announcement fetched once")
+	t.eq(received.size(), 1, "announcement signal emitted")
+	t.eq((received[0] as Array).size(), 2, "announcement rows forwarded")
+	t.eq(str((received[0] as Array)[0].get("kind", "")), "text", "forwarded row keeps order")
+	t.eq(str((received[0] as Array)[1].get("image", "")), "aGVsbG8=", "forwarded image payload preserved")
+	t.eq(client.events[0], "greeting", "event order greeting")
+	t.eq(client.events[1], "announcement", "event order announcement")
+	t.eq(client.events[2], "manifest", "event order manifest")
+
+	received.clear()
+	client.announcement_result = {"ok": true, "entries": []}
+	await sync.trigger_now()
+	t.eq(received.size(), 0, "empty announcement emits nothing")
+
+	client.announcement_result = {"ok": false, "entries": rows}
+	await sync.trigger_now()
+	t.eq(received.size(), 0, "failed announcement emits nothing")
+
+	sync.announcements_enabled = false
+	var calls_before: int = client.announcement_calls
+	client.announcement_result = {"ok": true, "entries": rows}
+	await sync.trigger_now()
+	t.eq(client.announcement_calls, calls_before, "disabled announcement gate skips request")
+	t.eq(received.size(), 0, "disabled announcement gate emits nothing")
+
+	sync.announcements_enabled = true
+	client.greeting_result = MusicApi.GREETING_UNREACHABLE
+	client.greeting_calls = 0
+	client.announcement_calls = 0
+	client.manifest_calls = 0
+	client.events.clear()
+	await sync.trigger_now()
+	t.eq(client.greeting_calls, 1, "unreachable greeting still attempted")
+	t.eq(client.announcement_calls, 0, "announcement skipped when greeting fails")
+	t.eq(client.manifest_calls, 1, "manifest still attempted after greeting failure")
+	t.eq(received.size(), 0, "failed greeting emits no announcement")
 	_remove_tree(base)
 	sync.free()
 

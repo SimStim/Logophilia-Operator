@@ -12,8 +12,11 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
+const AppIdentity = preload("res://src/app/app_identity.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
+const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
+const StartupSpinner = preload("res://src/presentation/startup_spinner.gd")
 const WindowOverlay = preload("res://src/presentation/window_overlay.gd")
 const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const GameState = preload("res://src/core/game_state.gd")
@@ -35,6 +38,10 @@ var catalog: RefCounted = null
 var progression: RefCounted = null
 var current_view: Control = null
 var level_screen: Control = null
+var announcement_modal: Control = null
+var startup_spinner: Control = null
+var _startup_pending: bool = true
+var _startup_announcement_signal_connected: bool = false
 var active_level_id: String = ""
 var _open_serial: int = 0
 var _theme_poll_elapsed: float = 0.0
@@ -44,12 +51,15 @@ var _level_screen_packed_cache: PackedScene = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_show_startup_spinner()
 	save_store = SaveStore.new(save_path)
 	save_store.load_save()
 	var startup_settings: Dictionary = save_store.get_settings()
 	I18n.apply_language(str(startup_settings.get(I18n.LANGUAGE_SETTING_KEY, I18n.DEFAULT_LANGUAGE)))
 	Fonts.apply_from_settings(startup_settings)
 	Palette.apply_settings(startup_settings)
+	if startup_spinner != null and is_instance_valid(startup_spinner):
+		startup_spinner.queue_redraw()
 	set_process(true)
 	audio_service = AudioService.new()
 	add_child(audio_service)
@@ -67,6 +77,12 @@ func _ready() -> void:
 		if music_network_gate_override.is_valid():
 			sync_options["network_gate"] = music_network_gate_override
 		music_sync.setup(save_store, audio_service, sync_options)
+	if music_sync != null and is_instance_valid(music_sync):
+		if music_sync.has_signal("announcement_checked"):
+			music_sync.announcement_checked.connect(_on_announcement_checked)
+			_startup_announcement_signal_connected = true
+		elif music_sync.has_signal("announcement_received"):
+			music_sync.announcement_received.connect(_on_announcement_received)
 	var initial_settings: Dictionary = save_store.get_settings()
 	audio_service.configure(
 		int(initial_settings.get("soundVolume", AudioSettings.DEFAULT_SOUND_VOLUME)),
@@ -77,10 +93,42 @@ func _ready() -> void:
 	catalog = LevelCatalog.new(pack_id_override)
 	if not catalog.ok:
 		push_error("AppRoot catalog failed: " + str(catalog.errors))
+		_startup_pending = false
+		_remove_startup_spinner()
 		return
 	progression = Progression.new(catalog, save_store)
-	_show_home()
+	if not _startup_announcement_signal_connected:
+		call_deferred("_finish_startup")
 	call_deferred("_warm_up_level_visuals")
+
+
+func _show_startup_spinner() -> void:
+	if startup_spinner != null and is_instance_valid(startup_spinner):
+		return
+	startup_spinner = StartupSpinner.new()
+	add_child(startup_spinner)
+	startup_spinner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(startup_spinner, get_child_count() - 1)
+
+
+func _remove_startup_spinner() -> void:
+	if startup_spinner == null or not is_instance_valid(startup_spinner):
+		startup_spinner = null
+		return
+	startup_spinner.visible = false
+	if startup_spinner.get_parent() == self:
+		remove_child(startup_spinner)
+	startup_spinner.queue_free()
+	startup_spinner = null
+
+
+func _finish_startup() -> void:
+	if not _startup_pending:
+		return
+	_startup_pending = false
+	_remove_startup_spinner()
+	if catalog != null and catalog.ok:
+		_show_home()
 
 
 func _warm_up_level_visuals() -> void:
@@ -113,6 +161,11 @@ func _warm_up_level_visuals() -> void:
 func _process(delta: float) -> void:
 	if save_store == null:
 		return
+	if _announcement_open() and current_view != null and is_instance_valid(current_view):
+		if current_view.has_method("_reset_idle"):
+			current_view._reset_idle()
+		elif current_view.has_method("reset_idle_timer"):
+			current_view.reset_idle_timer()
 	_theme_poll_elapsed += maxf(delta, 0.0)
 	if _theme_poll_elapsed < 0.25:
 		return
@@ -130,6 +183,62 @@ func _clear_current() -> void:
 	level_screen = null
 
 
+func _announcement_open() -> bool:
+	return announcement_modal != null and is_instance_valid(announcement_modal) \
+			and announcement_modal.visible
+
+
+func _apply_announcement_block() -> void:
+	if _announcement_open():
+		move_child(announcement_modal, get_child_count() - 1)
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	var blocked: bool = _announcement_open()
+	current_view.set_meta("operator_modal_open", blocked)
+	current_view.set_process_input(not blocked)
+
+
+func _on_announcement_checked(entries: Array) -> void:
+	if not _startup_pending:
+		return
+	if AppIdentity.is_paid() or entries.is_empty():
+		_finish_startup()
+		return
+	# The spinner has done its job once the announcement check completes; stop
+	# and remove it before the announcement modal appears.
+	_remove_startup_spinner()
+	_show_announcement_modal(entries)
+
+
+func _on_announcement_received(entries: Array) -> void:
+	if AppIdentity.is_paid() or entries.is_empty():
+		return
+	_show_announcement_modal(entries)
+
+
+func _show_announcement_modal(entries: Array) -> void:
+	if announcement_modal == null or not is_instance_valid(announcement_modal):
+		announcement_modal = AnnouncementModal.new()
+		add_child(announcement_modal)
+		announcement_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		announcement_modal.closed.connect(_on_announcement_closed)
+	else:
+		move_child(announcement_modal, get_child_count() - 1)
+	announcement_modal.set_announcement(entries)
+	announcement_modal.visible = true
+	move_child(announcement_modal, get_child_count() - 1)
+	_apply_announcement_block()
+
+
+func _on_announcement_closed() -> void:
+	if announcement_modal != null and is_instance_valid(announcement_modal):
+		announcement_modal.queue_free()
+	announcement_modal = null
+	_apply_announcement_block()
+	if _startup_pending:
+		_finish_startup()
+
+
 func _show_home() -> void:
 	_open_serial += 1
 	_clear_current()
@@ -144,13 +253,17 @@ func _show_home() -> void:
 	view.vault_requested.connect(_show_vault.bind("home"))
 	view.idle_timeout.connect(_show_demo.bind("home"))
 	view.exit_requested.connect(_on_exit_requested)
+	_apply_announcement_block()
 
 
 func _on_exit_requested() -> void:
 	get_tree().quit()
 
 
-func _show_level_select() -> void:
+func _show_level_select(source_level_id: String = "") -> void:
+	var preferred_tier: String = ""
+	if source_level_id != "" and catalog != null and catalog.has_level(source_level_id):
+		preferred_tier = str(catalog.level_entry(source_level_id).get("tier", ""))
 	_open_serial += 1
 	_clear_current()
 	active_level_id = ""
@@ -158,13 +271,14 @@ func _show_level_select() -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, false, save_store, audio_service)
+	view.bind(catalog, progression, false, save_store, audio_service, preferred_tier)
 	view.level_selected.connect(_open_level)
 	view.vault_requested.connect(_show_vault.bind("levels"))
 	view.back_requested.connect(_show_home)
 	view.home_requested.connect(_show_home)
 	view.idle_timeout.connect(_show_demo.bind("levels"))
 	_prefetch_level_screen_scene()
+	_apply_announcement_block()
 
 
 func _prefetch_level_screen_scene() -> void:
@@ -189,6 +303,7 @@ func _show_vault(back_to: String = "home") -> void:
 	view.back_requested.connect(_on_vault_back.bind(back_to))
 	view.home_requested.connect(_show_home)
 	view.idle_timeout.connect(_show_demo.bind(back_to))
+	_apply_announcement_block()
 
 
 func _on_vault_back(back_to: String) -> void:
@@ -238,6 +353,7 @@ func _open_level(level_id: String) -> void:
 			current_view = scene
 			active_level_id = level_id
 			scene.visible = true
+			_apply_announcement_block()
 			if select_view != null and is_instance_valid(select_view) and select_view.get_parent() == self:
 				remove_child(select_view)
 				select_view.queue_free()
@@ -251,6 +367,7 @@ func _open_level(level_id: String) -> void:
 	active_level_id = level_id
 	add_child(scene_sync)
 	scene_sync.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_apply_announcement_block()
 
 
 func _load_level_screen_packed(serial: int) -> PackedScene:
@@ -283,7 +400,7 @@ func _configure_level_screen(scene: Control, level_id: String) -> void:
 	scene.audio_service_override = audio_service
 	scene.run_finished.connect(_on_run_finished.bind(level_id))
 	scene.next_level_requested.connect(_open_level)
-	scene.level_select_requested.connect(_show_level_select)
+	scene.level_select_requested.connect(_show_level_select.bind(level_id))
 	scene.home_requested.connect(_show_home)
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
@@ -294,7 +411,7 @@ func _show_demo(origin: String = "levels") -> void:
 	## Solver-driven attract/auto-play mode triggered by level-select idleness:
 	## plays level-0001 using the exact witness with no save/progress/score
 	## writes; player can exit at any time via Android Back/restart/settings.
-	if catalog == null:
+	if catalog == null or _announcement_open():
 		return
 	_open_serial += 1
 	var demo_id: String = "level-0001"
@@ -322,6 +439,7 @@ func _show_demo(origin: String = "levels") -> void:
 	scene.vault_screen_requested.connect(_show_vault.bind("levels"))
 	scene.level_vaulted.connect(_on_level_vaulted)
 	scene.idle_timeout.connect(_show_demo.bind(origin))
+	_apply_announcement_block()
 
 
 func _on_demo_exit(origin: String) -> void:

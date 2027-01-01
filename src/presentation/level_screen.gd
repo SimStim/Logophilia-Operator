@@ -286,6 +286,10 @@ func build_level_async() -> void:
 	_finish_ready_after_level_load()
 
 
+func reset_idle_timer() -> void:
+	_demo_idle_elapsed = 0.0
+
+
 func _process(delta: float) -> void:
 	if demo_mode:
 		_process_demo_idle(delta)
@@ -524,6 +528,8 @@ func _apply_initial_state_stage(initial: RefCounted) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if bool(get_meta("operator_modal_open", false)):
+			return
 		if not _level_load_ready:
 			return
 		# Godot/Android can deliver the back request more than once per press.

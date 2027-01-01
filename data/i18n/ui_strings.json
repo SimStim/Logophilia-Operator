@@ -44,6 +44,12 @@
       "es": "Cerrar",
       "pt": "Fechar"
     },
+    "announcement.title": {
+      "en": "Announcement",
+      "de": "Ankündigung",
+      "es": "Anuncio",
+      "pt": "Anúncio"
+    },
     "vault.warning": {
       "en": "Entering the Vault will forfeit the current level.",
       "de": "Der Gang in den Tresor gibt das aktuelle Level auf.",

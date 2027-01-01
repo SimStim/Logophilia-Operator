@@ -1,6 +1,7 @@
 extends Node
-## Logophilia API client for the Operator soundtrack endpoints:
-## GET / (greeting + key renewal), GET /operator/manifest, GET /operator/download.
+## Logophilia API client for the Operator endpoints:
+## GET / (greeting + key renewal), GET /operator/manifest,
+## GET /operator/download, GET /operator/announcement.
 ## Every request carries the X-Client marker, X-Client-Version and the current
 ## API key. Greeting responses are always checked for "usha" and a renewed key
 ## is persisted immediately. Keys are never logged.
@@ -15,6 +16,7 @@ const GREETING_UNREACHABLE: String = "unreachable"
 
 const MANIFEST_PATH: String = "/operator/manifest"
 const DOWNLOAD_PATH: String = "/operator/download"
+const ANNOUNCEMENT_PATH: String = "/operator/announcement"
 
 var base_url: String = MusicConfig.DEFAULT_BASE_URL
 var key_store: RefCounted = null
@@ -158,6 +160,41 @@ static func parse_manifest_body(body: String) -> Dictionary:
 	return {"ok": true, "entries": out, "error": ""}
 
 
+static func parse_announcement_body(body: String) -> Dictionary:
+	var parsed: Variant = _parse_json_silent(body)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "entries": [], "error": "Announcement body is not a valid JSON document"}
+	var raw: Dictionary = parsed
+	var status_v: Variant = raw.get("status", null)
+	if typeof(status_v) != TYPE_STRING or str(status_v) != "success":
+		var shown: String = "missing" if status_v == null else "\"%s\"" % str(status_v)
+		return {
+			"ok": false,
+			"entries": [],
+			"error": "Announcement status is %s; valid only with \"success\"" % shown,
+		}
+	var list_v: Variant = raw.get("announcement", null)
+	if typeof(list_v) != TYPE_ARRAY:
+		return {"ok": false, "entries": [], "error": "Announcement has no announcement array"}
+	var out: Array = []
+	for item in list_v:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = item
+		var text_v: Variant = entry.get("text", null)
+		if typeof(text_v) == TYPE_STRING:
+			var text: String = str(text_v)
+			if text.strip_edges() != "":
+				out.append({"kind": "text", "text": text})
+			continue
+		var image_v: Variant = entry.get("image", null)
+		if typeof(image_v) == TYPE_STRING:
+			var image: String = str(image_v)
+			if image.strip_edges() != "":
+				out.append({"kind": "image", "image": image})
+	return {"ok": true, "entries": out, "error": ""}
+
+
 static func header_value(headers: PackedStringArray, name: String) -> String:
 	var wanted: String = name.to_lower()
 	for raw in headers:
@@ -245,6 +282,35 @@ func fetch_manifest() -> Dictionary:
 	var parsed: Dictionary = parse_manifest_body(str(response.get("body", "")))
 	if not bool(parsed.get("ok", false)):
 		return _error_result("manifest", status, str(parsed.get("error", "Manifest invalid")))
+	return {
+		"ok": true,
+		"entries": parsed.get("entries", []),
+		"error_kind": "",
+		"message": "",
+		"http_code": status,
+	}
+
+
+func fetch_announcement() -> Dictionary:
+	if transport == null:
+		return _error_result("transport", 0, "Network request failed (no transport)")
+	var response: Dictionary = await transport.get_json(_url(ANNOUNCEMENT_PATH), _headers())
+	if not bool(response.get("transport_ok", false)):
+		var err_detail: String = str(response.get("error", ""))
+		var msg: String = "Network request failed" if err_detail == "" else "Network request failed (%s)" % err_detail
+		return _error_result("transport", 0, msg)
+	var status: int = int(response.get("status", 0))
+	if status < 200 or status >= 300:
+		var detail: String = server_detail(str(response.get("body", "")))
+		var message: String = "HTTP %d" % status
+		if detail != "":
+			message += ": " + detail
+		if status == 401 or status == 403:
+			return _error_result("auth", status, message)
+		return _error_result("server", status, message)
+	var parsed: Dictionary = parse_announcement_body(str(response.get("body", "")))
+	if not bool(parsed.get("ok", false)):
+		return _error_result("announcement", status, str(parsed.get("error", "Announcement invalid")))
 	return {
 		"ok": true,
 		"entries": parsed.get("entries", []),
