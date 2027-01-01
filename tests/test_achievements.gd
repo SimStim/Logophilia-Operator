@@ -5,6 +5,20 @@ const AchievementDefs = preload("res://src/app/achievement_defs.gd")
 const AchievementService = preload("res://src/app/achievement_service.gd")
 const SaveStore = preload("res://src/app/save_store.gd")
 const I18n = preload("res://src/app/i18n.gd")
+const PlayGamesAchievementBackend = preload("res://src/app/play_games_achievement_backend.gd")
+
+
+class FakePlayGamesPlugin extends RefCounted:
+	signal userAuthenticated(is_authenticated: bool)
+
+	var unlocked_ids: Array[String] = []
+	var sign_in_calls: int = 0
+
+	func signIn() -> void:
+		sign_in_calls += 1
+
+	func unlockAchievement(achievement_id: String) -> void:
+		unlocked_ids.append(achievement_id)
 
 
 class FakeCatalog extends RefCounted:
@@ -114,6 +128,7 @@ static func run(t) -> void:
 	_test_free_flow(t)
 	_test_paid_flow(t)
 	_test_backfill(t)
+	_test_play_games_backend(t)
 
 
 static func _test_catalog(t) -> void:
@@ -364,3 +379,33 @@ static func _test_backfill(t) -> void:
 	t.check(service.is_unlocked("ach_old_school"), "backfill Old School from saved theme/flag")
 	t.check(not service.is_unlocked("ach_both_eras"), "backfill Older School waits for zx")
 	_cleanup(path)
+
+
+static func _test_play_games_backend(t) -> void:
+	var backend = PlayGamesAchievementBackend.new()
+	t.eq(backend.ids.size(), AchievementDefs.CATALOG.size(), "Play Games ID map covers the catalog")
+	var ids_match: bool = true
+	for key in AchievementDefs.CATALOG.keys():
+		if str(backend.ids.get(str(key), "")) == "":
+			ids_match = false
+			break
+	t.check(ids_match, "every catalog key has a Play Games achievement ID")
+
+	backend.unlock("ach_meet_frank")
+	t.check(not backend.authenticated, "backend starts unauthenticated")
+	var plugin := FakePlayGamesPlugin.new()
+	backend._attach_plugin(plugin)
+	t.eq(plugin.sign_in_calls, 1, "attaching plugin requests Play Games sign-in")
+	# Unlocks before sign-in completes are queued, not sent yet.
+	backend.unlock("ach_meet_frank")
+	backend.unlock("ach_smartass")
+	t.eq(plugin.unlocked_ids.size(), 0, "unlocks wait for authentication")
+	plugin.userAuthenticated.emit(false)
+	t.eq(plugin.unlocked_ids.size(), 0, "failed sign-in keeps unlocks queued")
+	plugin.userAuthenticated.emit(true)
+	t.eq(plugin.unlocked_ids.size(), 2, "successful sign-in flushes queued unlocks")
+	t.check(plugin.unlocked_ids.has(str(backend.ids["ach_meet_frank"])), "queued Meet Frank mapped to Play Games ID")
+	t.check(plugin.unlocked_ids.has(str(backend.ids["ach_smartass"])), "queued Smartass mapped to Play Games ID")
+	backend.unlock("ach_meet_frank")
+	t.eq(plugin.unlocked_ids.size(), 3, "unlocks after sign-in sent immediately")
+	t.eq(plugin.unlocked_ids[2], str(backend.ids["ach_meet_frank"]), "immediate unlock uses mapped ID")

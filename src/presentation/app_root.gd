@@ -13,6 +13,7 @@ const I18n = preload("res://src/app/i18n.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const AchievementService = preload("res://src/app/achievement_service.gd")
+const PlayGamesAchievementBackend = preload("res://src/app/play_games_achievement_backend.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
@@ -100,11 +101,17 @@ func _ready() -> void:
 		_remove_startup_spinner()
 		return
 	progression = Progression.new(catalog, save_store)
-	achievement_service = AchievementService.new(save_store, catalog, progression, achievement_backend_override)
+	var achievement_backend: RefCounted = achievement_backend_override
+	if achievement_backend == null:
+		var play_games_backend := PlayGamesAchievementBackend.new()
+		play_games_backend.initialize(get_tree())
+		achievement_backend = play_games_backend
+	achievement_service = AchievementService.new(save_store, catalog, progression, achievement_backend)
 	if music_sync != null and music_sync.has_signal("track_downloaded"):
 		if not music_sync.is_connected("track_downloaded", Callable(self, "_on_track_downloaded")):
 			music_sync.connect("track_downloaded", Callable(self, "_on_track_downloaded"))
 	achievement_service.backfill()
+	achievement_service.sync_to_backend()
 	if not _startup_announcement_signal_connected:
 		call_deferred("_finish_startup")
 	call_deferred("_warm_up_level_visuals")

@@ -2,7 +2,7 @@ extends RefCounted
 ## App-layer achievement trigger/evaluation service.
 ## Presentation emits high-level events; this service updates local progress
 ## flags, evaluates catalog/progression conditions, unlocks locally and forwards
-## unlocks to an injected platform backend (Play Games adapter later).
+## unlocks to an injected platform backend (Play Games adapter).
 
 const AchievementDefs = preload("res://src/app/achievement_defs.gd")
 const ExternalLinks = preload("res://src/app/external_links.gd")

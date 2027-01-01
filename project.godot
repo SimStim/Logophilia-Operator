@@ -16,6 +16,14 @@ boot_splash/bg_color=Color(0.12549, 0.196078, 0.305882, 1)
 boot_splash/show_image=false
 boot_splash/minimum_display_time=0
 
+[autoload]
+
+GodotPlayGameServices="*res://addons/GodotPlayGameServices/scripts/autoloads/godot_play_game_services.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotPlayGameServices/plugin.cfg")
+
 [display]
 
 window/size/viewport_width=720
