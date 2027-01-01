@@ -1,6 +1,6 @@
 # AGENT.md — Operator developer reference
 
-Project documentation: `README.md`, `docs/GAME_RULES.md`, `docs/LEVEL_FORMAT.md`, `docs/ARCHITECTURE.md`, `docs/ASSET_HANDOFF.md`, `docs/MEASUREMENTS.md`.
+Project documentation: `README.md`, `docs/GAME_RULES.md`, `docs/LEVEL_FORMAT.md`, `docs/ACHIEVEMENTS.md`, `docs/LEADERBOARDS.md`, `docs/ARCHITECTURE.md`, `docs/ASSET_HANDOFF.md`, `docs/MEASUREMENTS.md`.
 
 ## What this project is
 

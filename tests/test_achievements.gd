@@ -5,7 +5,7 @@ const AchievementDefs = preload("res://src/app/achievement_defs.gd")
 const AchievementService = preload("res://src/app/achievement_service.gd")
 const SaveStore = preload("res://src/app/save_store.gd")
 const I18n = preload("res://src/app/i18n.gd")
-const PlayGamesAchievementBackend = preload("res://src/app/play_games_achievement_backend.gd")
+const PlayGamesBackend = preload("res://src/app/play_games_backend.gd")
 
 
 class FakePlayGamesPlugin extends RefCounted:
@@ -382,11 +382,11 @@ static func _test_backfill(t) -> void:
 
 
 static func _test_play_games_backend(t) -> void:
-	var backend = PlayGamesAchievementBackend.new()
-	t.eq(backend.ids.size(), AchievementDefs.CATALOG.size(), "Play Games ID map covers the catalog")
+	var backend = PlayGamesBackend.new()
+	t.eq(backend.achievement_ids.size(), AchievementDefs.CATALOG.size(), "Play Games ID map covers the catalog")
 	var ids_match: bool = true
 	for key in AchievementDefs.CATALOG.keys():
-		if str(backend.ids.get(str(key), "")) == "":
+		if str(backend.achievement_ids.get(str(key), "")) == "":
 			ids_match = false
 			break
 	t.check(ids_match, "every catalog key has a Play Games achievement ID")
@@ -404,8 +404,8 @@ static func _test_play_games_backend(t) -> void:
 	t.eq(plugin.unlocked_ids.size(), 0, "failed sign-in keeps unlocks queued")
 	plugin.userAuthenticated.emit(true)
 	t.eq(plugin.unlocked_ids.size(), 2, "successful sign-in flushes queued unlocks")
-	t.check(plugin.unlocked_ids.has(str(backend.ids["ach_meet_frank"])), "queued Meet Frank mapped to Play Games ID")
-	t.check(plugin.unlocked_ids.has(str(backend.ids["ach_smartass"])), "queued Smartass mapped to Play Games ID")
+	t.check(plugin.unlocked_ids.has(str(backend.achievement_ids["ach_meet_frank"])), "queued Meet Frank mapped to Play Games ID")
+	t.check(plugin.unlocked_ids.has(str(backend.achievement_ids["ach_smartass"])), "queued Smartass mapped to Play Games ID")
 	backend.unlock("ach_meet_frank")
 	t.eq(plugin.unlocked_ids.size(), 3, "unlocks after sign-in sent immediately")
-	t.eq(plugin.unlocked_ids[2], str(backend.ids["ach_meet_frank"]), "immediate unlock uses mapped ID")
+	t.eq(plugin.unlocked_ids[2], str(backend.achievement_ids["ach_meet_frank"]), "immediate unlock uses mapped ID")

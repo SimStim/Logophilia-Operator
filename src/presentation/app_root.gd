@@ -13,7 +13,8 @@ const I18n = preload("res://src/app/i18n.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
 const AchievementService = preload("res://src/app/achievement_service.gd")
-const PlayGamesAchievementBackend = preload("res://src/app/play_games_achievement_backend.gd")
+const LeaderboardService = preload("res://src/app/leaderboard_service.gd")
+const PlayGamesBackend = preload("res://src/app/play_games_backend.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
@@ -39,7 +40,9 @@ var music_sync: Node = null
 var catalog: RefCounted = null
 var progression: RefCounted = null
 var achievement_backend_override: RefCounted = null
+var leaderboard_backend_override: RefCounted = null
 var achievement_service: RefCounted = null
+var leaderboard_service: RefCounted = null
 var current_view: Control = null
 var level_screen: Control = null
 var announcement_modal: Control = null
@@ -101,17 +104,22 @@ func _ready() -> void:
 		_remove_startup_spinner()
 		return
 	progression = Progression.new(catalog, save_store)
-	var achievement_backend: RefCounted = achievement_backend_override
-	if achievement_backend == null:
-		var play_games_backend := PlayGamesAchievementBackend.new()
+	var achievements_backend: RefCounted = achievement_backend_override
+	if achievements_backend == null:
+		var play_games_backend := PlayGamesBackend.new()
 		play_games_backend.initialize(get_tree())
-		achievement_backend = play_games_backend
-	achievement_service = AchievementService.new(save_store, catalog, progression, achievement_backend)
+		achievements_backend = play_games_backend
+	var leaderboards_backend: RefCounted = leaderboard_backend_override
+	if leaderboards_backend == null:
+		leaderboards_backend = achievements_backend
+	achievement_service = AchievementService.new(save_store, catalog, progression, achievements_backend)
+	leaderboard_service = LeaderboardService.new(catalog, progression, leaderboards_backend)
 	if music_sync != null and music_sync.has_signal("track_downloaded"):
 		if not music_sync.is_connected("track_downloaded", Callable(self, "_on_track_downloaded")):
 			music_sync.connect("track_downloaded", Callable(self, "_on_track_downloaded"))
 	achievement_service.backfill()
 	achievement_service.sync_to_backend()
+	leaderboard_service.sync_to_backend()
 	if not _startup_announcement_signal_connected:
 		call_deferred("_finish_startup")
 	call_deferred("_warm_up_level_visuals")
@@ -480,6 +488,8 @@ func _on_run_finished(outcome: int, level_id: String) -> void:
 	if level_screen == null or not is_instance_valid(level_screen):
 		return
 	if outcome == GameState.OUTCOME_WIN:
+		if leaderboard_service != null and not level_screen.demo_mode:
+			leaderboard_service.on_level_won(level_id)
 		var next_entry: Dictionary = progression.next_after(level_id)
 		level_screen.set_next_level(str(next_entry["id"]) if not next_entry.is_empty() else "")
 
