@@ -416,18 +416,18 @@ func _about_close_center() -> Vector2:
 	return Vector2(panel.get_center().x, panel.position.y + panel.size.y * 0.90)
 
 
-func _about_other_licenses_center() -> Vector2:
+func _about_godot_license_center() -> Vector2:
 	## Stacked vertically above Close with a clear gap between the buttons.
 	var close_c: Vector2 = _about_close_center()
 	var step: float = _about_button_half_h() * 2.0 + _about_button_gap()
 	return Vector2(close_c.x, close_c.y - step)
 
 
-func _about_godot_license_center() -> Vector2:
-	## Stacked vertically above Other Licenses with a clear gap.
-	var other_c: Vector2 = _about_other_licenses_center()
+func _about_other_licenses_center() -> Vector2:
+	## Credits sit above Godot License with a clear gap.
+	var godot_c: Vector2 = _about_godot_license_center()
 	var step: float = _about_button_half_h() * 2.0 + _about_button_gap()
-	return Vector2(other_c.x, other_c.y - step)
+	return Vector2(godot_c.x, godot_c.y - step)
 
 
 func _about_other_licenses_rect() -> Rect2:
@@ -1445,30 +1445,46 @@ func _draw_about() -> void:
 	_draw_box(panel, Palette.PANEL, Palette.WHITE, 20, 3)
 	var title_area := Rect2(panel.position.x, panel.position.y, panel.size.x, panel.size.y)
 	var content_w: float = panel.size.x * 0.52
-	var portrait_h: float = content_w * (4.0 / 3.0)
 	var godot_h: float = content_w * 0.50
 	var title_font: int = Fonts.scaled(34)
 	var title_h: float = float(title_font) * 1.15
 	var body_h: float = float(Fonts.body_size()) * 1.15
-	var total_h: float = portrait_h + 10.0 + title_h + body_h + body_h + 8.0 + godot_h
 	var button_half_h: float = _about_button_half_h()
 	var area_top: float = panel.position.y + panel.size.y * 0.035
-	var area_bottom: float = _about_godot_license_center().y - button_half_h - panel.size.y * 0.02
+	var area_bottom: float = _about_other_licenses_center().y - button_half_h - panel.size.y * 0.02
+	# Title, version line, an empty line before "Made with Godot" and the icon.
+	var fixed_h: float = 10.0 + title_h + body_h * 3.0 + 8.0 + godot_h
+	var portrait_h: float = minf(content_w * (4.0 / 3.0), maxf(80.0, area_bottom - area_top - fixed_h))
+	var portrait_w: float = minf(content_w, portrait_h * 0.75)
+	var total_h: float = portrait_h + fixed_h
 	var cursor_y: float = area_top + maxf(0.0, (area_bottom - area_top - total_h) * 0.5)
-	var portrait_rect := Rect2(panel.get_center().x - content_w * 0.5, cursor_y, content_w, portrait_h)
+	var portrait_rect := Rect2(panel.get_center().x - portrait_w * 0.5, cursor_y, portrait_w, portrait_h)
 	AssetArt.draw_fit(self, AssetArt.FRANK_PORTRAIT, portrait_rect)
 	cursor_y += portrait_h + 10.0
 	var app_name: String = AppIdentity.full_name()
 	var fitted_title_font: int = Fonts.fit_size(Fonts.heading(), app_name, title_font, panel.size.x * 0.88, 18)
 	_draw_centered_panel_text(app_name, title_area, cursor_y + title_h * 0.78, fitted_title_font)
-	cursor_y += title_h + body_h
+	cursor_y += title_h
+	var version_text: String = _about_version_text()
+	var version_font_size: int = Fonts.fit_size(Fonts.body(), version_text, Fonts.body_size(), panel.size.x * 0.88, 14)
+	var body_font: Font = Fonts.body()
+	if body_font != null:
+		draw_string(body_font, Vector2(title_area.position.x, cursor_y + body_h * 0.78),
+			version_text, HORIZONTAL_ALIGNMENT_CENTER, title_area.size.x, version_font_size, Palette.ACCENT)
+	cursor_y += body_h
+	# Leave one empty line between the version and "Made with Godot".
+	cursor_y += body_h
 	_draw_centered_panel_text(I18n.t(UiText.MADE_WITH_GODOT), title_area, cursor_y + body_h * 0.78, Fonts.body_size(), false)
 	cursor_y += body_h + 8.0
 	var godot_rect := Rect2(panel.get_center().x - godot_h * 0.5, cursor_y, godot_h, godot_h)
 	AssetArt.draw_fit(self, AssetArt.GODOT_ICON, godot_rect)
-	_draw_text_button(_about_godot_license_rect(), I18n.t(UiText.GODOT_LICENSE))
 	_draw_text_button(_about_other_licenses_rect(), I18n.t(UiText.OTHER_LICENSES))
+	_draw_text_button(_about_godot_license_rect(), I18n.t(UiText.GODOT_LICENSE))
 	_draw_text_button(_about_close_rect(), I18n.t(UiText.COMMON_CLOSE))
+
+
+func _about_version_text() -> String:
+	return I18n.t(UiText.ABOUT_VERSION) % AppIdentity.version()
 
 
 func _draw_language() -> void:

@@ -212,6 +212,12 @@
       "es": "Hecho con Godot",
       "pt": "Feito com Godot"
     },
+    "about.version": {
+      "en": "Version %s",
+      "de": "Version %s",
+      "es": "Versión %s",
+      "pt": "Versão %s"
+    },
     "language.title": {
       "en": "Language",
       "de": "Sprache",
@@ -427,18 +433,6 @@
       "de": "Erfolge",
       "es": "Logros",
       "pt": "Conquistas"
-    },
-    "achievements.earned": {
-      "en": "Unlocked",
-      "de": "Freigeschaltet",
-      "es": "Desbloqueados",
-      "pt": "Desbloqueadas"
-    },
-    "achievements.locked": {
-      "en": "Locked",
-      "de": "Gesperrt",
-      "es": "Bloqueados",
-      "pt": "Bloqueadas"
     },
     "settings.auto_resolve": {
       "en": "Auto-Resolve",

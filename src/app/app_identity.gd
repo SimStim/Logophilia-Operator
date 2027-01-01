@@ -10,6 +10,8 @@ const FULL_NAME_FREE: String = "Logophilia Operator"
 const FULL_NAME_PAID: String = "Logophilia Operator Galore"
 const SHORT_NAME_FREE: String = "Operator"
 const SHORT_NAME_PAID: String = "Operator Galore"
+const VERSION_SETTING: String = "application/config/version"
+const VERSION_FALLBACK: String = "0.0.0"
 
 
 static func is_paid() -> bool:
@@ -30,3 +32,8 @@ static func full_name() -> String:
 
 static func short_name() -> String:
 	return short_name_for(is_paid())
+
+
+static func version() -> String:
+	var configured: String = str(ProjectSettings.get_setting(VERSION_SETTING, "")).strip_edges()
+	return configured if configured != "" else VERSION_FALLBACK
