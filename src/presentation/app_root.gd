@@ -12,6 +12,7 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const LevelCatalog = preload("res://src/app/level_catalog.gd")
 const Progression = preload("res://src/app/progression.gd")
+const AchievementService = preload("res://src/app/achievement_service.gd")
 const AppIdentity = preload("res://src/app/app_identity.gd")
 const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
@@ -36,6 +37,8 @@ var audio_service: Node = null
 var music_sync: Node = null
 var catalog: RefCounted = null
 var progression: RefCounted = null
+var achievement_backend_override: RefCounted = null
+var achievement_service: RefCounted = null
 var current_view: Control = null
 var level_screen: Control = null
 var announcement_modal: Control = null
@@ -97,6 +100,11 @@ func _ready() -> void:
 		_remove_startup_spinner()
 		return
 	progression = Progression.new(catalog, save_store)
+	achievement_service = AchievementService.new(save_store, catalog, progression, achievement_backend_override)
+	if music_sync != null and music_sync.has_signal("track_downloaded"):
+		if not music_sync.is_connected("track_downloaded", Callable(self, "_on_track_downloaded")):
+			music_sync.connect("track_downloaded", Callable(self, "_on_track_downloaded"))
+	achievement_service.backfill()
 	if not _startup_announcement_signal_connected:
 		call_deferred("_finish_startup")
 	call_deferred("_warm_up_level_visuals")
@@ -174,6 +182,11 @@ func _process(delta: float) -> void:
 		Palette.redraw_tree(self)
 
 
+func _on_track_downloaded(file_name: String) -> void:
+	if achievement_service != null:
+		achievement_service.on_track_downloaded(file_name)
+
+
 func _clear_current() -> void:
 	if current_view != null and is_instance_valid(current_view):
 		if current_view.get_parent() == self:
@@ -224,6 +237,8 @@ func _show_announcement_modal(entries: Array) -> void:
 		announcement_modal.closed.connect(_on_announcement_closed)
 	else:
 		move_child(announcement_modal, get_child_count() - 1)
+	if achievement_service != null:
+		announcement_modal.link_observer = Callable(achievement_service, "on_external_link")
 	announcement_modal.set_announcement(entries)
 	announcement_modal.visible = true
 	move_child(announcement_modal, get_child_count() - 1)
@@ -247,13 +262,15 @@ func _show_home() -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, false, save_store, audio_service)
+	view.bind(catalog, progression, false, save_store, audio_service, "", achievement_service)
 	view.play_requested.connect(_show_level_select)
 	view.levels_requested.connect(_show_level_select)
 	view.vault_requested.connect(_show_vault.bind("home"))
 	view.idle_timeout.connect(_show_demo.bind("home"))
 	view.exit_requested.connect(_on_exit_requested)
 	_apply_announcement_block()
+	if achievement_service != null:
+		achievement_service.on_home_shown()
 
 
 func _on_exit_requested() -> void:
@@ -271,7 +288,7 @@ func _show_level_select(source_level_id: String = "") -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, false, save_store, audio_service, preferred_tier)
+	view.bind(catalog, progression, false, save_store, audio_service, preferred_tier, achievement_service)
 	view.level_selected.connect(_open_level)
 	view.vault_requested.connect(_show_vault.bind("levels"))
 	view.back_requested.connect(_show_home)
@@ -297,7 +314,7 @@ func _show_vault(back_to: String = "home") -> void:
 	current_view = view
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.bind(catalog, progression, true, save_store, audio_service)
+	view.bind(catalog, progression, true, save_store, audio_service, "", achievement_service)
 	view.level_selected.connect(_open_level)
 	view.levels_requested.connect(_show_level_select)
 	view.back_requested.connect(_on_vault_back.bind(back_to))
@@ -398,6 +415,7 @@ func _configure_level_screen(scene: Control, level_id: String) -> void:
 	scene.save_store_override = save_store
 	scene.progression_override = progression
 	scene.audio_service_override = audio_service
+	scene.achievement_service_override = achievement_service
 	scene.run_finished.connect(_on_run_finished.bind(level_id))
 	scene.next_level_requested.connect(_open_level)
 	scene.level_select_requested.connect(_show_level_select.bind(level_id))

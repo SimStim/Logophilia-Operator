@@ -90,6 +90,7 @@ foreach ($files as $path) {
         'text' => $text,
         'oldId' => $oldId,
         'oldTier' => $oldTier,
+        'contentHash' => (string)($data['contentHash'] ?? ''),
         'baseScore' => base_score($metrics),
         'reachable' => (int)($metrics['reachableStates'] ?? 0),
         'losing' => (int)($metrics['losingStates'] ?? 0),
@@ -260,5 +261,28 @@ foreach ($packPaths as $packPath) {
     }
     file_put_contents($packPath, pretty_json_2($pack));
 }
+
+// Achievement set marker: canonical free-edition level hashes, shipped in
+// both editions so Galore can evaluate the Free Completionist achievement
+// without exposing free level data in the paid build.
+$achievementSetsDir = $root . '/data/achievement_sets';
+if (!is_dir($achievementSetsDir) && !mkdir($achievementSetsDir, 0775, true) && !is_dir($achievementSetsDir)) {
+    fwrite(STDERR, "Failed creating achievement sets directory $achievementSetsDir\n");
+    exit(1);
+}
+$freeSetEntries = [];
+foreach ($levels as $level) {
+    if ($level['isFree']) {
+        $freeSetEntries[] = [
+            'id' => $level['newId'],
+            'contentHash' => $level['contentHash'],
+        ];
+    }
+}
+$freeSetPath = $achievementSetsDir . '/free_levels.json';
+file_put_contents($freeSetPath, pretty_json_2([
+    'schemaVersion' => 1,
+    'levels' => $freeSetEntries,
+]));
 
 echo "Indexed $n level(s): paid=$n free=$freeCount (stride {$freeStride}). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";

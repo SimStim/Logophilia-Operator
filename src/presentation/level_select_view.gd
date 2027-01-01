@@ -16,6 +16,7 @@ const FlagArt = preload("res://src/presentation/flag_art.gd")
 const AssetArt = preload("res://src/presentation/asset_art.gd")
 const IconArt = preload("res://src/themes/icons.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
+const ExternalLinks = preload("res://src/app/external_links.gd")
 
 const AUTO_PLAY_IDLE_SECONDS: float = 15.0
 const LOADING_SPINNER_SPEED: float = TAU * 1.4
@@ -33,6 +34,7 @@ var catalog: RefCounted = null
 var progression: RefCounted = null
 var save_store: RefCounted = null
 var audio_service: Node = null
+var achievement_service: RefCounted = null
 var vault_mode: bool = false
 var settings_open: bool = false
 var _about_returns_to_settings: bool = false
@@ -65,13 +67,15 @@ func _ready() -> void:
 	settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	settings_overlay.visible = false
 	settings_overlay.set_mode(UI.SETTINGS)
+	settings_overlay.about_license_read_to_end.connect(_on_about_license_read_to_end)
 
 
-func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null, p_audio_service: Node = null, p_preferred_tier: String = "") -> void:
+func bind(p_catalog: RefCounted, p_progression: RefCounted, p_vault_mode: bool = false, p_save_store: RefCounted = null, p_audio_service: Node = null, p_preferred_tier: String = "", p_achievement_service: RefCounted = null) -> void:
 	catalog = p_catalog
 	progression = p_progression
 	save_store = p_save_store
 	audio_service = p_audio_service
+	achievement_service = p_achievement_service
 	if save_store != null:
 		var settings: Dictionary = save_store.get_settings()
 		I18n.apply_language(str(settings.get(I18n.LANGUAGE_SETTING_KEY, I18n.DEFAULT_LANGUAGE)))
@@ -254,6 +258,8 @@ func _set_volume_setting(key: String, percent: int) -> void:
 			audio_service.set_sound_volume(percent)
 		else:
 			audio_service.set_music_volume(percent)
+	if volume_key == "soundVolume" and percent == 0 and achievement_service != null:
+		achievement_service.on_sfx_muted()
 	_reset_idle()
 	_sync_settings_overlay()
 	queue_redraw()
@@ -266,6 +272,8 @@ func _set_theme_setting(theme_id: String) -> void:
 		return
 	if not save_store.set_setting("theme", theme_id):
 		return
+	if achievement_service != null:
+		achievement_service.on_theme_selected(theme_id)
 	_reset_idle()
 	_sync_settings_overlay()
 	Palette.apply_settings(save_store.get_settings())
@@ -288,10 +296,13 @@ func _open_language_modal() -> void:
 func _set_language(language_id: String) -> void:
 	if not I18n.is_supported_language(language_id):
 		return
+	var previous_language: String = I18n.current_language()
 	if save_store != null:
 		if not save_store.set_setting(I18n.LANGUAGE_SETTING_KEY, language_id):
 			return
 	I18n.apply_language(language_id)
+	if achievement_service != null and previous_language != language_id:
+		achievement_service.on_language_changed(previous_language, language_id)
 	_reset_idle()
 	_close_settings()
 	if is_inside_tree():
@@ -694,9 +705,15 @@ func _open_about_license_link_at(pos: Vector2) -> bool:
 	var url: String = settings_overlay.license_link_at(pos)
 	if url == "":
 		return false
-	if url.begins_with("https://") or url.begins_with("http://"):
-		OS.shell_open(url)
+	var observer: Callable = Callable(achievement_service, "on_external_link") if achievement_service != null else Callable()
+	if ExternalLinks.is_http_url(url):
+		ExternalLinks.open(url, "license", observer)
 	return true
+
+
+func _on_about_license_read_to_end(kind: String) -> void:
+	if achievement_service != null:
+		achievement_service.on_license_read_to_end(kind)
 
 
 func _handle_about_license_input(event: InputEvent) -> bool:

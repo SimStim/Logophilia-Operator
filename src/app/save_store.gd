@@ -80,6 +80,7 @@ func _clean_data() -> Dictionary:
 		},
 		"levels": {},
 		"musicPlayCounts": {},
+		"achievementFlags": {},
 	}
 
 
@@ -166,6 +167,9 @@ func _migrate(raw: Dictionary) -> Dictionary:
 			var raw_count: Variant = music_counts_in[raw_track_id]
 			if _is_integral(raw_count):
 				out["musicPlayCounts"][str(raw_track_id)] = max(0, int(raw_count))
+	var raw_achievement_flags: Variant = raw.get("achievementFlags", {})
+	if typeof(raw_achievement_flags) == TYPE_DICTIONARY:
+		out["achievementFlags"] = _normalise_json_value((raw_achievement_flags as Dictionary).duplicate(true))
 	return out
 
 
@@ -331,6 +335,26 @@ func reset_music_play_counts() -> void:
 	ensure_loaded()
 	data["musicPlayCounts"] = {}
 	save()
+
+
+func get_achievement_flags() -> Dictionary:
+	ensure_loaded()
+	var raw: Variant = data.get("achievementFlags", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		return (raw as Dictionary).duplicate(true)
+	return {}
+
+
+func set_achievement_flags(flags: Dictionary) -> bool:
+	ensure_loaded()
+	var normalized: Variant = _normalise_json_value(flags.duplicate(true))
+	if typeof(normalized) != TYPE_DICTIONARY:
+		return false
+	var current: Variant = data.get("achievementFlags", {})
+	if typeof(current) == TYPE_DICTIONARY and current == normalized:
+		return true
+	data["achievementFlags"] = normalized
+	return save()
 
 
 func get_level(level_hash: String) -> Dictionary:

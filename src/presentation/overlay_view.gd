@@ -28,6 +28,8 @@ const THEME_TEXT_KEYS: Dictionary = {
 const LICENSE_KIND_GODOT: String = "godot"
 const LICENSE_KIND_OTHER: String = "other"
 
+signal about_license_read_to_end(kind: String)
+
 var mode: String = UI.READY
 var elapsed_ms: int = 0
 var placeholder_score: int = 0
@@ -48,6 +50,7 @@ var frank_quip: String = ""
 var about_license_open: bool = false
 var about_license_kind: String = LICENSE_KIND_OTHER
 var _about_license_scroll: float = 0.0
+var _about_license_read_emitted: bool = false
 var vault_count: int = 0
 var frank_progress: float = 0.0:
 	set(value):
@@ -75,6 +78,7 @@ func set_mode(new_mode: String) -> void:
 	about_license_open = false
 	about_license_kind = LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
+	_about_license_read_emitted = false
 	queue_redraw()
 
 
@@ -502,12 +506,15 @@ func open_about_license(kind: String = LICENSE_KIND_OTHER) -> void:
 	about_license_open = true
 	about_license_kind = kind if kind == LICENSE_KIND_GODOT else LICENSE_KIND_OTHER
 	_about_license_scroll = 0.0
+	_about_license_read_emitted = false
 	queue_redraw()
+	_mark_about_license_read_if_at_end()
 
 
 func close_about_license() -> void:
 	about_license_open = false
 	_about_license_scroll = 0.0
+	_about_license_read_emitted = false
 	queue_redraw()
 
 
@@ -660,6 +667,15 @@ func scroll_about_license(delta_px: float) -> void:
 		return
 	_about_license_scroll = clampf(_about_license_scroll + delta_px, 0.0, _about_license_max_scroll())
 	queue_redraw()
+	_mark_about_license_read_if_at_end()
+
+
+func _mark_about_license_read_if_at_end() -> void:
+	if not about_license_open or _about_license_read_emitted:
+		return
+	if _about_license_scroll >= _about_license_max_scroll() - 0.5:
+		_about_license_read_emitted = true
+		about_license_read_to_end.emit(about_license_kind)
 
 
 func _fail_panel_rect() -> Rect2:

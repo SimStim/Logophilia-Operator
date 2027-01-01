@@ -8,6 +8,7 @@ const Fonts = preload("res://src/themes/fonts.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const I18n = preload("res://src/app/i18n.gd")
 const UiText = preload("res://src/app/ui_text.gd")
+const ExternalLinks = preload("res://src/app/external_links.gd")
 
 signal closed
 
@@ -22,6 +23,7 @@ var _pointer_start_scroll: float = 0.0
 var _scroll_clip: Control = null
 var _closing_queued: bool = false
 var link_open_handler: Callable = Callable()
+var link_observer: Callable = Callable()
 
 
 func _ready() -> void:
@@ -543,9 +545,11 @@ func _open_link_at(pos: Vector2) -> bool:
 	if url == "":
 		return false
 	if link_open_handler.is_valid():
+		if link_observer.is_valid() and ExternalLinks.is_http_url(url):
+			link_observer.call(url, "announcement")
 		link_open_handler.call(url)
-	elif url.begins_with("https://") or url.begins_with("http://"):
-		OS.shell_open(url)
+	elif ExternalLinks.is_http_url(url):
+		ExternalLinks.open(url, "announcement", link_observer)
 	return true
 
 

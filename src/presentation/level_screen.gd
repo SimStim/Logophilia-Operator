@@ -34,6 +34,7 @@ const Palette = preload("res://src/themes/default_palette.gd")
 const Fonts = preload("res://src/themes/fonts.gd")
 const UI = preload("res://src/presentation/ui_state.gd")
 const Geometry = preload("res://src/core/geometry.gd")
+const ExternalLinks = preload("res://src/app/external_links.gd")
 
 const TYPES_PATH: String = "res://data/vehicle_types.json"
 const DEFAULT_LEVEL_PATH: String = "res://data/levels/free/level-0001.json"
@@ -102,6 +103,8 @@ var save_store_override: RefCounted = null
 var save_store: RefCounted = null
 var progression_override: RefCounted = null
 var audio_service_override: Node = null
+var achievement_service_override: RefCounted = null
+var achievement_service: RefCounted = null
 var level_record: Dictionary = {}
 var best_score: int = 0
 var current_run_assisted: bool = false
@@ -168,6 +171,7 @@ var _settings_slider_drag_key: String = ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	achievement_service = achievement_service_override
 	var cmd_args: PackedStringArray = OS.get_cmdline_args()
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	perf_probe_enabled = cmd_args.has("--operator-perf-probe") or user_args.has("--operator-perf-probe")
@@ -477,6 +481,7 @@ func _build_overlay_stage() -> void:
 	overlay_view = OverlayView.new()
 	add_child(overlay_view)
 	overlay_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_view.about_license_read_to_end.connect(_on_about_license_read_to_end)
 	if save_store != null:
 		var saved_settings: Dictionary = save_store.get_settings()
 		_apply_settings_to_overlay(saved_settings)
@@ -637,9 +642,15 @@ func _open_about_license_link_at(pos: Vector2) -> bool:
 	var url: String = overlay_view.license_link_at(pos)
 	if url == "":
 		return false
-	if url.begins_with("https://") or url.begins_with("http://"):
-		OS.shell_open(url)
+	var observer: Callable = Callable(achievement_service, "on_external_link") if achievement_service != null and not demo_mode else Callable()
+	if ExternalLinks.is_http_url(url):
+		ExternalLinks.open(url, "license", observer)
 	return true
+
+
+func _on_about_license_read_to_end(kind: String) -> void:
+	if achievement_service != null and not demo_mode:
+		achievement_service.on_license_read_to_end(kind)
 
 
 func _handle_about_license_input(event: InputEvent) -> bool:
@@ -823,8 +834,11 @@ func _next_song_hit(pos: Vector2) -> bool:
 
 
 func _request_next_song() -> void:
+	var advanced: bool = false
 	if audio_service != null and audio_service.has_method("next_music_track"):
-		audio_service.next_music_track()
+		advanced = bool(audio_service.next_music_track())
+	if advanced and not demo_mode and achievement_service != null:
+		achievement_service.on_next_song_skipped()
 
 
 func _frank_billboard_at(pos: Vector2) -> bool:
@@ -1411,6 +1425,8 @@ func _set_volume_setting(key: String, percent: int) -> void:
 		else:
 			audio_service.set_music_volume(volume)
 		audio_service.play_cue("settings")
+	if volume_key == "soundVolume" and percent == 0 and not demo_mode and achievement_service != null:
+		achievement_service.on_sfx_muted()
 
 
 func _toggle_setting(key: String) -> void:
@@ -1439,6 +1455,8 @@ func _set_theme_setting(theme_id: String) -> void:
 		return
 	if not save_store.set_setting("theme", theme_id):
 		return
+	if not demo_mode and achievement_service != null:
+		achievement_service.on_theme_selected(theme_id)
 	var updated: Dictionary = save_store.get_settings()
 	_apply_settings_to_overlay(updated)
 	Palette.apply_settings(updated)
@@ -2593,6 +2611,8 @@ func request_hint() -> Dictionary:
 			"ok": true, "vehicle_id": hint_vehicle_id, "quip": quip,
 			"hint_calls": hint_calls, "reason": "",
 		}
+		if not demo_mode and achievement_service != null:
+			achievement_service.on_hint_granted()
 	else:
 		hint_vehicle_id = ""
 		_clear_hint_highlight()
@@ -2711,6 +2731,8 @@ func _finish_vault() -> void:
 		level_record = save_store.set_vaulted(level.content_hash(), true)
 		_refresh_vault_count()
 	var did_vault: bool = bool(level_record.get("vaulted", false))
+	if did_vault and not demo_mode and achievement_service != null:
+		achievement_service.on_level_vaulted(lid)
 	run_timer.stop()
 	overlay_view.vault_progress = 0.0
 	overlay_view.vault_target_rect = Rect2()
@@ -2749,6 +2771,9 @@ func _finish_run(outcome: int) -> void:
 		score_breakdown = Scoring.compute(level, final_elapsed_ms, hint_calls)
 		placeholder_score = int(score_breakdown.get("finalScore", 0))
 		mode = UI.WON
+		var was_vaulted: bool = false
+		if progression_override != null and level != null:
+			was_vaulted = progression_override.is_vaulted(level.id)
 		if not demo_mode and save_store != null and level != null:
 			level_record = save_store.record_win(
 				level.content_hash(),
@@ -2760,6 +2785,8 @@ func _finish_run(outcome: int) -> void:
 			var best_raw: Variant = level_record.get("bestScore", null)
 			best_score = int(best_raw) if best_raw != null else placeholder_score
 			_refresh_vault_count()
+			if achievement_service != null:
+				achievement_service.on_level_won(level, current_run_assisted, hint_calls, was_vaulted)
 		if not demo_mode:
 			vault_available = false
 			if overlay_view != null:

@@ -338,6 +338,8 @@ func _open_instructions() -> void:
 	instructions_page = 0
 	exit_confirm_open = false
 	_instructions_pointer_down = false
+	if achievement_service != null:
+		achievement_service.on_instructions_page_seen(0)
 	_reset_idle()
 	queue_redraw()
 
@@ -354,6 +356,8 @@ func _set_instructions_page(page: int) -> void:
 	if next_page == instructions_page:
 		return
 	instructions_page = next_page
+	if achievement_service != null:
+		achievement_service.on_instructions_page_seen(instructions_page)
 	queue_redraw()
 
 

@@ -18,6 +18,7 @@ const AppIdentity = preload("res://src/app/app_identity.gd")
 
 signal announcement_received(entries: Array)
 signal announcement_checked(entries: Array)
+signal track_downloaded(file_name: String)
 
 const SIDECAR_SUFFIX: String = ".hash"
 const COOLDOWN_DEBUG_SECONDS: float = 30.0
@@ -322,6 +323,7 @@ func _plan(entries: Array) -> Dictionary:
 func _on_first_file_committed(file_name: String, target_path: String) -> void:
 	if save_store != null and save_store.has_method("reset_music_play_counts"):
 		save_store.reset_music_play_counts()
+	track_downloaded.emit(file_name)
 	if audio_service != null:
 		if audio_service.has_method("add_music_track"):
 			audio_service.add_music_track(target_path)
