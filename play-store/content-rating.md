@@ -58,5 +58,5 @@ interaction.
 - **Data safety:** see `data-safety.md` — Google Play Games Services collects
   gamer identity, achievements/scores and SDK diagnostics/analytics; the
   developer operates no data-collection server and collects nothing else.
-- **Play Games services:** Project `501933055057` (Draft — do not publish until
-  the release decision is made).
+- **Play Games services:** Project `501933055057`; publication state is tracked
+  in `submission-checklist.md`.

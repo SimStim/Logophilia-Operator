@@ -1,122 +1,55 @@
-# Play Store submission materials — Logophilia Operator 0.0.3
+# Play Store submission materials — Logophilia Operator
 
-This folder collects the assets needed to prepare a Google Play listing for
-**Logophilia Operator** (`eu.logophilia.operator`), version **0.0.3 (versionCode
-4)**, and its Play Games project **Logophilia Operator** (`501933055057`).
-Everything here is based on Operator's own code and documentation and on
-screen captures of the running free debug build on the API 36 Google Play emulator
-(`medium_phone_36_play`, image `system-images;android-36;google_apis_playstore;x86_64`).
-
-The paid edition **Logophilia Operator Galore**
-(`eu.logophilia.operator.galore`) shares the same Play Games project and the
-same achievement/leaderboard catalog. It is not yet present in Play Console;
-its listing can reuse these materials with the Galore descriptions and
-200-level copy.
+This folder contains store-listing copy, privacy/declaration notes, graphical assets and the Play Console checklist for **Logophilia Operator** (`eu.logophilia.operator`) and its paid edition **Logophilia Operator Galore** (`eu.logophilia.operator.galore`). Both share the Play Games project **Logophilia Operator** (`501933055057`).
 
 ## Contents
 
 | Path | Purpose |
 |---|---|
-| `store-listing.md` | App identity, short/full description options, release notes and screenshot captions |
-| `privacy-policy.md` | Privacy policy, hosted at https://logophilia.eu/operator/privacy/ |
-| `data-safety.md` | Suggested answers and rationale for the Play Console Data safety form |
+| `store-listing.md` | App identity, short/full descriptions, release-note options, screenshot captions and Galore listing copy |
+| `privacy-policy.md` | Privacy policy hosted at https://logophilia.eu/operator/privacy/ |
+| `data-safety.md` | Play Console Data safety answers and rationale |
 | `content-rating.md` | Suggested IARC content-rating answers and audience notes |
 | `app-access-reviewer-notes.md` | App-access declaration and reviewer instructions (no account required) |
-| `submission-checklist.md` | Ordered Play Console checklist, including artifact and technical notes |
-| `graphics/app-icon-512.png` | 512×512 32-bit RGBA app icon — Frank headshot on the dark radial launcher background |
-| `graphics/feature-graphic-1024x500.png` | 1024×500 24-bit RGB feature graphic (Bright Cobalt, Pearled Ivory, Rich Gold; “Hundreds of levels”, wordmark/title vertically centred) |
-| `screenshots/features/phone-*.png` | 8-shot feature tour, 1080×1920 (9:16) RGB PNG, with designed frames |
-| `screenshots/themes/phone-*.png` | 12 theme-showcase candidates across Light, Dark, C=64 and ZX Spectrum, 1080×1920 (9:16) RGB PNG |
+| `submission-checklist.md` | Play Console publication checklist and current publication state |
+| `graphics/app-icon-512.png` | 512×512 32-bit RGBA app icon — Frank headshot on dark radial background |
+| `graphics/feature-graphic-1024x500.png` | 1024×500 24-bit RGB feature graphic (Bright Cobalt, Pearled Ivory, Rich Gold; “Hundreds of levels”) |
+| `screenshots/features/phone-*.png` | 8-shot feature tour, 1080×1920 (9:16) RGB PNG with designed frames |
+| `screenshots/themes/phone-*.png` | 12 theme-showcase captures across Light, Dark, C=64 and ZX Spectrum |
 
 ## Screenshot design
 
-All screenshots are composed in the app's own palette: Bright Cobalt dark
-background (`#20324e`), Pearled Ivory text (`#f0e4d2`), Rich Gold accents
-(`#c8b273`) and Cobalt borders (`#4c6e9e`), using the bundled JetBrains Mono
-typeface. Each has a brand eyebrow, a gold view/theme pill, a headline and a
-one-line description above the app screen, which sits inside a rounded cobalt
-phone frame with a soft shadow. The same design runs across the series.
+Screenshots are composed in the app palette: Bright Cobalt dark background (`#20324e`), Pearled Ivory text (`#f0e4d2`), Rich Gold accents (`#c8b273`) and Cobalt borders (`#4c6e9e`), using JetBrains Mono. Each has a brand eyebrow, a gold view/theme pill, a headline and a one-line description above an emulator capture inside a rounded cobalt phone frame with a soft shadow.
 
-The emulator screens are 1080×2400 raw captures, scaled and framed into the
-required 1080×1920 (9:16) Play Store format. The captures show seeded local
-progress (saved/solved levels and unlocked achievements) so the achievements
-and legendary level views are populated. The leaderboard capture shows the
-in-app **local fallback row** because the emulator had no signed-in Google Play
-Games profile at capture time; the same view shows live Play Games rankings
-with the player highlighted/pinned once signed in. Re-capture that one screen
-with a signed-in profile on the API 36 Google Play emulator before publishing
-if live multiplayer rows are preferred. The project's emulator setup (image,
-AVD, and commands) is documented in `AGENT.md` under **Android emulator (Play
-Games testing)**.
+The captures came from the API 36 Google Play emulator and show seeded local progress. Refresh captures from the current build before final publication if UI or copy has changed; the leaderboard capture shows the signed-out local fallback row unless re-captured with a signed-in Play Games profile.
 
 ## Choosing screenshots
 
-Play accepts at most **8 phone screenshots** for the listing. There are two
-series to choose from:
+Play accepts at most **8 phone screenshots** for the listing.
 
-- **`screenshots/features/` — 8 captures.** A complete feature tour: Home,
-  Legendary gameplay, Legendary level explorer, Achievements, Leaderboards,
-  Settings (showing the fresh-install defaults: Sound 10%, Music 30%, Auto Play
-  on, Weather Effects on, Auto-Resolve on), Light theme levels and C=64 levels.
-  This is the recommended set to upload.
-- **`screenshots/themes/` — 12 captures covering Light, Dark, C=64 and ZX
-  Spectrum.** Each theme has Home, Legendary level explorer and Settings
-  captures (plus a ZX Spectrum gameplay candidate), useful for swapping in
-  retro-theme screenshots.
+- **`screenshots/features/` — 8 captures (recommended set):** Home, Legendary gameplay, Legendary level explorer, Achievements, Leaderboards, Settings, Light-theme levels and C=64 levels. Settings shows the fresh-install defaults: Sound 10%, Music 30%, Auto Play on, Weather Effects on, Auto-Resolve on.
+- **`screenshots/themes/` — 12 theme captures:** Light, Dark, C=64 and ZX Spectrum views (Home, Legendary level explorer, Settings, plus ZX gameplay), useful for swapping in retro-theme screenshots.
 
 ## Screenshots show
 
-- Home with Frank and the circle buttons (Achievements, Soundtracker music note,
-  Leaderboards on the extras row; Help centered on the row below). The existing
-  screenshots predate the Soundtracker/Home-row update; re-capture before final
-  release if desired.
-- Legendary gameplay with the Better Call Frank billboard and the CRT garage.
-- The legendary tier in the level explorer with the Font Awesome manuscript
-  and car icons, stars-only tier tabs and populated scores.
-- Achievements with unlocked rows first, locked greyscale icons after.
-- Leaderboards with Free/Paid toggle, stars-only tier tabs and the highlighted
-  player row (local fallback while signed out).
-- Settings with the three centred toggles in one row (Auto Play on Idle,
-  Weather Effects, Auto-Resolve), Music 30% and the five theme choices.
-- Light, Dark, C=64 and ZX Spectrum palettes, including the Legendary set and
-  Settings in each theme.
+- Home with Frank, the HUD icon row (Achievements, Music note, Leaderboards), Press button and Help.
+- Legendary gameplay with the Better Call Frank billboard and CRT garage.
+- Level explorer with tier tabs, manuscript/car icons and populated scores.
+- Achievements with unlocked rows first and locked rows in greyscale.
+- Leaderboards with Operator/Galore toggle, stars-only tier tabs and player row / local fallback when signed out.
+- Settings with the three centered toggles (Auto Play on Idle, Weather Effects, Auto-Resolve), volume sliders and five themes.
+- Light, Dark, C=64 and ZX Spectrum palettes.
 
-## Before submitting
+## Before publishing
 
-- Contact/website/privacy-policy URL values are filled in `store-listing.md`
-  and `privacy-policy.md`; the policy is hosted at
-  https://logophilia.eu/operator/privacy/.
-- Choose one short description, one full description and one release-notes
-  option from `store-listing.md`; character counts are checked against Play's
-  limits (the defaults are already uploaded to the Play Console draft).
-- Review the declarations in `data-safety.md`, `content-rating.md` and
-  `app-access-reviewer-notes.md`. They describe Operator's actual behaviour,
-  including Google Play Games Services, but the developer is responsible for
-  the final Play Console answers.
-- Release **0.0.3** (`versionCode 4`) release artifacts are built, staged under
-  `/home/Ed/Nextcloud-Logophilia/Logophilia.eu/Apps/Logophilia-Operator/`, and
-  the free AAB was uploaded to Play Console internal testing with the native
-  debug symbols. Paid Galore artifacts are staged; Galore is still not
-  in Play Console.
-- Upload the **Play AAB**, not a debug APK:
-  `Logophilia.eu/Apps/Logophilia-Operator/LogophiliaOperator-0.0.3.aab`
-  (see `submission-checklist.md` for details).
-- Play Games project `501933055057` is still **Draft**. Its Properties fields
-  are filled from these assets, but the project, achievements and leaderboards
-  must not be published until the final release decision. Galore must still be
-  linked to the Play Games project and its Android OAuth credential added.
-- Operator is free with no ads and no in-app purchases. **Operator Galore** is
-  a separate one-time paid edition with 200 levels (40 per tier); it is not an
-  in-app purchase or subscription in the free app.
-- The app icon uses Frank's headshot from `assets/app-icon.png`, matching the
-  launcher icon. The feature graphic uses the same Frank headshot, the
-  Logophilia wordmark, Bright Cobalt/Pearled Ivory/Rich Gold palette and the
-  bundled JetBrains Mono typeface.
+- Confirm contact details (`eduard.pech@logophilia.eu`, `https://logophilia.eu/operator/`), privacy policy URL and final descriptions/release notes from `store-listing.md`.
+- Review `data-safety.md`, `content-rating.md` and `app-access-reviewer-notes.md`; the developer is responsible for final Play Console answers.
+- Build fresh signed AABs/APKs for both editions and refresh screenshots if the UI has changed since capture.
+- Galore must be created in Play Console, linked to Play Games project `501933055057`, and given its Android OAuth credential.
+- Play Games project/catalog publication and Play Store publication are separate Play Console actions; see `submission-checklist.md`.
 
 ## Asset specifications checked
 
-- **App icon:** 512×512 PNG, 32-bit RGBA, opaque background, 194 KB.
-- **Feature graphic:** 1024×500 PNG, 24-bit RGB, no alpha, 314 KB.
-- **Phone screenshots:** 1080×1920 PNG, 24-bit RGB, no alpha; 8 feature
-  screenshots + 12 theme candidates; every file is well under Play's 8 MB
-  per-screenshot limit.
+- **App icon:** 512×512 PNG, 32-bit RGBA, opaque background.
+- **Feature graphic:** 1024×500 PNG, 24-bit RGB, no alpha.
+- **Phone screenshots:** 1080×1920 PNG, 24-bit RGB, no alpha; every file is below Play's 8 MB per-screenshot limit.

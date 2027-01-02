@@ -1,10 +1,9 @@
 # Play Console — Data safety answers
 
 These notes describe the free edition of **Logophilia Operator**
-(`eu.logophilia.operator`, version 0.0.3, versionCode 4) and apply equally to
-**Logophilia Operator Galore** (`eu.logophilia.operator.galore`). Review them
-in Play Console before submitting; the developer is responsible for the final
-declaration.
+(`eu.logophilia.operator`) and apply equally to **Logophilia Operator Galore**
+(`eu.logophilia.operator.galore`). Review them in Play Console before
+submitting; the developer is responsible for the final declaration.
 
 ## Summary
 

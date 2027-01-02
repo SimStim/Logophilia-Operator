@@ -246,7 +246,7 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 
 - There is no auto-play/demo icon anywhere. Auto-play triggers after **15 seconds of player idleness** on any view (level select, Vault, fresh/resolved level screens) unless a level run timer is active (running or paused; resolving/auto-finishing/vaulting also block it). Hover mouse motion does not reset the idle timer; taps, drags, wheel/key events do. While a run timer is running (the player is actually playing a level), auto-play does not trigger.
 - It is controlled by the persisted Settings toggle **“Auto Play on Idle”** (`autoPlay`), which defaults to **on** on first install/migration.
-- Auto-play plays level-0001 automatically from its initial state using the solver witness, without player input. It does not affect saved progress, scores or leaderboards. For tutorial clarity it highlights each garage bus with Call Frank's pulsing ring before dispatching it, plays the witness one bus at a time (auto-resolution is bypassed in demo so exits never overlap), and shows no score screen at the end (loops/restarts instead). Settings/About/Vault/Levels icon taps allow those icon actions while demo remains demo; tapping the board or Restart during demo converts the screen into a normal playable level reset to its initial state (timer idle, normal save/score/progression and Next level button active). Android Back/Escape also exits demo to level select. Demo restarts after 15 seconds of idleness when enabled.
+- Auto-play plays a level automatically from its initial state using the solver witness, without player input. It does not affect saved progress, scores or leaderboards. For tutorial clarity it highlights each garage bus with Call Frank's pulsing ring before dispatching it, plays the witness one bus at a time (auto-resolution is bypassed in demo so exits never overlap), and shows no score screen at the end (loops/restarts instead). Settings/About/Vault/Levels icon taps allow those icon actions while demo remains demo; tapping the board or Restart during demo converts the screen into a normal playable level reset to its initial state (timer idle, normal save/score/progression and Next level button active). Android Back/Escape also exits demo to level select. Demo restarts after 15 seconds of idleness when enabled.
 - Demo/auto-play mode is a presentation feature for teaching the loop; it adds no gameplay rules and does not alter solvability.
 
 ### 6.7 Outcomes and scoring
@@ -326,7 +326,7 @@ The scoring algorithm is finalized as follows and implemented in `src/app/scorin
   - `scoreVersion`
 - Individual scoring factors do not need to be persisted.
 - Per-level-content best score and solved status are saved locally (clean/hinted bests separate). Because records are keyed by `contentHash`, renumbering/retitling/re-tiering preserves progress and scores; removed levels' records remain present but are not displayed or challengeable (frozen), and content edits create a new identity/hash with fresh records.
-- `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages in 10% steps (0, 10, …, 100); fresh-install defaults are Sound 10% / Music 30%, older 25% step values snap to the nearest 10% step, and legacy bool settings map `true`→100 / `false`→0. `fontScale` (TeX-like 0.694/0.83/1.0/1.2/1.44), `theme` (`system`/`light`/`dark`/`c64`/`zx`), `language` (`en`/`de`/`es`/`pt`), `autoPlay` (default on), `weatherEffects` (default on) and `autoResolve` (default on) are also persisted; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
+- `saveVersion = 3` uses content-hash keys in `levels` and discrete `soundVolume`/`musicVolume` percentages in 10% steps (0, 10, …, 100); fresh-install defaults are Sound 10% / Music 30%, older 25% step values snap to the nearest 10% step, and legacy bool settings map `true`→100 / `false`→0. `fontScale` (TeX-like 0.694/0.83/1.0/1.2/1.44), `theme` (`system`/`light`/`dark`/`c64`/`zx`), `language` (`en`/`de`/`es`/`pt`), `autoPlay` (default on), `weatherEffects` (default on), `autoResolve` (default on), `musicEqEnabled` (default off) and `musicEqPreset` are also persisted; legacy ID-keyed records are preserved untouched as inert orphan entries during migration.
 
 ---
 
@@ -338,7 +338,7 @@ The following are not part of gameplay rules:
 - Recall or early departure of a parked vehicle.
 - Mid-level save/resume.
 - Online leaderboards, accounts, cloud sync or any network requirement.
-- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; both are derived by the indexer from the shared `data/levels/all/` source pool using the configured split (currently 1:2 free:paid). Paid edition content and store integration are app/build-layer concerns outside core gameplay rules.
+- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; both are derived by the indexer from the shared `data/levels/all/` source pool using the split configured in `tools/level_config.json`. Paid edition content and store integration are app/build-layer concerns outside core gameplay rules.
 - The clearing-courier idea (rule-changing; not in rules v2).
 - Alternate themes and renderers outside System/Light/Dark/C=64/ZX (such as colour-blind/symbol-only themes or ASCII/Hack-style icon themes). Logical colour IDs and theme mapping are kept separate from level data.
 - Cosmetic tourist facial expressions and annoyance animations.
@@ -350,20 +350,20 @@ The following are not part of gameplay rules:
 
 A level is accepted into the game only if all checks pass under `rulesVersion`:
 
-- [ ] Schema is valid and IDs are unique.
-- [ ] `sum(capacity) == total tourists`.
-- [ ] Per-colour vehicle capacity equals per-colour tourist count.
-- [ ] Every colour used by tourists and vehicles is in the theme mapping and is used on both sides.
-- [ ] All capacities are positive integers.
-- [ ] Every vehicle has a valid facing angle (0–359°), positive length/width, and an oriented footprint lying inside the garage rectangle; footprints do not overlap or touch.
-- [ ] `exitPaths` is the flat list of the exact garage vehicles whose footprints intersect the forward swept corridor; all references are valid, with no duplicates or self-references.
-- [ ] Peeling removes every vehicle; at least one vehicle is unblocked in the initial state.
-- [ ] The initial state does **not** satisfy the auto-finish condition.
-- [ ] Content bands are respected: `waitingSlots` in 2–30 and `parkingBays` in 4–7 (synthetic unit fixtures may opt out; shipped levels use the tier guidance in LEVEL_FORMAT; new template specs sample overlapping per-tier `waitingSlots` ranges across 10–30: common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). Vehicle types/capacities match the frozen `data/vehicle_types.json`.
-- [ ] Feed stream consumes every queue exactly once.
-- [ ] At least one winning solution exists; the stored witness replays to a win through the exact game rules.
-- [ ] The solver's stored solution count and difficulty metrics match a fresh computation.
-- [ ] The level's `rulesVersion` and `contentHash` match the current solver and engine.
+- Schema is valid and IDs are unique.
+- `sum(capacity) == total tourists`.
+- Per-colour vehicle capacity equals per-colour tourist count.
+- Every colour used by tourists and vehicles is in the theme mapping and is used on both sides.
+- All capacities are positive integers.
+- Every vehicle has a valid facing angle (0–359°), positive length/width, and an oriented footprint lying inside the garage rectangle; footprints do not overlap or touch.
+- `exitPaths` is the flat list of the exact garage vehicles whose footprints intersect the forward swept corridor; all references are valid, with no duplicates or self-references.
+- Peeling removes every vehicle; at least one vehicle is unblocked in the initial state.
+- The initial state does **not** satisfy the auto-finish condition.
+- Content bands are respected: `waitingSlots` in 2–30 and `parkingBays` in 4–7 (synthetic unit fixtures may opt out; shipped levels use the tier guidance in LEVEL_FORMAT; template specs sample overlapping per-tier `waitingSlots` ranges across 10–30: common 10–14, uncommon 12–18, rare 16–22, epic 20–26, legendary 24–30). Vehicle types/capacities match the frozen `data/vehicle_types.json`.
+- Feed stream consumes every queue exactly once.
+- At least one winning solution exists; the stored witness replays to a win through the exact game rules.
+- The solver's stored solution count and difficulty metrics match a fresh computation.
+- The level's `rulesVersion` and `contentHash` match the current solver and engine.
 
 ---
 

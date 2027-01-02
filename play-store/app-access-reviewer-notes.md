@@ -18,9 +18,8 @@
 > 1. Launch the app. A short plain spinner may appear while availability and
 >    soundtrack metadata are checked; in the free edition an announcement modal
 >    may appear if the Logophilia API returns one (tap Close). Home shows Frank,
->    the app name and three circle buttons on the extras row under "Press on
->    Tape" (Achievements, Soundtracker music note, Leaderboards), with the "?"
->    help button centered on the row below.
+>    the app name, the HUD icon row Achievements / Music / Leaderboards above the
+>    "Press > on Tape" button, and the "?" help button centered below Press.
 > 2. Tap a level card in the level explorer to play. Choose an unblocked vehicle
 >    in the garage; it exits forward to a free parking bay (or waits in the
 >    approach lane if parking is full), fills with matching tourists and
@@ -29,11 +28,11 @@
 >    Restart and Vault are in the top bar; Settings is the gear icon.
 > 3. Tap the left circle button on Home for Achievements, the centre music note
 >    for the Soundtracker music player/playlist, the right trophy for
->    Leaderboards, and the "?" button on the row below for the three instruction
->    pages. The Leaderboards view has Free/Paid toggles and five stars-only tier
->    tabs; it reads Google Play Games rankings when signed in and falls back to
->    the local cumulative score when signed out or offline. Soundtracker opens a
->    retro three-deck player with a live spectrum, real EQ presets and a cached
+>    Leaderboards, and the "?" button below Press for the three instruction
+>    pages. The Leaderboards view has Operator/Galore toggles and five stars-only
+>    tier tabs; it reads Google Play Games rankings when signed in and falls back
+>    to the local cumulative score when signed out or offline. Soundtracker opens
+>    a retro three-deck player with a live spectrum, real EQ presets and a cached
 >    playlist; it is optional and does not affect play-count rotation.
 > 4. Open Settings (top-bar gear) to choose System, Light, Dark, C=64 or ZX
 >    Spectrum theme, adjust Sound/Music and Font size, and toggle Auto Play on
@@ -46,10 +45,9 @@
 >    require any soundtrack to play.
 >
 > Optional Google Play Games check: sign in to Google Play Games with an
-> allowlisted tester account for Play Games project `501933055057` (the project
-> is currently Draft, so testers must be added under Play Games services →
-> Testers). Unlock an achievement by completing a level, and open
-> Leaderboards/Free/Common to see the submitted cumulative score.
+> allowlisted tester account for Play Games project `501933055057`. Unlock an
+> achievement by completing a level, and open Leaderboards → Operator → Common
+> to see the submitted cumulative score.
 
 ## Notes for store review
 
@@ -65,9 +63,8 @@
   `https://api.logophilia.eu` (greeting, optional soundtrack downloads and
   free-edition announcements) and user-initiated external links. No developer
   analytics, crash reporting or advertising endpoint.
-- The Play Games project `501933055057` is still **Draft** and must not be
-  published until the release decision; achievements and leaderboards are
-  configured and ready.
+- Play Games project `501933055057` achievements and leaderboards are configured;
+  publication state is tracked in `submission-checklist.md`.
 - Requires Android 7.0 (API 24) or newer.
 - The Play Games integration degrades silently when no Play Games profile or
   network is available; the game never blocks access to gameplay because of

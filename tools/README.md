@@ -7,11 +7,10 @@ Offline level-generation pipeline, validation/reporting tools and release script
 `tools/generate_levels.php` samples all level parameters from `tools/generator_ranges.json` (vehicle count/type mix, colours, parking bays, garage bounds, feed strategy/queue configuration, waiting-slot candidates), sends candidates to one persistent headless Godot process (`tools/rules_bridge.gd`) using length-framed base64 JSON over stdin/stdout, validates the oriented layout via the canonical GDScript rules/geometry/solver, checks W=1 as a cheap prefilter, then tests a shuffled copy of `waitingCandidates` (default 10..30). For each W candidate it enumerates both the complete winning sequence set and the complete minimal losing-prefix cut within `--max-solutions` and stores the smaller complete cut; it rejects only when both cuts exceed the cap (or when proven all-winnable while capped is disallowed). All-winnable levels (`losingStates == 0`) store an empty losing cut (`witness` + `allWinnable` flag suffice).
 
 ```sh
-GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
-  php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/all
+php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/all
 ```
 
-New levels are written to `allDir` from `tools/level_config.json` (default `data/levels/all`). The generator checks duplicate `contentHash` values and the next `level-NNNN` number against the configured source/output directories. Run `tools/index_levels.php` afterwards to distribute all source levels into the edition sets.
+The script uses `--godot=PATH`, `$GODOT`, a suitable Godot 4.8 on `PATH`, or a cached official Godot 4.8 download if needed. New levels are written to `allDir` from `tools/level_config.json` (default `data/levels/all`). The generator checks duplicate `contentHash` values and the next `level-NNNN` number against the configured source/output directories. Run `tools/index_levels.php` afterwards to distribute all source levels into the edition sets.
 
 Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--min-losing-ratio=N` (only write levels whose `losingStates/winningStates` ratio is at least N; decimal e.g. `0.5` or `1.0`; default from `minLosingRatio` in the ranges file, usually `0.0`), `--require-losing` (require a positive losing ratio; discard all-winnable candidates and only write levels with `losingStates > 0`), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
 
@@ -59,17 +58,17 @@ All levels with `losingStates == 0` go into the `common` (tutorial) tier in both
 "$GODOT" --headless --path . --script res://tools/update_level_proof.gd -- data/levels/paid/level-0001.json
 
 # Solve a level and print proof/metrics/next winning action
-"$GODOT" --headless --path . --script res://tools/solve_level.gd -- data/levels/paid/level-0006.json
+"$GODOT" --headless --path . --script res://tools/solve_level.gd -- data/levels/paid/level-0001.json
 
 # Replay a stored witness through runtime Core.apply_action
-"$GODOT" --headless --path . --script res://tools/replay_witness.gd -- data/levels/paid/level-0006.json
+"$GODOT" --headless --path . --script res://tools/replay_witness.gd -- data/levels/paid/level-0001.json
 
 # Layout calibration / difficulty reports
 "$GODOT" --headless --path . --script res://tools/layout_calibration.gd
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/all/` is the source pool (currently 88 levels); `index_levels.php` currently distributes it into 88 paid levels (50 zero-losing Common tutorials + 38 split across Uncommon/Rare/Epic/Legendary by baseScore) and free levels (all Common levels plus every 2nd non-Common level, 1:2 ratio on non-Common tiers). Levels generated with `generate_levels.php` include verified proofs/witnesses under these rules.
+**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/all/` is the source pool; `index_levels.php` derives the paid set (zero-losing levels in Common, remaining levels split by `baseScore` across Uncommon/Rare/Epic/Legendary) and the free set (all Common levels plus every `freeStride`-th non-Common level). Levels generated with `generate_levels.php` include verified proofs and witnesses under these rules.
 
 ## Art import
 
