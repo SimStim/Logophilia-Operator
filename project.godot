@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Logophilia Operator"
 config/description="Logophilia Operator — deterministic exit-corridor bus puzzle"
-config/version="0.0.3"
+config/version="0.0.4"
 run/main_scene="res://src/presentation/app_root.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.8", "GL Compatibility")

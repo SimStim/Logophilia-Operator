@@ -6,11 +6,11 @@ Operator and Operator Galore share ten Google Play Games leaderboards on project
 
 | Order | Key | Play Console name | Play Games ID |
 | ---: | --- | --- | --- |
-| 1 | `free_common` | Common (Free) | `CgkI0biq7M0OEAIQIw` |
-| 2 | `free_uncommon` | Uncommon (Free) | `CgkI0biq7M0OEAIQJA` |
-| 3 | `free_rare` | Rare (Free) | `CgkI0biq7M0OEAIQJQ` |
-| 4 | `free_epic` | Epic (Free) | `CgkI0biq7M0OEAIQJg` |
-| 5 | `free_legendary` | Legendary (Free) | `CgkI0biq7M0OEAIQJw` |
+| 1 | `free_common` | Common (Free) | `CgkI0biq7M0OEAIQLQ` |
+| 2 | `free_uncommon` | Uncommon (Free) | `CgkI0biq7M0OEAIQLg` |
+| 3 | `free_rare` | Rare (Free) | `CgkI0biq7M0OEAIQLw` |
+| 4 | `free_epic` | Epic (Free) | `CgkI0biq7M0OEAIQMA` |
+| 5 | `free_legendary` | Legendary (Free) | `CgkI0biq7M0OEAIQMQ` |
 | 6 | `paid_common` | Common (Paid) | `CgkI0biq7M0OEAIQKA` |
 | 7 | `paid_uncommon` | Uncommon (Paid) | `CgkI0biq7M0OEAIQKQ` |
 | 8 | `paid_rare` | Rare (Paid) | `CgkI0biq7M0OEAIQKg` |

@@ -1,0 +1,231 @@
+{
+  "colors": [
+    "color-4",
+    "color-3",
+    "color-5"
+  ],
+  "feed": {
+    "pattern": [
+      2,
+      0,
+      1
+    ],
+    "queues": [
+      [
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3"
+      ],
+      [
+        "color-3",
+        "color-3",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5",
+        "color-5"
+      ],
+      [
+        "color-5",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4"
+      ]
+    ]
+  },
+  "garage": {
+    "height": 824,
+    "width": 1131
+  },
+  "id": "candidate-0299",
+  "parkingBays": 4,
+  "rulesVersion": 2,
+  "schemaVersion": 2,
+  "tier": "common",
+  "title": "Candidate 0299",
+  "vehicles": [
+    {
+      "capacity": 8,
+      "color": "color-3",
+      "exitPaths": [],
+      "id": "v0",
+      "pose": {
+        "angle": 7,
+        "length": 210,
+        "width": 85,
+        "x": 962,
+        "y": 182
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-3",
+      "exitPaths": [
+        "v4"
+      ],
+      "id": "v1",
+      "pose": {
+        "angle": 51,
+        "length": 210,
+        "width": 85,
+        "x": 367,
+        "y": 382
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-5",
+      "exitPaths": [
+        "v1",
+        "v3",
+        "v4"
+      ],
+      "id": "v2",
+      "pose": {
+        "angle": 11,
+        "length": 210,
+        "width": 85,
+        "x": 124,
+        "y": 329
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-3",
+      "exitPaths": [
+        "v0"
+      ],
+      "id": "v3",
+      "pose": {
+        "angle": 291,
+        "length": 170,
+        "width": 75,
+        "x": 795,
+        "y": 417
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-5",
+      "exitPaths": [
+        "v0"
+      ],
+      "id": "v4",
+      "pose": {
+        "angle": 309,
+        "length": 170,
+        "width": 75,
+        "x": 559,
+        "y": 503
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 8,
+      "color": "color-4",
+      "exitPaths": [
+        "v2"
+      ],
+      "id": "v5",
+      "pose": {
+        "angle": 264,
+        "length": 210,
+        "width": 85,
+        "x": 78,
+        "y": 618
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-4",
+      "exitPaths": [],
+      "id": "v6",
+      "pose": {
+        "angle": 74,
+        "length": 170,
+        "width": 75,
+        "x": 334,
+        "y": 644
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-5",
+      "exitPaths": [
+        "v4",
+        "v5",
+        "v6"
+      ],
+      "id": "v7",
+      "pose": {
+        "angle": 187,
+        "length": 170,
+        "width": 75,
+        "x": 883,
+        "y": 652
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-4",
+      "exitPaths": [
+        "v0"
+      ],
+      "id": "v8",
+      "pose": {
+        "angle": 8,
+        "length": 170,
+        "width": 75,
+        "x": 288,
+        "y": 164
+      },
+      "type": "car"
+    }
+  ],
+  "waitingSlots": 11
+}

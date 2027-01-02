@@ -18,9 +18,11 @@ declare(strict_types=1);
  *
  * Levels with losingStates == 0 always go to the common tier (tutorial
  * levels) in both editions. All other levels are sorted easiest -> hardest by
- * the game's baseScore (1000 + floor((2000 * losing + winning) / (2 * winning))),
+ * the game's bounded composite baseScore (scoreVersion 3 in
+ * src/app/scoring.gd: 100..10000 from trap/critical-choice density, early
+ * traps, auto-finish triviality, search/decision size and layout pressure),
  * reachableStates, losingStates and old ID, then assigned to difficulty tiers
- * by baseScore: 0-2999 uncommon, 3000-4999 rare, 5000-9999 epic, 10000+
+ * by baseScore: 0-1999 uncommon, 2000-2999 rare, 3000-3999 epic, 4000+
  * legendary.
  *
  * Renumbering changes level IDs/filenames, but local save records and future
@@ -33,9 +35,21 @@ declare(strict_types=1);
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const UNCOMMON_MAX_SCORE = 2999;
-const RARE_MAX_SCORE = 4999;
-const EPIC_MAX_SCORE = 9999;
+const UNCOMMON_MAX_SCORE = 1999;
+const RARE_MAX_SCORE = 2999;
+const EPIC_MAX_SCORE = 3999;
+const MIN_BASE_SCORE = 100;
+const MAX_BASE_SCORE = 10000;
+const BASE_SCORE_FLOOR = 1000;
+const TRAP_WEIGHT = 2800;
+const CRITICAL_WEIGHT = 2800;
+const EARLY_TRAP_WEIGHT = 900;
+const EARLY_CRITICAL_BONUS = 160;
+const AUTO_FINISH_WEIGHT = 2800;
+const SEARCH_WEIGHT = 1200;
+const LAYOUT_BLOCKED_WEIGHT = 900;
+const LAYOUT_DEPTH_WEIGHT = 400;
+const LOG2_CAP = 16;
 $root = dirname(__DIR__);
 
 function resolve_project_path(string $root, string $value): string {
@@ -127,10 +141,82 @@ function pretty_json_2(mixed $data): string {
     return $json . "\n";
 }
 
+function score_clamp(int $value, int $lo, int $hi): int {
+    if ($value < $lo) {
+        return $lo;
+    }
+    if ($value > $hi) {
+        return $hi;
+    }
+    return $value;
+}
+
+function score_div(int $numerator, int $denominator): int {
+    if ($denominator <= 0) {
+        return 0;
+    }
+    return intdiv($numerator, $denominator);
+}
+
+function score_ratio_bp(int $numerator, int $denominator): int {
+    return score_clamp(score_div($numerator * 10000, $denominator), 0, 10000);
+}
+
+function score_ilog2(int $value): int {
+    $v = max(0, $value);
+    $out = 0;
+    while ($v > 1) {
+        $v >>= 1;
+        $out++;
+    }
+    return $out;
+}
+
 function base_score(array $metrics): int {
     $winning = max(1, (int)($metrics['winningStates'] ?? 0));
     $losing = max(0, (int)($metrics['losingStates'] ?? 0));
-    return 1000 + intdiv(2000 * $losing + $winning, 2 * $winning);
+    $reachable = max(1, (int)($metrics['reachableStates'] ?? ($winning + $losing)));
+    $decision = max(0, (int)($metrics['decisionStates'] ?? 0));
+    $decisionDen = max(1, $decision);
+    $forced = score_clamp((int)($metrics['forcedStates'] ?? 0), 0, $decision);
+    $trap = score_clamp((int)($metrics['trapStates'] ?? 0), 0, $decision);
+    $autoFinish = max(0, (int)($metrics['autoFinishStates'] ?? 0));
+    $legalFirst = max(1, (int)($metrics['legalFirstMoves'] ?? 0));
+    $losingFirst = score_clamp((int)($metrics['losingFirstMoves'] ?? 0), 0, $legalFirst);
+    $winningFirst = score_clamp((int)($metrics['winningFirstMoves'] ?? 0), 0, $legalFirst);
+    $depth = max(1, (int)($metrics['maxSolutionDepth'] ?? 0));
+
+    $trapBp = score_ratio_bp($trap, $decisionDen);
+    $forcedBp = score_ratio_bp($forced, $decisionDen);
+    $criticalBp = score_div(
+        min($trapBp, $forcedBp) + score_div($trapBp * $forcedBp, 10000),
+        2
+    );
+    $trapPoints = score_div($trapBp * TRAP_WEIGHT, 10000);
+    $criticalPoints = score_div($criticalBp * CRITICAL_WEIGHT, 10000);
+
+    $openingBp = score_ratio_bp($losingFirst, $legalFirst);
+    $earlyPoints = score_div($openingBp * EARLY_TRAP_WEIGHT, 10000);
+    if ($losingFirst > 0 && $winningFirst === 1) {
+        $earlyPoints += EARLY_CRITICAL_BONUS;
+    }
+    $earlyPoints = min(EARLY_TRAP_WEIGHT, $earlyPoints);
+
+    $autoBp = score_ratio_bp($autoFinish, $decisionDen);
+    $autoPenalty = score_div($autoBp * AUTO_FINISH_WEIGHT, 10000);
+
+    $logReach = min(LOG2_CAP, score_ilog2($reachable));
+    $logDecision = min(LOG2_CAP, score_ilog2(max(1, $decision)));
+    $searchPoints = score_div(($logReach + $logDecision) * SEARCH_WEIGHT, 32);
+
+    $blockedBp = score_ratio_bp(max(0, $depth - $legalFirst), $depth);
+    $depthBp = score_ratio_bp(score_clamp($depth - 6, 0, 14), 14);
+    $layoutPoints = score_div($blockedBp * LAYOUT_BLOCKED_WEIGHT, 10000)
+        + score_div($depthBp * LAYOUT_DEPTH_WEIGHT, 10000);
+
+    $total = BASE_SCORE_FLOOR + $trapPoints + $criticalPoints + $earlyPoints
+        + $searchPoints + $layoutPoints - $autoPenalty;
+    return score_clamp($total, MIN_BASE_SCORE, MAX_BASE_SCORE);
 }
 
 function tier_for_level(int $losing, int $baseScore): string {

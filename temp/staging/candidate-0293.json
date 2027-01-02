@@ -1,0 +1,233 @@
+{
+  "colors": [
+    "color-1",
+    "color-2",
+    "color-3",
+    "color-4",
+    "color-5"
+  ],
+  "feed": {
+    "pattern": [
+      0
+    ],
+    "queues": [
+      [
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-2",
+        "color-3",
+        "color-4",
+        "color-5",
+        "color-2",
+        "color-3"
+      ]
+    ]
+  },
+  "garage": {
+    "height": 702,
+    "width": 1097
+  },
+  "id": "candidate-0293",
+  "parkingBays": 5,
+  "rulesVersion": 2,
+  "schemaVersion": 2,
+  "tier": "common",
+  "title": "Candidate 0293",
+  "vehicles": [
+    {
+      "capacity": 4,
+      "color": "color-1",
+      "exitPaths": [
+        "v7"
+      ],
+      "id": "v0",
+      "pose": {
+        "angle": 186,
+        "length": 170,
+        "width": 75,
+        "x": 609,
+        "y": 79
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 12,
+      "color": "color-4",
+      "exitPaths": [
+        "v0",
+        "v7"
+      ],
+      "id": "v1",
+      "pose": {
+        "angle": 247,
+        "length": 250,
+        "width": 95,
+        "x": 664,
+        "y": 511
+      },
+      "type": "coaster"
+    },
+    {
+      "capacity": 8,
+      "color": "color-2",
+      "exitPaths": [],
+      "id": "v2",
+      "pose": {
+        "angle": 146,
+        "length": 210,
+        "width": 85,
+        "x": 488,
+        "y": 607
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-5",
+      "exitPaths": [
+        "v5",
+        "v8"
+      ],
+      "id": "v3",
+      "pose": {
+        "angle": 100,
+        "length": 210,
+        "width": 85,
+        "x": 1026,
+        "y": 235
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-3",
+      "exitPaths": [
+        "v0",
+        "v7"
+      ],
+      "id": "v4",
+      "pose": {
+        "angle": 313,
+        "length": 210,
+        "width": 85,
+        "x": 342,
+        "y": 335
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-2",
+      "exitPaths": [
+        "v0"
+      ],
+      "id": "v5",
+      "pose": {
+        "angle": 234,
+        "length": 170,
+        "width": 75,
+        "x": 869,
+        "y": 402
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-5",
+      "exitPaths": [
+        "v1",
+        "v2",
+        "v8"
+      ],
+      "id": "v6",
+      "pose": {
+        "angle": 356,
+        "length": 170,
+        "width": 75,
+        "x": 91,
+        "y": 607
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-3",
+      "exitPaths": [],
+      "id": "v7",
+      "pose": {
+        "angle": 271,
+        "length": 170,
+        "width": 75,
+        "x": 459,
+        "y": 126
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-1",
+      "exitPaths": [
+        "v1",
+        "v4"
+      ],
+      "id": "v8",
+      "pose": {
+        "angle": 200,
+        "length": 170,
+        "width": 75,
+        "x": 993,
+        "y": 608
+      },
+      "type": "car"
+    }
+  ],
+  "waitingSlots": 11
+}

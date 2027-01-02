@@ -6,7 +6,7 @@ extends RefCounted
 ## The API key is never logged.
 
 const CLIENT_MARKER: String = "eu.logophilia.operator"
-const CLIENT_VERSION: String = "0.0.3"
+const CLIENT_VERSION: String = "0.0.4"
 const DEFAULT_BASE_URL: String = "https://api.logophilia.eu"
 const CONFIG_PATH: String = "res://data/remote_music_config.json"
 

@@ -1,0 +1,334 @@
+{
+  "colors": [
+    "color-2",
+    "color-1",
+    "color-6",
+    "color-3"
+  ],
+  "feed": {
+    "pattern": [
+      1,
+      0
+    ],
+    "queues": [
+      [
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-2",
+        "color-6",
+        "color-2",
+        "color-1",
+        "color-6",
+        "color-6",
+        "color-1",
+        "color-2",
+        "color-6",
+        "color-3",
+        "color-2",
+        "color-6",
+        "color-6",
+        "color-6",
+        "color-2",
+        "color-3",
+        "color-1",
+        "color-6",
+        "color-1",
+        "color-3",
+        "color-2",
+        "color-3",
+        "color-6",
+        "color-6",
+        "color-1",
+        "color-1",
+        "color-3",
+        "color-6",
+        "color-3",
+        "color-2",
+        "color-2",
+        "color-3",
+        "color-6",
+        "color-3",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-6",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-6",
+        "color-1",
+        "color-2",
+        "color-2",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-1"
+      ],
+      [
+        "color-6",
+        "color-6",
+        "color-2",
+        "color-6",
+        "color-2",
+        "color-6",
+        "color-6",
+        "color-3",
+        "color-6",
+        "color-2",
+        "color-3",
+        "color-2",
+        "color-2",
+        "color-1",
+        "color-1",
+        "color-6",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-6",
+        "color-3",
+        "color-1",
+        "color-6",
+        "color-3",
+        "color-3",
+        "color-2",
+        "color-3",
+        "color-6",
+        "color-6",
+        "color-1",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-1",
+        "color-6",
+        "color-2",
+        "color-6",
+        "color-3",
+        "color-2",
+        "color-2",
+        "color-6",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-1",
+        "color-2",
+        "color-3",
+        "color-3",
+        "color-2",
+        "color-3"
+      ]
+    ]
+  },
+  "garage": {
+    "height": 937,
+    "width": 1168
+  },
+  "id": "candidate-0129",
+  "parkingBays": 5,
+  "rulesVersion": 2,
+  "schemaVersion": 2,
+  "tier": "common",
+  "title": "Candidate 0129",
+  "vehicles": [
+    {
+      "capacity": 8,
+      "color": "color-6",
+      "exitPaths": [
+        "v6"
+      ],
+      "id": "v0",
+      "pose": {
+        "angle": 110,
+        "length": 210,
+        "width": 85,
+        "x": 354,
+        "y": 380
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-1",
+      "exitPaths": [],
+      "id": "v1",
+      "pose": {
+        "angle": 304,
+        "length": 170,
+        "width": 75,
+        "x": 563,
+        "y": 238
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 12,
+      "color": "color-1",
+      "exitPaths": [
+        "v0"
+      ],
+      "id": "v2",
+      "pose": {
+        "angle": 184,
+        "length": 250,
+        "width": 95,
+        "x": 775,
+        "y": 441
+      },
+      "type": "coaster"
+    },
+    {
+      "capacity": 8,
+      "color": "color-1",
+      "exitPaths": [],
+      "id": "v3",
+      "pose": {
+        "angle": 54,
+        "length": 210,
+        "width": 85,
+        "x": 765,
+        "y": 751
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-2",
+      "exitPaths": [
+        "v6"
+      ],
+      "id": "v4",
+      "pose": {
+        "angle": 158,
+        "length": 210,
+        "width": 85,
+        "x": 438,
+        "y": 650
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 16,
+      "color": "color-2",
+      "exitPaths": [
+        "v1",
+        "v7",
+        "v9",
+        "v10"
+      ],
+      "id": "v5",
+      "pose": {
+        "angle": 197,
+        "length": 290,
+        "width": 100,
+        "x": 966,
+        "y": 356
+      },
+      "type": "long_bus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-6",
+      "exitPaths": [
+        "v9"
+      ],
+      "id": "v6",
+      "pose": {
+        "angle": 271,
+        "length": 210,
+        "width": 85,
+        "x": 154,
+        "y": 647
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-3",
+      "exitPaths": [
+        "v0",
+        "v6"
+      ],
+      "id": "v7",
+      "pose": {
+        "angle": 104,
+        "length": 170,
+        "width": 75,
+        "x": 351,
+        "y": 114
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 8,
+      "color": "color-3",
+      "exitPaths": [
+        "v5"
+      ],
+      "id": "v8",
+      "pose": {
+        "angle": 284,
+        "length": 210,
+        "width": 85,
+        "x": 1046,
+        "y": 556
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 12,
+      "color": "color-6",
+      "exitPaths": [],
+      "id": "v9",
+      "pose": {
+        "angle": 164,
+        "length": 250,
+        "width": 95,
+        "x": 139,
+        "y": 257
+      },
+      "type": "coaster"
+    },
+    {
+      "capacity": 4,
+      "color": "color-2",
+      "exitPaths": [
+        "v2",
+        "v4"
+      ],
+      "id": "v10",
+      "pose": {
+        "angle": 107,
+        "length": 170,
+        "width": 75,
+        "x": 686,
+        "y": 272
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 16,
+      "color": "color-3",
+      "exitPaths": [
+        "v1",
+        "v2",
+        "v10"
+      ],
+      "id": "v11",
+      "pose": {
+        "angle": 244,
+        "length": 290,
+        "width": 100,
+        "x": 939,
+        "y": 756
+      },
+      "type": "long_bus"
+    }
+  ],
+  "waitingSlots": 17
+}

@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "solutionCap": 50000,
+  "topPerTier": 5,
+  "tierTargets": {
+    "common": {
+      "minReachableStates": 20,
+      "maxReachableStates": 500
+    },
+    "uncommon": {
+      "minReachableStates": 100,
+      "maxReachableStates": 3000
+    },
+    "rare": {
+      "minReachableStates": 500,
+      "maxReachableStates": 12000,
+      "minTrapStates": 1
+    },
+    "epic": {
+      "minReachableStates": 1500,
+      "maxReachableStates": 40000,
+      "minTrapStates": 3
+    },
+    "legendary": {
+      "minReachableStates": 1500,
+      "maxReachableStates": 60000,
+      "minTrapStates": 5,
+      "minCriticalStates": 1
+    }
+  },
+  "specs": [
+    {
+      "id": "common-balanced-feed",
+      "tier": "common",
+      "vehicles": [8, 10],
+      "colors": [2, 5],
+      "vehicleTypes": {"car": 4, "minibus": 3, "coaster": 2},
+      "colorAssignment": "balanced",
+      "parkingBays": [4, 5],
+      "garage": {"width": [1050, 1300], "height": [700, 850]},
+      "waitingSlots": [10, 14],
+      "feed": {
+        "queues": [1, 3],
+        "strategies": {"shuffled": 2, "round_robin": 2, "per_queue_shuffle": 3, "blocks": 1},
+        "splits": {"chunks": 1, "interleave": 1},
+        "shufflePattern": true
+      },
+      "layout": {
+        "algorithms": {"random": 2, "constructive": 1, "backtracking": 1, "repair": 1, "annealing": 1},
+        "maxAttempts": 30,
+        "placementAttempts": 100,
+        "minClearance": 10
+      }
+    },
+    {
+      "id": "uncommon-local-runs",
+      "tier": "uncommon",
+      "vehicles": [9, 12],
+      "colors": [3, 5],
+      "vehicleTypes": {"car": 4, "minibus": 3, "coaster": 2, "long_bus": 1},
+      "colorAssignment": "balanced",
+      "parkingBays": [4, 5],
+      "garage": {"width": [1050, 1350], "height": [700, 900]},
+      "waitingSlots": [12, 18],
+      "feed": {
+        "queues": [2, 3],
+        "strategies": {"shuffled": 2, "round_robin": 2, "per_queue_shuffle": 4, "blocks": 1},
+        "splits": {"chunks": 1, "interleave": 1},
+        "maxRun": [2, 4],
+        "shufflePattern": true
+      },
+      "layout": {
+        "algorithms": {"random": 2, "constructive": 2, "backtracking": 1, "repair": 1, "annealing": 1},
+        "maxAttempts": 30,
+        "placementAttempts": 120,
+        "minClearance": 10
+      }
+    },
+    {
+      "id": "rare-depth",
+      "tier": "rare",
+      "vehicles": [10, 14],
+      "colors": [4, 6],
+      "vehicleTypes": {"car": 4, "minibus": 3, "coaster": 2, "long_bus": 1},
+      "colorAssignment": "balanced",
+      "parkingBays": [4, 5],
+      "garage": {"width": [1100, 1400], "height": [750, 950]},
+      "waitingSlots": [16, 22],
+      "feed": {
+        "queues": [2, 3],
+        "strategies": {"shuffled": 2, "round_robin": 2, "per_queue_shuffle": 4, "blocks": 1},
+        "splits": {"chunks": 1, "interleave": 1},
+        "shufflePattern": true
+      },
+      "layout": {
+        "algorithms": {"random": 2, "constructive": 1, "backtracking": 1, "repair": 2, "annealing": 2},
+        "maxAttempts": 30,
+        "placementAttempts": 120,
+        "annealIterations": 100,
+        "minClearance": 10
+      }
+    },
+    {
+      "id": "epic-pressure",
+      "tier": "epic",
+      "vehicles": [11, 15],
+      "colors": [4, 6],
+      "vehicleTypes": {"car": 4, "minibus": 3, "coaster": 3, "long_bus": 1},
+      "colorAssignment": "balanced",
+      "parkingBays": [4, 6],
+      "garage": {"width": [1100, 1400], "height": [750, 950]},
+      "waitingSlots": [20, 26],
+      "feed": {
+        "queues": [2, 3],
+        "strategies": {"shuffled": 2, "round_robin": 2, "per_queue_shuffle": 4, "blocks": 1},
+        "splits": {"chunks": 1, "interleave": 1},
+        "shufflePattern": true
+      },
+      "layout": {
+        "algorithms": {"random": 2, "constructive": 1, "backtracking": 1, "repair": 2, "annealing": 2},
+        "maxAttempts": 30,
+        "placementAttempts": 130,
+        "annealIterations": 120,
+        "minClearance": 10
+      }
+    },
+    {
+      "id": "legendary-gauntlet",
+      "tier": "legendary",
+      "vehicles": [12, 16],
+      "colors": [4, 6],
+      "vehicleTypes": {"car": 4, "minibus": 3, "coaster": 3, "long_bus": 1},
+      "colorAssignment": "balanced",
+      "parkingBays": [4, 6],
+      "garage": {"width": [1150, 1400], "height": [750, 950]},
+      "waitingSlots": [24, 30],
+      "feed": {
+        "queues": [2, 3],
+        "strategies": {"shuffled": 2, "round_robin": 1, "per_queue_shuffle": 4, "blocks": 1},
+        "splits": {"chunks": 1, "interleave": 1},
+        "shufflePattern": true
+      },
+      "layout": {
+        "algorithms": {"random": 2, "constructive": 1, "backtracking": 1, "repair": 2, "annealing": 2},
+        "maxAttempts": 30,
+        "placementAttempts": 130,
+        "annealIterations": 120,
+        "minClearance": 10
+      }
+    }
+  ]
+}

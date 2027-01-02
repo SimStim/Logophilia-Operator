@@ -1,5 +1,5 @@
 extends RefCounted
-## Scoring tests: final scoring (scoreVersion 2), hint/clean score ranking,
+## Scoring tests: final scoring (scoreVersion 3), hint/clean score ranking,
 ## Frank quip table rotation and score-version save resets.
 
 const Scoring = preload("res://src/app/scoring.gd")
@@ -17,11 +17,44 @@ static func _remove(path: String) -> void:
 
 static func run(t) -> void:
 	t.begin("scoring")
-	t.eq(Scoring.SCORE_VERSION, 2, "scoreVersion 2")
-	t.eq(Scoring.base_score_from_metrics({"winningStates": 42, "losingStates": 43}), 2024, "base score uses losing/winning ratio rounded half-up")
-	t.eq(Scoring.base_score_from_metrics({"winningStates": 0, "losingStates": 0}), 1000, "base score min ratio 0")
-	t.eq(Scoring.base_score_from_metrics({"winningStates": 8, "losingStates": 1}), 1125, "exact quarter ratio")
-	t.eq(Scoring.base_score_from_metrics({"winningStates": 2000, "losingStates": 1}), 1001, "half-up rounding (.5 rounds up)")
+	t.eq(Scoring.SCORE_VERSION, 3, "scoreVersion 3")
+	t.eq(Scoring.base_score_from_metrics({}), 1000, "empty metrics use base floor")
+	t.eq(Scoring.base_score_from_metrics({"winningStates": 0, "losingStates": 0}), 1000, "zero metrics use base floor")
+	var ui_metrics: Dictionary = {
+		"legalFirstMoves": 3, "winningFirstMoves": 3, "losingFirstMoves": 0,
+		"reachableStates": 85, "winningStates": 42, "losingStates": 43,
+		"decisionStates": 41, "forcedStates": 19, "trapStates": 27,
+		"autoFinishStates": 1, "maxSolutionDepth": 6,
+	}
+	t.eq(Scoring.base_score_from_metrics(ui_metrics), 4712, "composite score combines trap/critical/search/layout")
+	var epic_metrics: Dictionary = {
+		"legalFirstMoves": 3, "winningFirstMoves": 3, "losingFirstMoves": 0,
+		"reachableStates": 1541, "winningStates": 150, "losingStates": 1391,
+		"decisionStates": 149, "forcedStates": 113, "trapStates": 76,
+		"autoFinishStates": 33, "maxSolutionDepth": 12,
+	}
+	t.eq(Scoring.base_score_from_metrics(epic_metrics), 4547, "dense trap/critical level scores in epic range")
+	var trap_heavy: Dictionary = {
+		"legalFirstMoves": 2, "winningFirstMoves": 1, "losingFirstMoves": 1,
+		"reachableStates": 2000, "winningStates": 500, "losingStates": 1500,
+		"decisionStates": 200, "forcedStates": 120, "trapStates": 100,
+		"autoFinishStates": 10, "maxSolutionDepth": 12,
+	}
+	t.eq(Scoring.base_score_from_metrics(trap_heavy), 5547, "early trap + high critical density raises score")
+	var trivial_metrics: Dictionary = {
+		"legalFirstMoves": 4, "winningFirstMoves": 4, "losingFirstMoves": 0,
+		"reachableStates": 100, "winningStates": 100, "losingStates": 0,
+		"decisionStates": 90, "forcedStates": 10, "trapStates": 0,
+		"autoFinishStates": 80, "maxSolutionDepth": 8,
+	}
+	t.eq(Scoring.base_score_from_metrics(trivial_metrics), 100, "auto-finish trivial level floors at minimum score")
+	var huge_metrics: Dictionary = {
+		"legalFirstMoves": 1000000000, "winningFirstMoves": 1, "losingFirstMoves": 999999999,
+		"reachableStates": 1000000001, "winningStates": 1, "losingStates": 1000000000,
+		"decisionStates": 1000000000, "forcedStates": 1000000000, "trapStates": 1000000000,
+		"autoFinishStates": 0, "maxSolutionDepth": 1000,
+	}
+	t.eq(Scoring.base_score_from_metrics(huge_metrics), 9100, "huge search/trap metrics stay on bounded scale")
 
 	var fast: Dictionary = Scoring.compute_values(7356, 0, 0)
 	t.eq(int(fast["baseScore"]), 7356, "compute base")

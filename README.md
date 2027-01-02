@@ -10,7 +10,7 @@ Tourists queue at the top; a limited waiting row sits in the middle; arrived bus
 - **Two editions from one source:** Operator is fully playable; Galore contains the complete level pool. Paid-only code is physically excluded from free builds, not hidden behind a flag.
 - **Deterministic and solver-verified:** `src/core/` is pure integer-based rules shared by runtime, solver, validator, generator and tests. Every shipped level has an offline proof, witness and `contentHash`.
 - **Data-driven level pool:** `data/levels/all/` is the source pool. The generator writes new levels there; the indexer derives the operator/free and paid edition directories plus pack manifests from `tools/level_config.json`. Free includes all Common (zero-losing tutorial) levels and a configured share of the non-Common tiers.
-- **Exact scoring and hints:** deterministic `scoreVersion = 2`; *Call Frank* billboard gives one solver-proven next move for a score penalty; clean bests rank above hinted bests.
+- **Exact scoring and hints:** deterministic `scoreVersion = 3` bounded composite difficulty score; *Call Frank* billboard gives one solver-proven next move for a score penalty; clean bests rank above hinted bests.
 - **Vault and Auto-Resolve:** Vault skips a level without score and keeps it revisitable; Auto-Resolve finishes a proven winning position; Auto Play on Idle demonstrates a level after inactivity.
 - **Themes, fonts and languages:** System / Light / Dark / exact-palette C=64 and ZX Spectrum themes, five-level font scale, JetBrains Mono Latin-1 font, Font Awesome Free 7.3.1 Solid icons, and English / German / Spanish / Brazilian Portuguese localization including Frank's quips.
 - **Soundtracker:** cached remote OST playback on a dedicated `Music` bus with real 10-band EQ presets, metadata deck, scrollable playlist and a retro mini spectrum delayed so visuals never lead audio.
@@ -19,7 +19,7 @@ Tourists queue at the top; a limited waiting row sits in the middle; arrived bus
 
 ## Gameplay and presentation
 
-- **Rules versions:** `rulesVersion = 2`, `schemaVersion = 2`, `scoreVersion = 2`, `saveVersion = 3`.
+- **Rules versions:** `rulesVersion = 2`, `schemaVersion = 2`, `scoreVersion = 3`, `saveVersion = 3`.
 - **Boarding:** event-driven SQ/WA/feed model with a FIFO approach lane. Dispatched buses may leave the garage even when parking is full and wait in the approach lane until a bay frees.
 - **Garage and terminal:** oriented rectangles at arbitrary integer angles move forward only; forward corridors are swept to the garage boundary; blocked taps show bumper-car contact and blocker shake; no persistent markers or chevrons. Terminal platforms are one row of 45° bays above a single-occupancy drive lane.
 - **Presentation:** CRT overlays, directional raster vehicle/tourist art, procedural audio and weather effects, idle demo/attract mode, Vault flow and versioned local save/settings.

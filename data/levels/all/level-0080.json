@@ -1,328 +1,1244 @@
 {
   "colors": [
-    "color-2",
     "color-6",
     "color-3",
-    "color-4"
+    "color-2",
+    "color-4",
+    "color-5",
+    "color-1"
   ],
-  "contentHash": "d87aaecdc05ca64b82464b2c95ec2cd2c5764d6f669e0125048e26bd5ef54cf7",
   "feed": {
     "pattern": [
-      0.0,
-      1.0
+      2,
+      0,
+      1
     ],
     "queues": [
       [
-        "color-4",
-        "color-2",
-        "color-6",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
+        "color-5",
         "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
-        "color-3",
-        "color-4",
-        "color-2",
-        "color-6",
-        "color-3",
-        "color-4",
-        "color-2"
+        "color-3"
       ],
       [
-        "color-6",
-        "color-3",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-2",
+        "color-1",
+        "color-3"
+      ],
+      [
         "color-4",
-        "color-2",
         "color-6",
-        "color-3",
         "color-4",
-        "color-2",
         "color-6",
-        "color-3",
         "color-4",
-        "color-2",
         "color-6",
-        "color-3",
         "color-4",
-        "color-2",
         "color-6",
-        "color-3",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-3",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-3",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-3",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-3",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-2",
+        "color-4",
         "color-6",
-        "color-2",
-        "color-6",
-        "color-2",
-        "color-6",
-        "color-2",
-        "color-6",
-        "color-2",
-        "color-6",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2",
-        "color-2"
+        "color-3"
       ]
     ]
   },
   "garage": {
-    "height": 686.0,
-    "width": 1142.0
+    "height": 800,
+    "width": 1211
   },
   "id": "level-0080",
-  "parkingBays": 7.0,
-  "rulesVersion": 2.0,
-  "schemaVersion": 2.0,
-  "solver": {
-    "allWinnable": true,
-    "metrics": {
-      "autoFinishStates": 236.0,
-      "decisionStates": 748.0,
-      "forcedStates": 236.0,
-      "legalFirstMoves": 4.0,
-      "losingFirstMoves": 0.0,
-      "losingStates": 0.0,
-      "maxSolutionDepth": 9.0,
-      "reachableStates": 749.0,
-      "trapStates": 0.0,
-      "winningFirstMoves": 4.0,
-      "winningStates": 749.0
-    },
-    "solutionCount": "2268",
-    "solutionCountCapped": false,
-    "solutionFormat": "vehicle_indices_v1",
-    "solutions": [],
-    "solvedWithRulesVersion": 2.0,
-    "winnable": true,
-    "witness": [
-      "v0",
-      "v3",
-      "v2",
-      "v1",
-      "v4",
-      "v5",
-      "v6",
-      "v7",
-      "v8"
-    ]
-  },
-  "tier": "uncommon",
-  "title": "Level 0038",
+  "parkingBays": 4,
+  "rulesVersion": 2,
+  "schemaVersion": 2,
+  "tier": "rare",
+  "title": "Level 0080",
   "vehicles": [
     {
-      "capacity": 4.0,
-      "color": "color-4",
-      "exitPaths": [],
+      "capacity": 4,
+      "color": "color-2",
+      "exitPaths": [
+        "v5"
+      ],
       "id": "v0",
       "pose": {
-        "angle": 165.0,
-        "length": 170.0,
-        "width": 75.0,
-        "x": 126.0,
-        "y": 529.0
+        "angle": 327,
+        "length": 170,
+        "width": 75,
+        "x": 206,
+        "y": 149
       },
       "type": "car"
     },
     {
-      "capacity": 12.0,
-      "color": "color-3",
-      "exitPaths": [
-        "v2"
-      ],
+      "capacity": 4,
+      "color": "color-1",
+      "exitPaths": [],
       "id": "v1",
       "pose": {
-        "angle": 94.0,
-        "length": 250.0,
-        "width": 95.0,
-        "x": 693.0,
-        "y": 242.0
+        "angle": 341,
+        "length": 170,
+        "width": 75,
+        "x": 569,
+        "y": 124
       },
-      "type": "coaster"
+      "type": "car"
     },
     {
-      "capacity": 8.0,
-      "color": "color-6",
-      "exitPaths": [
-        "v3"
-      ],
+      "capacity": 12,
+      "color": "color-5",
+      "exitPaths": [],
       "id": "v2",
       "pose": {
-        "angle": 14.0,
-        "length": 210.0,
-        "width": 85.0,
-        "x": 623.0,
-        "y": 610.0
-      },
-      "type": "minibus"
-    },
-    {
-      "capacity": 24.0,
-      "color": "color-2",
-      "exitPaths": [],
-      "id": "v3",
-      "pose": {
-        "angle": 342.0,
-        "length": 330.0,
-        "width": 110.0,
-        "x": 896.0,
-        "y": 548.0
-      },
-      "type": "double_decker"
-    },
-    {
-      "capacity": 8.0,
-      "color": "color-6",
-      "exitPaths": [],
-      "id": "v4",
-      "pose": {
-        "angle": 208.0,
-        "length": 210.0,
-        "width": 85.0,
-        "x": 452.0,
-        "y": 91.0
-      },
-      "type": "minibus"
-    },
-    {
-      "capacity": 16.0,
-      "color": "color-6",
-      "exitPaths": [
-        "v0"
-      ],
-      "id": "v5",
-      "pose": {
-        "angle": 89.0,
-        "length": 290.0,
-        "width": 100.0,
-        "x": 168.0,
-        "y": 180.0
-      },
-      "type": "long_bus"
-    },
-    {
-      "capacity": 12.0,
-      "color": "color-3",
-      "exitPaths": [],
-      "id": "v6",
-      "pose": {
-        "angle": 351.0,
-        "length": 250.0,
-        "width": 95.0,
-        "x": 942.0,
-        "y": 267.0
+        "angle": 159,
+        "length": 250,
+        "width": 95,
+        "x": 148,
+        "y": 648
       },
       "type": "coaster"
     },
     {
-      "capacity": 24.0,
+      "capacity": 8,
       "color": "color-2",
       "exitPaths": [
         "v1",
-        "v6"
+        "v5"
+      ],
+      "id": "v3",
+      "pose": {
+        "angle": 244,
+        "length": 210,
+        "width": 85,
+        "x": 551,
+        "y": 364
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-6",
+      "exitPaths": [
+        "v3",
+        "v9",
+        "v10"
+      ],
+      "id": "v4",
+      "pose": {
+        "angle": 341,
+        "length": 170,
+        "width": 75,
+        "x": 230,
+        "y": 399
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 4,
+      "color": "color-4",
+      "exitPaths": [],
+      "id": "v5",
+      "pose": {
+        "angle": 287,
+        "length": 170,
+        "width": 75,
+        "x": 352,
+        "y": 147
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 8,
+      "color": "color-1",
+      "exitPaths": [],
+      "id": "v6",
+      "pose": {
+        "angle": 41,
+        "length": 210,
+        "width": 85,
+        "x": 403,
+        "y": 634
+      },
+      "type": "minibus"
+    },
+    {
+      "capacity": 4,
+      "color": "color-6",
+      "exitPaths": [
+        "v10"
       ],
       "id": "v7",
       "pose": {
-        "angle": 336.0,
-        "length": 330.0,
-        "width": 110.0,
-        "x": 404.0,
-        "y": 488.0
+        "angle": 304,
+        "length": 170,
+        "width": 75,
+        "x": 1032,
+        "y": 437
       },
-      "type": "double_decker"
+      "type": "car"
     },
     {
-      "capacity": 16.0,
-      "color": "color-4",
+      "capacity": 4,
+      "color": "color-6",
       "exitPaths": [
-        "v1"
+        "v7"
       ],
       "id": "v8",
       "pose": {
-        "angle": 340.0,
-        "length": 290.0,
-        "width": 100.0,
-        "x": 457.0,
-        "y": 313.0
+        "angle": 0,
+        "length": 170,
+        "width": 75,
+        "x": 826,
+        "y": 564
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 16,
+      "color": "color-3",
+      "exitPaths": [
+        "v2",
+        "v3"
+      ],
+      "id": "v9",
+      "pose": {
+        "angle": 149,
+        "length": 290,
+        "width": 100,
+        "x": 745,
+        "y": 216
       },
       "type": "long_bus"
+    },
+    {
+      "capacity": 8,
+      "color": "color-4",
+      "exitPaths": [
+        "v1",
+        "v5",
+        "v9"
+      ],
+      "id": "v10",
+      "pose": {
+        "angle": 189,
+        "length": 210,
+        "width": 85,
+        "x": 1061,
+        "y": 132
+      },
+      "type": "minibus"
     }
   ],
-  "waitingSlots": 10.0
+  "waitingSlots": 17,
+  "contentHash": "b84e7854e391753ab322dd0944ac00dd9c82b6b6640b683782fa834ac458a6f7",
+  "solver": {
+    "solvedWithRulesVersion": 2,
+    "winnable": true,
+    "witness": [
+      "v1",
+      "v2",
+      "v5",
+      "v3",
+      "v6",
+      "v9",
+      "v10",
+      "v0",
+      "v4",
+      "v7",
+      "v8"
+    ],
+    "solutionCount": "780",
+    "solutionCountCapped": false,
+    "metrics": {
+      "legalFirstMoves": 4,
+      "winningFirstMoves": 3,
+      "losingFirstMoves": 1,
+      "reachableStates": 4459,
+      "winningStates": 526,
+      "losingStates": 3933,
+      "decisionStates": 525,
+      "forcedStates": 163,
+      "trapStates": 98,
+      "autoFinishStates": 280,
+      "maxSolutionDepth": 11
+    },
+    "allWinnable": false,
+    "solutionFormat": "losing_indices_v1",
+    "solutions": [
+      [
+        1,
+        2,
+        5,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        6,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        6,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        6,
+        3,
+        0
+      ],
+      [
+        1,
+        2,
+        5,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        2,
+        6,
+        5,
+        0
+      ],
+      [
+        1,
+        2,
+        6,
+        5,
+        3,
+        0
+      ],
+      [
+        1,
+        2,
+        6,
+        5,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        6,
+        3,
+        0
+      ],
+      [
+        1,
+        5,
+        2,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        6,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        9,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        2,
+        9,
+        10,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        6,
+        2,
+        0
+      ],
+      [
+        1,
+        5,
+        3,
+        6,
+        2,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        2,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        2,
+        3,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        2,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        3,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        3,
+        2,
+        0
+      ],
+      [
+        1,
+        5,
+        6,
+        3,
+        2,
+        9,
+        0
+      ],
+      [
+        1,
+        6,
+        2,
+        5,
+        0
+      ],
+      [
+        1,
+        6,
+        2,
+        5,
+        3,
+        0
+      ],
+      [
+        1,
+        6,
+        2,
+        5,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        2,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        2,
+        3,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        2,
+        3,
+        9,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        3,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        3,
+        2,
+        0
+      ],
+      [
+        1,
+        6,
+        5,
+        3,
+        2,
+        9,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        6,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        9,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        6,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        6,
+        3,
+        0
+      ],
+      [
+        2,
+        1,
+        5,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        2,
+        1,
+        6,
+        5,
+        0
+      ],
+      [
+        2,
+        1,
+        6,
+        5,
+        3,
+        0
+      ],
+      [
+        2,
+        1,
+        6,
+        5,
+        3,
+        9,
+        0
+      ],
+      [
+        2,
+        5,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        6,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        9,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        6,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        6,
+        3,
+        0
+      ],
+      [
+        2,
+        5,
+        1,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        2,
+        5,
+        6
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        5,
+        0
+      ],
+      [
+        5,
+        1,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        6,
+        3,
+        0
+      ],
+      [
+        5,
+        1,
+        2,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        6,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        9,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        2,
+        9,
+        10,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        6,
+        2,
+        0
+      ],
+      [
+        5,
+        1,
+        3,
+        6,
+        2,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        2,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        2,
+        3,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        2,
+        3,
+        9,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        3,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        3,
+        2,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        3,
+        2,
+        9,
+        0
+      ],
+      [
+        5,
+        2,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        6,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        6,
+        9,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        9,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        9,
+        6,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        3,
+        9,
+        10,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        6,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        6,
+        3,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        6,
+        3,
+        9,
+        0
+      ],
+      [
+        5,
+        2,
+        6
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        6
+      ]
+    ]
+  }
 }

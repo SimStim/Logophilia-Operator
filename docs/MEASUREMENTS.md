@@ -1,6 +1,6 @@
 # Operator — Presentation, Scoring, Audio and Content
 
-`schemaVersion = 2`, `rulesVersion = 2`, `scoreVersion = 2`, `saveVersion = 3`. Graphics live under `assets/` (Frank billboard/headshot/portrait, vault door, Godot icon, CRT monitor, window-view background, five raster vehicle designs, six manuscript tourist tokens, editor portraits, genre art, flags, star, wordmark, achievements icons); UI icons use Font Awesome Free 7.3.1 Solid, text uses JetBrains Mono Latin-1. See [ASSET_HANDOFF.md](ASSET_HANDOFF.md) for placement and import details.
+`schemaVersion = 2`, `rulesVersion = 2`, `scoreVersion = 3`, `saveVersion = 3`. Graphics live under `assets/` (Frank billboard/headshot/portrait, vault door, Godot icon, CRT monitor, window-view background, five raster vehicle designs, six manuscript tourist tokens, editor portraits, genre art, flags, star, wordmark, achievements icons); UI icons use Font Awesome Free 7.3.1 Solid, text uses JetBrains Mono Latin-1. See [ASSET_HANDOFF.md](ASSET_HANDOFF.md) for placement and import details.
 
 ## 1. Boarding and presentation
 
@@ -16,7 +16,7 @@
 
 ## 2. Call Frank and scoring
 
-- `src/app/scoring.gd` (`scoreVersion = 2`): `baseScore = 1000 + round_half_up(1000*losingStates/max(1,winningStates))`; `elapsedSeconds = floor(elapsed_ms/1000)`; `timeLoss = min(elapsedSeconds, floor(baseScore*10/100))`; `cleanScore = max(0, baseScore - timeLoss)`; `hintPenalty = floor(cleanScore*10/100)`; `finalScore = max(0, cleanScore - hintCalls*hintPenalty)`.
+- `src/app/scoring.gd` (`scoreVersion = 3`): bounded composite integer `baseScore` in `100..10000` from stored solver metrics (trap/critical-choice density, early traps, auto-finish triviality, search/decision size, layout pressure; see GAME_RULES §9); `elapsedSeconds = floor(elapsed_ms/1000)`; `timeLoss = min(elapsedSeconds, floor(baseScore*10/100))`; `cleanScore = max(0, baseScore - timeLoss)`; `hintPenalty = floor(cleanScore*10/100)`; `finalScore = max(0, cleanScore - hintCalls*hintPenalty)`.
 - Better Call Frank billboard requests `Solver.next_winning_action` (or stored solution); highlights the garage bus with pulsing ring/vibration and a Frank quip from `data/i18n/frank_quips.json`; never dispatches or pauses the timer; no charge/highlight when unwinnable; clean/hinted bests separate with clean ranking above hinted.
 
 ## 3. Audio, Soundtracker and demo
@@ -26,7 +26,7 @@
 
 ## 4. Content and verification
 
-- `data/levels/all/` is the source pool. `tools/level_config.json` defines paths, `freeStride`, pack paths and achievement-set directory. The offline generator (`tools/generate_levels.php` + persistent `tools/rules_bridge.gd` + `tools/generator_ranges.json` + `tools/level_pipeline.gd`/`layout_generator.gd`) writes proven candidates to `allDir`; `tools/index_levels.php` puts zero-losing levels in Common, sorts remaining levels by game `baseScore` and tiers them by score (Uncommon 0–2999, Rare 3000–4999, Epic 5000–9999, Legendary 10000+), rewrites paid/free directories, packs and the free-level achievement marker. `data/packs/free.json` and `paid.json` carry ordered IDs and `levelsDir`; generated levels include proofs/witnesses/contentHash.
+- `data/levels/all/` is the source pool. `tools/level_config.json` defines paths, `freeStride`, pack paths and achievement-set directory. The offline generator (`tools/generate_levels.php` + persistent `tools/rules_bridge.gd` + `tools/generator_ranges.json` + `tools/level_pipeline.gd`/`layout_generator.gd`) writes proven candidates to `allDir`; `tools/index_levels.php` puts zero-losing levels in Common, sorts remaining levels by game `baseScore` and tiers them by score (Uncommon 0–1999, Rare 2000–2999, Epic 3000–3999, Legendary 4000+), rewrites paid/free directories, packs and the free-level achievement marker. `data/packs/free.json` and `paid.json` carry ordered IDs and `levelsDir`; generated levels include proofs/witnesses/contentHash.
 - **Validation:** `tools/validate_levels.gd` checks structure, geometry, peeling, content bounds, hash, witness/solution replay and solver metadata; stored proofs are verified by tooling rather than re-solved in CI.
 - **Automated checks:** `tests/run_tests.gd` covers core rules/solver/validator/generator/save/scoring/progression/audio/music/achievements/leaderboards; `tests/run_ui_tests.gd` covers UI flows, input, timers, overlays, localization, themes, Soundtracker, achievements/leaderboards views and demo. CI runs both plus free/paid PCK dry-run exports and isolation scans; PHP scripts lint clean.
 - **Builds:** signed R8-minified free/paid APKs/AABs build via `tools/build_release.sh` and scan clean/isolated; release builds copy matching official Godot Android native debug symbols beside the artifact.

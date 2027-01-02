@@ -301,11 +301,15 @@ At the end of a cascade, no parked vehicle is eligible to board. If parking is f
 
 ## 9. Scoring contract
 
-The scoring algorithm is finalized as follows and implemented in `src/app/scoring.gd` (`scoreVersion = 2`; rulesVersion is independent):
+The scoring algorithm is finalized as follows and implemented in `src/app/scoring.gd` (`scoreVersion = 3`; rulesVersion is independent):
 
-- **Base score:** derived from the level's pre-calculated exact solver state graph:
-  - `ratio = losingStates / max(1, winningStates)` (from the stored exact solver metrics)
-  - `baseScore = 1000 + round(1000 * ratio)`, rounded to the nearest integer (halves up).
+- **Base score:** a bounded composite difficulty score (integer `100..10000`) derived from the level's pre-calculated exact solver state graph and stored metrics, using deterministic integer math only:
+  - base floor `1000`, plus up to `2800` for trap density (`trapStates / decisionStates`) and up to `2800` for critical-choice density (approximated from trap and forced states);
+  - up to `900` for early root traps (`losingFirstMoves / legalFirstMoves`, with a bonus when only one first move is winning);
+  - less up to `2800` for auto-finish triviality (`autoFinishStates / decisionStates`);
+  - up to `1200` for logarithmically compressed search/decision size (`reachableStates`, `decisionStates`);
+  - up to `1300` for layout pressure (initially blocked vehicles relative to dispatch depth and total vehicle depth);
+  - `baseScore = clamp(total, 100, 10000)`; tier bands for indexed non-Common levels are Uncommon 0–1999, Rare 2000–2999, Epic 3000–3999, Legendary 4000+.
   - Base score is fixed per level version and depends only on the offline proof, never on runtime search.
 - **Time adjustment (bounded deduction):**
   - `elapsedSeconds = floor(elapsed_ms / 1000)` where the timer starts on the first legal dispatch and stops at win, loss, or auto-finish trigger.

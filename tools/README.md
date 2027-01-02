@@ -40,12 +40,69 @@ Paths and the free/paid distribution ratio are configured in `tools/level_config
 `index_levels.php` reads every source level in `allDir` (`data/levels/all/*.json`) and leaves that directory untouched. It requires `solver.winnable = true`, computes:
 
 ```text
-baseScore = 1000 + floor((2000 * losingStates + winningStates) / (2 * winningStates))
+baseScore = bounded composite scoreVersion 3 in 100..10000 from the stored solver
+metrics (trap/critical-choice density, early traps, auto-finish triviality,
+search/decision size and layout pressure; see docs/GAME_RULES.md section 9)
 ```
 
-All levels with `losingStates == 0` go into the `common` (tutorial) tier in both editions with no ratio filtering. Remaining levels are sorted easiest→hardest by the game's score algorithm (`baseScore`, `reachableStates`, `losingStates`, old ID) and assigned to tiers by `baseScore`: 0–2999 `uncommon`, 3000–4999 `rare`, 5000–9999 `epic`, 10000+ `legendary`. Levels are renumbered sequentially as `level-0001.json`… (common first, then remaining tiers easiest→hardest) and both edition directories are regenerated: the full set into `paidDir`, while `freeDir` receives all Common levels plus every `freeStride`-th non-Common level (default every 2nd, so the ratio applies only to the non-Common tiers). Stale files in both output directories are removed. It then updates the configured pack manifests with ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`) and `data/achievement_sets/free_levels.json`. `--dry-run` prints mapping/tier/free selection without changes.
+All levels with `losingStates == 0` go into the `common` (tutorial) tier in both editions with no ratio filtering. Remaining levels are sorted easiest→hardest by the game's score algorithm (`baseScore`, `reachableStates`, `losingStates`, old ID) and assigned to tiers by `baseScore`: 0–1999 `uncommon`, 2000–2999 `rare`, 3000–3999 `epic`, 4000+ `legendary`. Levels are renumbered sequentially as `level-0001.json`… (common first, then remaining tiers easiest→hardest) and both edition directories are regenerated: the full set into `paidDir`, while `freeDir` receives all Common levels plus every `freeStride`-th non-Common level (default every 2nd, so the ratio applies only to the non-Common tiers). Stale files in both output directories are removed. It then updates the configured pack manifests with ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`) and `data/achievement_sets/free_levels.json`. `--dry-run` prints mapping/tier/free selection without changes.
 
 **Caution:** renumbering changes IDs/filenames; saves/leaderboard records follow canonical gameplay `contentHash` (excludes id/title/tier), so surviving levels retain progress/scores and removed levels remain frozen orphans. Run `--dry-run` first.
+
+### Rust generator/search staging (M2)
+
+`tools/levelgen_rs/` contains the offline Rust search engine. M2 writes ranked
+raw candidates to a staging directory; candidates have no trusted `solver`,
+`contentHash`, proof or verified tier, and are not shipped until the future
+GDScript sieve (M3) re-validates them. Default per-tier specs/targets live in
+`tools/levelgen_rs/generator_specs.json`; see `tools/levelgen_rs/README.md`
+for config fields, feed/layout algorithms, new tool metrics and the manifest
+contract.
+
+```sh
+cargo build --release --manifest-path tools/levelgen_rs/Cargo.toml
+tools/levelgen_rs/target/release/levelgen_rs generate \
+  --specs tools/levelgen_rs/generator_specs.json \
+  --out temp/staging --seed 1 --jobs-per-spec 50 --top-per-tier 5
+tools/levelgen_rs/target/release/levelgen_rs validate temp/staging/candidate-0001.json
+```
+
+The existing PHP/GDScript generator (`tools/generate_levels.php`) remains the
+fallback path until the new pipeline is integrated.
+
+### GDScript authoritative sieve (M3)
+
+`tools/levelgen_sieve.gd` is the authoritative sieve for staged Rust
+candidates. It reads `<staging>/manifest.json` and raw candidate gameplay JSON,
+runs canonical GDScript parse/structural validation, exact `Solver`,
+`ProofBuilder`, `contentHash`, metrics and current final score/tier, and
+atomically accepts only fully verified levels into `data/levels/all/` (or
+`--out-dir`). Candidates are assigned the next `level-NNNN` IDs and checked
+against existing hashes in all/free/paid directories. It also compares Rust
+manifest diagnostics against fresh GDScript recomputations (standard solver
+metrics, new M2 tool metrics, layout quality, winnability, solution count/cap)
+and records any disagreement as a hard failure with the candidate rejected.
+The manifest's deterministic `rejected_samples` (`rejected/*.json`) are
+audited through GDScript to monitor false-negative pruning.
+
+```sh
+GODOT=/path/to/godot
+"$GODOT" --headless --path . --script res://tools/levelgen_sieve.gd -- \
+  --staging temp/staging
+# Options: --out-dir <dir> --report <path> --max-solutions N
+#          --audit-limit N --dry-run --no-tier-budget
+```
+
+The default report is `<staging>/sieve_report.json` and contains `summary`
+(accepted/rejected counts, rejection reason buckets, tier mismatches, Rust
+disagreement counts/categories, rejected-audit outcome counts), `accepted`
+(level ID/path/hash/final tier/base score/proof summary/metrics), `rejected`
+(reason and stage per candidate), `rust_disagreements`, and `rejected_audit`.
+The script exits nonzero if any Rust/GDScript disagreement or write failure is
+found. The final score/tier calculation mirrors `src/app/scoring.gd` and
+`tools/index_levels.php` (bounded composite `scoreVersion = 3`; tier bands
+Uncommon 0–1999, Rare 2000–2999, Epic 3000–3999, Legendary 4000+); keep all
+three synchronized.
 
 ## Validation, solving and reports
 
@@ -68,7 +125,7 @@ All levels with `losingStates == 0` go into the `common` (tutorial) tier in both
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/all/` is the source pool; `index_levels.php` derives the paid set (zero-losing levels in Common, remaining levels tiered by `baseScore`: Uncommon 0–2999, Rare 3000–4999, Epic 5000–9999, Legendary 10000+) and the free set (all Common levels plus every `freeStride`-th non-Common level). Levels generated with `generate_levels.php` include verified proofs and witnesses under these rules.
+**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/all/` is the source pool; `index_levels.php` derives the paid set (zero-losing levels in Common, remaining levels tiered by `baseScore`: Uncommon 0–1999, Rare 2000–2999, Epic 3000–3999, Legendary 4000+) and the free set (all Common levels plus every `freeStride`-th non-Common level). Levels generated with `generate_levels.php` include verified proofs and witnesses under these rules.
 
 ## Art import
 
