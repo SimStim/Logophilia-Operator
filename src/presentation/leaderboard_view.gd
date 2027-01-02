@@ -2,7 +2,8 @@ extends "res://src/presentation/level_select_view.gd"
 ## Full-screen leaderboard view using the standard persistent app header and
 ## top menu template (Vault / Levels / Flag / About / Settings). Shows the
 ## Play Games ranking per difficulty (stars-only tier tabs matching the level
-## explorer) with a Free/Paid toggle available in both editions.
+## explorer) with an Operator/Galore toggle (internal free/paid board sets)
+## available in both editions.
 
 const LeaderboardService = preload("res://src/app/leaderboard_service.gd")
 const UiText = preload("res://src/app/ui_text.gd")

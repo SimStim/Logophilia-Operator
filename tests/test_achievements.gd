@@ -145,9 +145,11 @@ static func _test_catalog(t) -> void:
 		var pts: int = AchievementDefs.points(str(key))
 		t.check(pts >= 5 and pts <= 200 and pts % 5 == 0, "points are 5..200 multiple of 5: %s" % str(key))
 		total += pts
-	t.eq(total, 1080, "catalog points total 1080")
+	t.eq(total, 1280, "catalog points total 1280")
 	t.eq(AchievementDefs.points("ach_completionist_free"), 100, "Completionist points match Legendary completion")
 	t.eq(AchievementDefs.points("ach_completionist_galore"), 100, "Galore Completionist points match Legendary completion")
+	t.eq(AchievementDefs.points("ach_platinum_free"), 120, "Operator Platinum awards 120 points")
+	t.eq(AchievementDefs.points("ach_platinum_galore"), 140, "Galore Platinum awards 140 points")
 	for lang in I18n.LANGUAGES:
 		for key in AchievementDefs.all_keys():
 			var lname: String = AchievementDefs.localized_name(str(key), str(lang))

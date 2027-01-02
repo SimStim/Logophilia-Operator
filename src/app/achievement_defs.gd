@@ -244,14 +244,14 @@ const CATALOG: Dictionary = {
 	"ach_platinum_free": {
 		"name": "Operator Platinum",
 		"description": "Unlock every achievement in Operator.",
-		"points": 20,
+		"points": 120,
 		"state": "Revealed",
 		"edition": "free",
 	},
 	"ach_platinum_galore": {
 		"name": "Galore Platinum",
 		"description": "Unlock every achievement in Operator Galore.",
-		"points": 40,
+		"points": 140,
 		"state": "Revealed",
 		"edition": "galore",
 	},

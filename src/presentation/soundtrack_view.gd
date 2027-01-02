@@ -8,6 +8,11 @@ const MusicEqPresets = preload("res://src/app/music_eq_presets.gd")
 const UiText = preload("res://src/app/ui_text.gd")
 
 const SPECTRUM_BANDS: int = 18
+## Deliberate retro display lag: keeps the visualization behind audible audio
+## across device output pipelines (emulator measured ~181 ms; add margin so
+## visuals never precede the sound).
+const VISUALIZER_DELAY_SECONDS: float = 0.25
+const SPECTRUM_HISTORY_CAPACITY: int = 128
 const MARQUEE_SPEED: float = 42.0
 const MARQUEE_WAIT_SECONDS: float = 2.0
 const FADER_DB_LIMIT: float = 12.0
@@ -26,6 +31,11 @@ var _marquee_wait: float = 0.0
 var _marquee_phase: String = "scroll_left"
 var _spectrum_levels: PackedFloat32Array = PackedFloat32Array()
 var _spectrum_peaks: PackedFloat32Array = PackedFloat32Array()
+var _spectrum_history: PackedFloat32Array = PackedFloat32Array()
+var _spectrum_history_times: PackedFloat64Array = PackedFloat64Array()
+var _spectrum_history_write: int = 0
+var _spectrum_history_count: int = 0
+var _spectrum_clock: float = 0.0
 var _fader_display: Array[float] = []
 var _scroll_from_list: bool = false
 
@@ -107,6 +117,7 @@ func _ensure_visual_state() -> void:
 	if _spectrum_peaks.size() != SPECTRUM_BANDS:
 		_spectrum_peaks.resize(SPECTRUM_BANDS)
 		_spectrum_peaks.fill(0.0)
+	_ensure_spectrum_history()
 	_fader_display = _current_display_gains()
 	_marquee_title = ""
 	_marquee_offset = 0.0
@@ -363,19 +374,64 @@ func _update_faders(delta: float) -> void:
 		_fader_display[i] = lerpf(float(_fader_display[i]), float(target[i]), blend)
 
 
+func _ensure_spectrum_history() -> void:
+	var needed: int = SPECTRUM_HISTORY_CAPACITY * SPECTRUM_BANDS
+	if _spectrum_history.size() == needed and _spectrum_history_times.size() == SPECTRUM_HISTORY_CAPACITY:
+		return
+	_spectrum_history.resize(needed)
+	_spectrum_history.fill(0.0)
+	_spectrum_history_times.resize(SPECTRUM_HISTORY_CAPACITY)
+	_spectrum_history_times.fill(-1.0e20)
+	_spectrum_history_write = 0
+	_spectrum_history_count = 0
+	_spectrum_clock = 0.0
+
+
+func _record_spectrum_frame(live: PackedFloat32Array, delta: float) -> void:
+	_spectrum_clock += maxf(0.0, delta)
+	var slot: int = _spectrum_history_write
+	var base: int = slot * SPECTRUM_BANDS
+	for i in range(SPECTRUM_BANDS):
+		var value: float = float(live[i]) if i < live.size() else 0.0
+		_spectrum_history[base + i] = clampf(value, 0.0, 1.0)
+	_spectrum_history_times[slot] = _spectrum_clock
+	_spectrum_history_write = (slot + 1) % SPECTRUM_HISTORY_CAPACITY
+	if _spectrum_history_count < SPECTRUM_HISTORY_CAPACITY:
+		_spectrum_history_count += 1
+
+
+func _delayed_spectrum_slot() -> int:
+	if _spectrum_history_count <= 0:
+		return -1
+	var target_time: float = _spectrum_clock - VISUALIZER_DELAY_SECONDS
+	for age in range(_spectrum_history_count):
+		var slot: int = (_spectrum_history_write - 1 - age + SPECTRUM_HISTORY_CAPACITY) % SPECTRUM_HISTORY_CAPACITY
+		if _spectrum_history_times[slot] <= target_time:
+			return slot
+	return -1
+
+
 func _update_spectrum(delta: float) -> void:
-	var target := PackedFloat32Array()
+	var live := PackedFloat32Array()
 	if audio_service != null and audio_service.has_method("spectrum_band_magnitudes"):
-		target = audio_service.spectrum_band_magnitudes(SPECTRUM_BANDS)
+		live = audio_service.spectrum_band_magnitudes(SPECTRUM_BANDS)
 	if _spectrum_levels.size() != SPECTRUM_BANDS:
 		_spectrum_levels.resize(SPECTRUM_BANDS)
 		_spectrum_levels.fill(0.0)
 	if _spectrum_peaks.size() != SPECTRUM_BANDS:
 		_spectrum_peaks.resize(SPECTRUM_BANDS)
 		_spectrum_peaks.fill(0.0)
+	_ensure_spectrum_history()
+	_record_spectrum_frame(live, delta)
+	var delayed_slot: int = _delayed_spectrum_slot()
+	var delayed_base: int = delayed_slot * SPECTRUM_BANDS
 	var attack: float = clampf(delta * 18.0, 0.0, 1.0)
 	for i in range(SPECTRUM_BANDS):
-		var t: float = clampf(float(target[i]) if i < target.size() else 0.0, 0.0, 1.0)
+		var t: float = clampf(
+			float(_spectrum_history[delayed_base + i]) if delayed_slot >= 0 else 0.0,
+			0.0,
+			1.0
+		)
 		var level: float = float(_spectrum_levels[i])
 		if t > level:
 			level = lerpf(level, t, attack)

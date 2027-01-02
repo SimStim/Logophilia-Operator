@@ -63,7 +63,7 @@ func _draw() -> void:
 		draw_string(title_font,
 			Vector2((w - title_w) * 0.5, title_baseline),
 			label, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.WHITE)
-	var tagline_baseline: float = title_baseline + h * 0.038
+	var tagline_baseline: float = _home_tagline_baseline()
 	var tagline_font: Font = Fonts.body()
 	if tagline_font != null:
 		var tagline_text: String = I18n.t(UiText.HOME_TAGLINE)
@@ -114,12 +114,20 @@ func _draw() -> void:
 		_draw_exit_confirm()
 
 
+func _home_tagline_baseline() -> float:
+	var m: Dictionary = _metrics()
+	var h: float = float(m["h"])
+	var top: float = float(m["top_bar"])
+	return top + h * 0.05 + h * 0.29 + h * 0.065 + h * 0.038
+
+
 func _home_play_rect() -> Rect2:
 	var m: Dictionary = _metrics()
 	var w: float = float(m["w"])
 	var h: float = float(m["h"])
-	var top: float = float(m["top_bar"])
-	var play_y: float = top + h * 0.05 + h * 0.29 + h * 0.065 + h * 0.038 + h * 0.045
+	var r: float = _home_help_radius()
+	var gap: float = clampf(h * 0.026, 18.0, 38.0)
+	var play_y: float = _home_extras_row_y() + r + gap
 	var play_w: float = minf(w * 0.72, 420.0)
 	var play_h: float = clampf(h * 0.052, 56.0, 76.0)
 	return Rect2((w - play_w) * 0.5, play_y, play_w, play_h)
@@ -335,12 +343,13 @@ func _home_help_radius() -> float:
 
 
 func _home_extras_row_y() -> float:
-	var play_rect: Rect2 = _home_play_rect()
+	## Shared centre y of the HUD icon row (Achievements / Music / Leaderboards)
+	## placed between the tagline and the Press button.
 	var m: Dictionary = _metrics()
 	var h: float = float(m["h"])
 	var r: float = _home_help_radius()
-	var gap: float = clampf(h * 0.026, 18.0, 38.0)
-	return play_rect.end.y + gap + r
+	var gap: float = clampf(h * 0.020, 14.0, 28.0)
+	return _home_tagline_baseline() + gap + r
 
 
 func _home_help_center() -> Vector2:
@@ -348,22 +357,22 @@ func _home_help_center() -> Vector2:
 	var m: Dictionary = _metrics()
 	var h: float = float(m["h"])
 	var r: float = _home_help_radius()
-	var row_step: float = r * 2.0 + clampf(h * 0.020, 14.0, 24.0)
-	return Vector2(play_rect.get_center().x, _home_extras_row_y() + row_step)
+	var gap: float = clampf(h * 0.026, 18.0, 38.0)
+	return Vector2(play_rect.get_center().x, play_rect.end.y + gap + r)
 
 
 func _home_achievements_center() -> Vector2:
-	## Left extras button, vertically aligned under the Levels top icon.
+	## Left HUD button, vertically aligned under the Levels top icon.
 	return Vector2(_header_levels_center().x, _home_extras_row_y())
 
 
 func _home_soundtrack_center() -> Vector2:
-	## Centre extras button, in the position once used by the help button.
+	## Centre HUD button, centered above the Press button.
 	return Vector2(_home_play_rect().get_center().x, _home_extras_row_y())
 
 
 func _home_leaderboards_center() -> Vector2:
-	## Right extras button, vertically aligned under the About top icon.
+	## Right HUD button, vertically aligned under the About top icon.
 	return Vector2(_header_about_center().x, _home_extras_row_y())
 
 

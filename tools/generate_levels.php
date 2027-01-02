@@ -10,7 +10,7 @@ declare(strict_types=1);
  * validate it, checks W=1 as a prefilter, then tests W candidates (default
  * 10..30). A level is written only when a W candidate has either a complete
  * winning sequence set or a complete minimal losing-prefix cut within
- * --max-solutions (or, when --min-losing-states/--require-losing permits zero
+ * --max-solutions (or, when --min-losing-ratio/--require-losing permits zero
  * losing states, is proven all-winnable and stored with just a witness +
  * allWinnable flag). Both cuts are enumerated; the smaller complete one is
  * stored in solver.solutions.
@@ -33,7 +33,7 @@ declare(strict_types=1);
  * Usage:
  *   php tools/generate_levels.php [--count=N] [--out-dir=PATH] [--seed=N]
  *       [--max-solutions=N] [--max-reachable-states=N] [--attempts=N]
- *       [--min-losing-states=N] [--require-losing] [--ranges=PATH]
+ *       [--min-losing-ratio=N.N] [--require-losing] [--ranges=PATH]
  *       [--godot=PATH] [--quiet]
  */
 
@@ -60,10 +60,10 @@ Options:
                             (default from ranges file, usually 5000)
   --max-reachable-states=N  Reject W candidates above this reachable-state
                             budget before full metrics/enumeration
-  --min-losing-states=N     Only write levels with at least N losing states
-                            (default from ranges file, usually 0; 1 only writes
-                            levels with losingStates > 0)
-  --require-losing          Alias for --min-losing-states=1 (discard all-winnable
+  --min-losing-ratio=N      Only write levels whose losingStates/winningStates
+                            ratio is at least N (decimal, e.g. 0.5 or 1.0;
+                            default from ranges file, usually 0.0)
+  --require-losing          Require a positive losing ratio (discard all-winnable
                             candidates; only write levels with losingStates > 0)
   --attempts=N              Max candidates per requested level (default 100)
   --request-timeout=N       Seconds to wait for one bridge response before
@@ -86,7 +86,7 @@ function parse_cli(array $argv): array {
         'seed' => null,
         'max-solutions' => null,
         'max-reachable-states' => null,
-        'min-losing-states' => null,
+        'min-losing-ratio' => null,
         'require-losing' => false,
         'attempts' => 100,
         'request-timeout' => 60,
@@ -644,12 +644,22 @@ if (!is_array($layoutOpts)) {
     $layoutOpts = [];
 }
 $seedBase = $opts['seed'] !== null ? (int)$opts['seed'] : null;
-$minLosingStates = $opts['min-losing-states'] !== null
-    ? max(0, (int)$opts['min-losing-states'])
-    : max(0, (int)($ranges['minLosingStates'] ?? 0));
-if ((bool)$opts['require-losing']) {
-    $minLosingStates = max(1, $minLosingStates);
+$minLosingRatioRaw = $opts['min-losing-ratio'] ?? ($ranges['minLosingRatio'] ?? 0.0);
+if (is_string($minLosingRatioRaw)) {
+    $minLosingRatioRaw = trim($minLosingRatioRaw);
 }
+if (!is_int($minLosingRatioRaw) && !is_float($minLosingRatioRaw)
+        && !(is_string($minLosingRatioRaw) && is_numeric($minLosingRatioRaw))) {
+    fwrite(STDERR, "Invalid --min-losing-ratio: expected a non-negative decimal number\n");
+    exit(1);
+}
+$minLosingRatio = (float)$minLosingRatioRaw;
+if (!is_finite($minLosingRatio) || $minLosingRatio < 0.0) {
+    fwrite(STDERR, "Invalid --min-losing-ratio: expected a non-negative decimal number\n");
+    exit(1);
+}
+$requireLosing = (bool)$opts['require-losing'];
+$allowAllWinnable = $minLosingRatio <= 0.0 && !$requireLosing;
 $existingHashes = [];
 foreach (array_unique([$outDir, $allDir, $freeDir, $paidDir]) as $hashDir) {
     if (is_dir($hashDir)) {
@@ -697,8 +707,8 @@ try {
                 'w_candidates' => $wOrder,
                 'max_solutions' => $maxSolutions,
                 'max_reachable_states' => $maxReachable,
-                'allow_all_winnable' => $minLosingStates === 0,
-                'min_losing_states' => $minLosingStates,
+                'allow_all_winnable' => $allowAllWinnable,
+                'min_losing_ratio' => $minLosingRatio,
             ];
             if (!$opts['quiet']) {
                 echo "TRY attempt=$attemptCounter seed=$seed vehicles=" . count($spec['vehicles']) . "\n";
@@ -732,8 +742,13 @@ try {
                 continue;
             }
             $losingStates = (int)($res['metrics']['losingStates'] ?? 0);
-            if ($losingStates < $minLosingStates) {
-                $lastRejection = 'below_min_losing_states:' . $losingStates . '<' . $minLosingStates;
+            $winningStates = max(1, (int)($res['metrics']['winningStates'] ?? 0));
+            $losingRatio = (float)$losingStates / (float)$winningStates;
+            if (($requireLosing && $losingStates === 0) || $losingRatio < $minLosingRatio) {
+                $thresholdLabel = $minLosingRatio > 0.0
+                    ? sprintf('%.6g', $minLosingRatio)
+                    : ($requireLosing ? '>0' : '0');
+                $lastRejection = 'below_min_losing_ratio:' . sprintf('%.6g', $losingRatio) . '<' . $thresholdLabel;
                 if (!$opts['quiet']) {
                     echo "REJECT attempt=$attemptCounter seed=$seed stage=min_losing reason=$lastRejection\n";
                 }

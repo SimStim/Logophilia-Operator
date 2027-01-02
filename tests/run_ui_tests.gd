@@ -1302,7 +1302,7 @@ func _test_early_doom_fail_overlay() -> void:
 	# that dispatch prefix unwinnable and early-doom latches. A departure
 	# then frees a bay during the cascade, so the latch must release and no
 	# fail modal may appear while terminal parking is not full.
-	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/paid/level-0062.json")
+	screen = await _spawn_screen(Callable(), false, "", "res://tests/fixtures/ui-transient-parking-level.json")
 	screen.animation_speed_scale = 4.0
 	for transient_vid in ["v7", "v6", "v5", "v4", "v0"]:
 		screen.request_dispatch(transient_vid)
@@ -1998,7 +1998,9 @@ func _test_leaderboard_ui() -> void:
 	view.size = Vector2(720, 1280)
 	view.bind_leaderboard(fake, null, null, null, null, null)
 	await process_frame
-	t.check(view.board_sets == ["free", "paid"], "leaderboard view always offers Free and Paid sets")
+	t.check(view.board_sets == ["free", "paid"], "leaderboard view always offers Operator and Galore sets")
+	t.eq(I18n.t(UiText.LEADERBOARDS_FREE), "Operator", "leaderboard free set toggle label is Operator")
+	t.eq(I18n.t(UiText.LEADERBOARDS_PAID), "Galore", "leaderboard paid set toggle label is Galore")
 	t.eq(view.button_at(view._header_vault_center()), "vault", "leaderboard top menu has Vault")
 	t.eq(view.button_at(view._header_levels_center()), "levels", "leaderboard top menu has Levels")
 	t.eq(view.button_at(view._header_flag_center()), "language", "leaderboard top menu has language flag")
@@ -2301,6 +2303,22 @@ func _test_soundtrack_view() -> void:
 	await process_frame
 	t.eq(view.track_count(), 0, "empty track list clears playlist")
 	t.eq(view.max_scroll(), 0.0, "empty playlist has no scroll")
+	# Visualizer delay: fresh frames stay hidden until the retro delay elapses.
+	view._ensure_spectrum_history()
+	view._spectrum_history_count = 0
+	view._spectrum_history_write = 0
+	view._spectrum_clock = 0.0
+	var spectrum_frame := PackedFloat32Array()
+	spectrum_frame.resize(view.SPECTRUM_BANDS)
+	spectrum_frame.fill(0.0)
+	spectrum_frame[0] = 1.0
+	view._record_spectrum_frame(spectrum_frame, 0.10)
+	t.eq(view._delayed_spectrum_slot(), -1, "visualizer holds fresh spectrum until delay elapses")
+	view._record_spectrum_frame(spectrum_frame, 0.10)
+	view._record_spectrum_frame(spectrum_frame, 0.10)
+	t.eq(view._delayed_spectrum_slot(), -1, "visualizer still empty before configured output delay")
+	view._record_spectrum_frame(spectrum_frame, 0.10)
+	t.check(view._delayed_spectrum_slot() >= 0, "visualizer exposes delayed spectrum once output delay elapsed")
 	view.queue_free()
 	audio.queue_free()
 	await process_frame
@@ -2315,9 +2333,11 @@ func _test_soundtrack_view() -> void:
 	var home_view = app.current_view
 	t.eq(home_view.button_at(home_view._home_soundtrack_center()), "home_soundtrack", "home music circle button hit")
 	t.check(absf(home_view._home_soundtrack_center().x - home_view.size.x * 0.5) < 0.01, "home music button centered")
-	t.check(absf(home_view._home_soundtrack_center().y - home_view._home_achievements_center().y) < 0.01, "home music shares extras row height")
-	t.check(absf(home_view._home_help_center().x - home_view.size.x * 0.5) < 0.01, "home help remains centered below extras")
-	t.check(home_view._home_help_center().y > home_view._home_soundtrack_center().y + home_view._home_help_radius(), "home help sits one row below extras")
+	t.check(absf(home_view._home_soundtrack_center().y - home_view._home_achievements_center().y) < 0.01, "home music shares HUD icon row height")
+	var home_play_rect: Rect2 = home_view._home_play_rect()
+	t.check(home_view._home_soundtrack_center().y + home_view._home_help_radius() < home_play_rect.position.y, "home HUD icon row sits above Press button")
+	t.check(absf(home_view._home_help_center().x - home_view.size.x * 0.5) < 0.01, "home help remains centered below Press")
+	t.check(home_view._home_help_center().y - home_view._home_help_radius() > home_play_rect.end.y, "home help sits below Press button")
 	home_view._handle_pointer(home_view._home_soundtrack_center())
 	await process_frame
 	t.check(app.soundtrack_view != null, "home music button opens soundtrack overlay")

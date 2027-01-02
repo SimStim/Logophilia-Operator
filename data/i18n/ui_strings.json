@@ -369,16 +369,16 @@
       "pt": "Classificações"
     },
     "leaderboards.free": {
-      "en": "Free",
-      "de": "Kostenlos",
-      "es": "Gratis",
-      "pt": "Grátis"
+      "en": "Operator",
+      "de": "Operator",
+      "es": "Operator",
+      "pt": "Operator"
     },
     "leaderboards.paid": {
-      "en": "Paid",
-      "de": "Bezahlt",
-      "es": "De pago",
-      "pt": "Pago"
+      "en": "Galore",
+      "de": "Galore",
+      "es": "Galore",
+      "pt": "Galore"
     },
     "tier.common": {
       "en": "Common",
