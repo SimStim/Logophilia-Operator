@@ -19,8 +19,9 @@ declare(strict_types=1);
  * Levels with losingStates == 0 always go to the common tier (tutorial
  * levels) in both editions. All other levels are sorted easiest -> hardest by
  * the game's baseScore (1000 + floor((2000 * losing + winning) / (2 * winning))),
- * reachableStates, losingStates and old ID, then distributed equally across
- * uncommon/rare/epic/legendary with the highest scorers in legendary.
+ * reachableStates, losingStates and old ID, then assigned to difficulty tiers
+ * by baseScore: 0-2999 uncommon, 3000-4999 rare, 5000-9999 epic, 10000+
+ * legendary.
  *
  * Renumbering changes level IDs/filenames, but local save records and future
  * leaderboard entries are keyed by canonical gameplay contentHash (excluding
@@ -32,7 +33,9 @@ declare(strict_types=1);
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const NON_COMMON_TIERS = ['uncommon', 'rare', 'epic', 'legendary'];
+const UNCOMMON_MAX_SCORE = 2999;
+const RARE_MAX_SCORE = 4999;
+const EPIC_MAX_SCORE = 9999;
 $root = dirname(__DIR__);
 
 function resolve_project_path(string $root, string $value): string {
@@ -130,6 +133,22 @@ function base_score(array $metrics): int {
     return 1000 + intdiv(2000 * $losing + $winning, 2 * $winning);
 }
 
+function tier_for_level(int $losing, int $baseScore): string {
+    if ($losing === 0) {
+        return 'common';
+    }
+    if ($baseScore <= UNCOMMON_MAX_SCORE) {
+        return 'uncommon';
+    }
+    if ($baseScore <= RARE_MAX_SCORE) {
+        return 'rare';
+    }
+    if ($baseScore <= EPIC_MAX_SCORE) {
+        return 'epic';
+    }
+    return 'legendary';
+}
+
 function stage_json_files(string $dir, int $pid, array &$staged): void {
     $index = count($staged);
     foreach (glob($dir . '/*.json') ?: [] as $path) {
@@ -207,23 +226,13 @@ usort($levels, static function (array $a, array $b): int {
 $commonLevels = [];
 $scoredLevels = [];
 foreach ($levels as $level) {
-    if ($level['losing'] === 0) {
-        $level['newTier'] = 'common';
+    $level['newTier'] = tier_for_level($level['losing'], $level['baseScore']);
+    if ($level['newTier'] === 'common') {
         $commonLevels[] = $level;
     } else {
         $scoredLevels[] = $level;
     }
 }
-$scoredCount = count($scoredLevels);
-$nonCommonTierCount = count(NON_COMMON_TIERS);
-foreach ($scoredLevels as $i => &$level) {
-    $tierIndex = min(
-        $nonCommonTierCount - 1,
-        intdiv($i * $nonCommonTierCount, max(1, $scoredCount))
-    );
-    $level['newTier'] = NON_COMMON_TIERS[$tierIndex];
-}
-unset($level);
 $levels = array_merge($commonLevels, $scoredLevels);
 
 $n = count($levels);

@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 2,
+  "default": "en",
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "pt"
+  ],
+  "flags": {
+    "en": "usa",
+    "de": "germany",
+    "es": "bolivia",
+    "pt": "brazil"
+  },
+  "strings": {
+    "home.tagline": {
+      "en": "A publisher's nightmare",
+      "de": "Ein Verlagsalbtraum",
+      "es": "La pesadilla de una editorial",
+      "pt": "Um pesadelo para editoras"
+    },
+    "home.play": {
+      "en": "Press > on Tape",
+      "de": "Press > on Tape",
+      "es": "Pulsa > en Cinta",
+      "pt": "Aperte > na Fita"
+    },
+    "exit.title": {
+      "en": "Exit game?",
+      "de": "Spiel beenden?",
+      "es": "¿Salir del juego?",
+      "pt": "Sair do jogo?"
+    },
+    "exit.action": {
+      "en": "Exit game",
+      "de": "Spiel beenden",
+      "es": "Salir del juego",
+      "pt": "Sair do jogo"
+    },
+    "common.close": {
+      "en": "Close",
+      "de": "Schließen",
+      "es": "Cerrar",
+      "pt": "Fechar"
+    },
+    "announcement.title": {
+      "en": "Announcement",
+      "de": "Ankündigung",
+      "es": "Anuncio",
+      "pt": "Anúncio"
+    },
+    "vault.warning": {
+      "en": "Entering the Vault will forfeit the current level.",
+      "de": "Der Gang in den Tresor gibt das aktuelle Level auf.",
+      "es": "Entrar en la bóveda hará que pierdas el nivel actual.",
+      "pt": "Entrar no Cofre fará você abandonar o nível atual."
+    },
+    "fail.out_of_moves": {
+      "en": "Out of valid moves",
+      "de": "Keine gültigen Züge mehr",
+      "es": "Sin movimientos válidos",
+      "pt": "Sem movimentos válidos"
+    },
+    "settings.theme": {
+      "en": "Theme",
+      "de": "Thema",
+      "es": "Tema",
+      "pt": "Tema"
+    },
+    "theme.system": {
+      "en": "System",
+      "de": "System",
+      "es": "Sistema",
+      "pt": "Sistema"
+    },
+    "theme.light": {
+      "en": "Light",
+      "de": "Hell",
+      "es": "Claro",
+      "pt": "Claro"
+    },
+    "theme.dark": {
+      "en": "Dark",
+      "de": "Dunkel",
+      "es": "Oscuro",
+      "pt": "Escuro"
+    },
+    "theme.c64": {
+      "en": "C=64",
+      "de": "C=64",
+      "es": "C=64",
+      "pt": "C=64"
+    },
+    "theme.zx": {
+      "en": "ZX Spectrum",
+      "de": "ZX Spectrum",
+      "es": "ZX Spectrum",
+      "pt": "ZX Spectrum"
+    },
+    "leave.title": {
+      "en": "Leave level?",
+      "de": "Level verlassen?",
+      "es": "¿Salir del nivel?",
+      "pt": "Sair do nível?"
+    },
+    "common.cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen",
+      "es": "Cancelar",
+      "pt": "Cancelar"
+    },
+    "leave.forfeit": {
+      "en": "Forfeit",
+      "de": "Aufgeben",
+      "es": "Abandonar",
+      "pt": "Abandonar"
+    },
+    "vault.enter": {
+      "en": "Enter Vault",
+      "de": "Tresor öffnen",
+      "es": "Abrir bóveda",
+      "pt": "Entrar no Cofre"
+    },
+    "score.target": {
+      "en": "Base:",
+      "de": "Basis:",
+      "es": "Base:",
+      "pt": "Base:"
+    },
+    "score.timer": {
+      "en": "Timer:",
+      "de": "Zeit:",
+      "es": "Tiempo:",
+      "pt": "Tempo:"
+    },
+    "result.next_level": {
+      "en": "Next level",
+      "de": "Nächstes Level",
+      "es": "Siguiente nivel",
+      "pt": "Próximo nível"
+    },
+    "settings.sound": {
+      "en": "Sound",
+      "de": "Ton",
+      "es": "Sonido",
+      "pt": "Som"
+    },
+    "settings.music": {
+      "en": "Music",
+      "de": "Musik",
+      "es": "Música",
+      "pt": "Música"
+    },
+    "settings.auto_play": {
+      "en": "Auto Play",
+      "de": "Demo Modus",
+      "es": "Automático",
+      "pt": "Automático"
+    },
+    "settings.auto_play_idle": {
+      "en": "on Idle",
+      "de": "im Leerlauf",
+      "es": "en reposo",
+      "pt": "quando ocioso"
+    },
+    "settings.weather_effects": {
+      "en": "Weather\nEffects",
+      "de": "Wettereffekte",
+      "es": "Efectos\nclimáticos",
+      "pt": "Efeitos\nclimáticos"
+    },
+    "settings.font_size": {
+      "en": "Font size",
+      "de": "Schriftgröße",
+      "es": "Tamaño de fuente",
+      "pt": "Tamanho da fonte"
+    },
+    "font.tiny": {
+      "en": "Tiny",
+      "de": "Winzig",
+      "es": "Diminuta",
+      "pt": "Mínima"
+    },
+    "font.small": {
+      "en": "Small",
+      "de": "Klein",
+      "es": "Pequeña",
+      "pt": "Pequena"
+    },
+    "font.normal": {
+      "en": "Normal",
+      "de": "Normal",
+      "es": "Normal",
+      "pt": "Normal"
+    },
+    "font.large": {
+      "en": "Large",
+      "de": "Groß",
+      "es": "Grande",
+      "pt": "Grande"
+    },
+    "font.huge": {
+      "en": "Huge",
+      "de": "Riesig",
+      "es": "Enorme",
+      "pt": "Enorme"
+    },
+    "about.made_with_godot": {
+      "en": "Made with Godot",
+      "de": "Mit Godot erstellt",
+      "es": "Hecho con Godot",
+      "pt": "Feito com Godot"
+    },
+    "about.dedication": {
+      "en": "For Marcus,\nand Pitambara.",
+      "de": "Für Marcus,\nund Pitambara.",
+      "es": "Para Marcus,\ny Pitambara.",
+      "pt": "Para Marcus,\ne Pitambara."
+    },
+    "about.version": {
+      "en": "Version %s",
+      "de": "Version %s",
+      "es": "Versión %s",
+      "pt": "Versão %s"
+    },
+    "language.title": {
+      "en": "Language",
+      "de": "Sprache",
+      "es": "Idioma",
+      "pt": "Idioma"
+    },
+    "about.godot_license": {
+      "en": "Godot License",
+      "de": "Godot-Lizenz",
+      "es": "Licencia de Godot",
+      "pt": "Licença do Godot"
+    },
+    "about.other_licenses": {
+      "en": "Credits",
+      "de": "Mitwirkende",
+      "es": "Créditos",
+      "pt": "Créditos"
+    },
+    "toggle.on": {
+      "en": "ON",
+      "de": "AN",
+      "es": "SÍ",
+      "pt": "SIM"
+    },
+    "toggle.off": {
+      "en": "OFF",
+      "de": "AUS",
+      "es": "NO",
+      "pt": "NÃO"
+    },
+    "ticker.now_playing_prefix": {
+      "en": "Playing now: Idoru Toei's musical version of ",
+      "de": "Im Moment läuft: Idoru Toeis musikalische Version von ",
+      "es": "Sonando ahora: versión musical de Idoru Toei de ",
+      "pt": "Tocando agora: versão musical de Idoru Toei de "
+    },
+    "instructions.specialists": {
+      "en": "Specialists",
+      "de": "Fachkräfte",
+      "es": "Especialistas",
+      "pt": "Especialistas"
+    },
+    "instructions.genres": {
+      "en": "Genres",
+      "de": "Genres",
+      "es": "Géneros",
+      "pt": "Gêneros"
+    },
+    "editor.intern": {
+      "en": "Intern",
+      "de": "Praktikant",
+      "es": "Becario",
+      "pt": "Estagiário"
+    },
+    "editor.junior": {
+      "en": "Junior Editor",
+      "de": "Junior-Redakteur",
+      "es": "Redactor júnior",
+      "pt": "Editor júnior"
+    },
+    "editor.editor": {
+      "en": "Editor",
+      "de": "Redakteur",
+      "es": "Redactor",
+      "pt": "Editor"
+    },
+    "editor.senior": {
+      "en": "Senior Editor",
+      "de": "Senior-Redakteur",
+      "es": "Redactor sénior",
+      "pt": "Editor sênior"
+    },
+    "editor.chief": {
+      "en": "Editor-in-chief",
+      "de": "Chefredakteur",
+      "es": "Redactor jefe",
+      "pt": "Editor-chefe"
+    },
+    "genre.romance": {
+      "en": "Romance",
+      "de": "Liebesroman",
+      "es": "Novela romántica",
+      "pt": "Romance romântico"
+    },
+    "genre.adventure": {
+      "en": "Adventure",
+      "de": "Abenteuer",
+      "es": "Aventura",
+      "pt": "Aventura"
+    },
+    "genre.thriller": {
+      "en": "Thriller",
+      "de": "Thriller",
+      "es": "Thriller",
+      "pt": "Thriller"
+    },
+    "genre.children": {
+      "en": "Children",
+      "de": "Kinder",
+      "es": "Infantil",
+      "pt": "Infantil"
+    },
+    "genre.science_fiction": {
+      "en": "Science Fiction",
+      "de": "Science-Fiction",
+      "es": "Ciencia ficción",
+      "pt": "Ficção científica"
+    },
+    "genre.literary": {
+      "en": "Literary",
+      "de": "Literarisch",
+      "es": "Literario",
+      "pt": "Literário"
+    },
+    "policy.process_order": {
+      "en": "At Logophilia, we always process submissions in order.",
+      "de": "Bei Logophilia bearbeiten wir Einsendungen immer der Reihe nach.",
+      "es": "En Logophilia siempre procesamos los envíos por orden.",
+      "pt": "Na Logophilia, sempre processamos os envios em ordem."
+    },
+    "policy.right_specialist": {
+      "en": "At Logophilia, we always find the right specialist for your genre.",
+      "de": "Bei Logophilia finden wir immer die richtige Fachkraft für Ihr Genre.",
+      "es": "En Logophilia siempre encontramos al especialista adecuado para tu género.",
+      "pt": "Na Logophilia, sempre encontramos o especialista certo para o seu gênero."
+    },
+    "policy.vault_bad_days": {
+      "en": "At Logophilia, we vault bad days.",
+      "de": "Bei Logophilia überspringen wir schlechte Tage.",
+      "es": "En Logophilia, archivamos los días malos.",
+      "pt": "Na Logophilia, arquivamos os dias ruins."
+    },
+    "policy.publish_all": {
+      "en": "At Logophilia, we publish everything. Unless we reject it first.",
+      "de": "Bei Logophilia veröffentlichen wir alles. Es sei denn, wir lehnen es vorher ab.",
+      "es": "En Logophilia lo publicamos todo. A menos que lo rechacemos antes.",
+      "pt": "Na Logophilia, publicamos tudo. A menos que a gente rejeite antes."
+    },
+    "frank.boss_line": {
+      "en": "Frank, the boss man: he is a bit weird, but you couldn't tell from his looks.",
+      "de": "Frank, der Boss: etwas seltsam, aber man sieht es ihm nicht an.",
+      "es": "Frank, el jefe: es un poco raro, pero no se le nota en la cara.",
+      "pt": "Frank, o chefe: ele é meio esquisito, mas não dá para perceber pela aparência."
+    },
+    "leaderboards.title": {
+      "en": "Leaderboards",
+      "de": "Ranglisten",
+      "es": "Clasificaciones",
+      "pt": "Classificações"
+    },
+    "leaderboards.free": {
+      "en": "Operator",
+      "de": "Operator",
+      "es": "Operator",
+      "pt": "Operator"
+    },
+    "leaderboards.paid": {
+      "en": "Galore",
+      "de": "Galore",
+      "es": "Galore",
+      "pt": "Galore"
+    },
+    "tier.common": {
+      "en": "Common",
+      "de": "Gewöhnlich",
+      "es": "Común",
+      "pt": "Comum"
+    },
+    "tier.uncommon": {
+      "en": "Uncommon",
+      "de": "Ungewöhnlich",
+      "es": "Poco común",
+      "pt": "Incomum"
+    },
+    "tier.rare": {
+      "en": "Rare",
+      "de": "Selten",
+      "es": "Raro",
+      "pt": "Raro"
+    },
+    "tier.epic": {
+      "en": "Epic",
+      "de": "Episch",
+      "es": "Épico",
+      "pt": "Épico"
+    },
+    "tier.legendary": {
+      "en": "Legendary",
+      "de": "Legendär",
+      "es": "Legendario",
+      "pt": "Lendário"
+    },
+    "leaderboards.loading": {
+      "en": "Loading…",
+      "de": "Lädt…",
+      "es": "Cargando…",
+      "pt": "Carregando…"
+    },
+    "leaderboards.empty": {
+      "en": "No scores yet",
+      "de": "Noch keine Punkte",
+      "es": "Aún no hay puntuaciones",
+      "pt": "Ainda sem pontuações"
+    },
+    "leaderboards.you": {
+      "en": "You",
+      "de": "Du",
+      "es": "Tú",
+      "pt": "Você"
+    },
+    "achievements.title": {
+      "en": "Achievements",
+      "de": "Erfolge",
+      "es": "Logros",
+      "pt": "Conquistas"
+    },
+    "settings.auto_resolve": {
+      "en": "Auto-Resolve",
+      "de": "Auto-Auflösen",
+      "es": "Auto-resolver",
+      "pt": "Auto-resolver"
+    },
+    "soundtrack.title": {
+      "en": "The Ultimate Soundtracker",
+      "de": "Der ultimative Soundtracker",
+      "es": "El soundtracker definitivo",
+      "pt": "O soundtracker definitivo"
+    },
+    "soundtrack.player": {
+      "en": "PLAYER",
+      "de": "SPIELER",
+      "es": "REPRODUCTOR",
+      "pt": "REPRODUTOR"
+    },
+    "soundtrack.equalizer": {
+      "en": "EQUALIZER",
+      "de": "EQUALIZER",
+      "es": "ECUALIZADOR",
+      "pt": "EQUALIZADOR"
+    },
+    "soundtrack.playlist": {
+      "en": "PLAYLIST",
+      "de": "PLAYLIST",
+      "es": "LISTA",
+      "pt": "LISTA"
+    },
+    "soundtrack.empty": {
+      "en": "No music downloaded yet",
+      "de": "Noch keine Musik geladen",
+      "es": "Aún no hay música descargada",
+      "pt": "Ainda não há música baixada"
+    },
+    "soundtrack.eq": {
+      "en": "EQ",
+      "de": "EQ",
+      "es": "EQ",
+      "pt": "EQ"
+    },
+    "soundtrack.preset.rock": {
+      "en": "Rock",
+      "de": "Rock",
+      "es": "Rock",
+      "pt": "Rock"
+    },
+    "soundtrack.preset.pop": {
+      "en": "Pop",
+      "de": "Pop",
+      "es": "Pop",
+      "pt": "Pop"
+    },
+    "soundtrack.preset.jazz": {
+      "en": "Jazz",
+      "de": "Jazz",
+      "es": "Jazz",
+      "pt": "Jazz"
+    },
+    "soundtrack.preset.techno": {
+      "en": "Techno",
+      "de": "Techno",
+      "es": "Techno",
+      "pt": "Techno"
+    }
+  }
+}

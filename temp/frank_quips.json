@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "billboard": {
+    "en": "Better Call Frank",
+    "de": "Besser ruf Frank an",
+    "es": "Mejor llama a Frank",
+    "pt": "Melhor chamar o Frank"
+  },
+  "quips": [
+    {
+      "key": "frank_quip_01",
+      "en": "I'm kinda busy.",
+      "de": "Ich bin gerade etwas beschäftigt.",
+      "es": "Estoy algo ocupado.",
+      "pt": "Estou meio ocupado."
+    },
+    {
+      "key": "frank_quip_02",
+      "en": "You again?",
+      "de": "Du schon wieder?",
+      "es": "¿Tú otra vez?",
+      "pt": "Você de novo?"
+    },
+    {
+      "key": "frank_quip_03",
+      "en": "You're lucky I'm between carrots.",
+      "de": "Du Glückspilz hast mich zwischen zwei Möhren erwischt.",
+      "es": "Tienes suerte de que estoy entre dos zanahorias.",
+      "pt": "Você tem sorte que estou entre uma cenoura e outra."
+    },
+    {
+      "key": "frank_quip_04",
+      "en": "I'm on my lunch break.",
+      "de": "Ich habe Mittagspause.",
+      "es": "Estoy en mi pausa para el almuerzo.",
+      "pt": "Estou no meu intervalo de almoço."
+    },
+    {
+      "key": "frank_quip_05",
+      "en": "Not now, I'm driving.",
+      "de": "Nicht jetzt, ich bin im Auto.",
+      "es": "Ahora no, estoy conduciendo.",
+      "pt": "Agora não, estou dirigindo."
+    },
+    {
+      "key": "frank_quip_06",
+      "en": "Figure it out, intern.",
+      "de": "Finde es heraus, Praktikant.",
+      "es": "Averígualo tú, becario.",
+      "pt": "Descubra sozinho, estagiário."
+    },
+    {
+      "key": "frank_quip_08",
+      "en": "You called me for this?",
+      "de": "Dafür hast du mich angerufen?",
+      "es": "¿Me llamaste para esto?",
+      "pt": "Você me chamou para isso?"
+    }
+  ]
+}
