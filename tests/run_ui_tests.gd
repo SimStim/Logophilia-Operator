@@ -1296,7 +1296,7 @@ func _test_early_doom_fail_overlay() -> void:
 	# that dispatch prefix unwinnable and early-doom latches. A departure
 	# then frees a bay during the cascade, so the latch must release and no
 	# fail modal may appear while terminal parking is not full.
-	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/free/level-0175.json")
+	screen = await _spawn_screen(Callable(), false, "", "res://data/levels/paid/level-0062.json")
 	screen.animation_speed_scale = 4.0
 	for transient_vid in ["v7", "v6", "v5", "v4", "v0"]:
 		screen.request_dispatch(transient_vid)
@@ -2099,6 +2099,23 @@ func _test_achievements_view() -> void:
 			unachieved_sorted = false
 		previous_name = name_lower
 	t.check(unachieved_sorted, "unachieved achievements sorted alphabetically by name")
+	# In-game achievements view follows the selected app language independently
+	# of the Play Games catalog (which currently only has en-US).
+	view._set_language("de")
+	var de_names: Dictionary = {}
+	var de_descs: Dictionary = {}
+	for raw_de in view._cached_items():
+		var row_de: Dictionary = raw_de
+		de_names[str(row_de.get("key", ""))] = str(row_de.get("name", ""))
+		de_descs[str(row_de.get("key", ""))] = str(row_de.get("description", ""))
+	t.eq(str(de_names.get("ach_cosmopolitan", "")), "Kosmopolit", "achievements view uses German name")
+	t.eq(str(de_descs.get("ach_cosmopolitan", "")), "Ändere die Sprache.", "achievements view uses German description")
+	view._set_language("en")
+	var en_names: Dictionary = {}
+	for raw_en in view._cached_items():
+		var row_en: Dictionary = raw_en
+		en_names[str(row_en.get("key", ""))] = str(row_en.get("name", ""))
+	t.eq(str(en_names.get("ach_cosmopolitan", "")), "Cosmopolitan", "achievements view restores English name")
 	view.scroll_by(120.0)
 	t.check(view.scroll_offset > 0.0, "achievements list scrolls")
 	view.scroll_by(-100000.0)

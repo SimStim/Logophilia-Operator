@@ -338,7 +338,7 @@ The following are not part of gameplay rules:
 - Recall or early departure of a parked vehicle.
 - Mid-level save/resume.
 - Online leaderboards, accounts, cloud sync or any network requirement.
-- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; the free edition has half as many levels as paid (1:2 free:paid), and new levels go to the paid edition first/only. Paid edition content and store integration are app/build-layer concerns outside core gameplay rules.
+- Ads, consumable purchases, subscriptions or pay-to-win mechanics. The free/paid **editions** share these rules; both are derived by the indexer from the shared `data/levels/all/` source pool using the configured split (currently 1:2 free:paid). Paid edition content and store integration are app/build-layer concerns outside core gameplay rules.
 - The clearing-courier idea (rule-changing; not in rules v2).
 - Alternate themes and renderers outside System/Light/Dark/C=64/ZX (such as colour-blind/symbol-only themes or ASCII/Hack-style icon themes). Logical colour IDs and theme mapping are kept separate from level data.
 - Cosmetic tourist facial expressions and annoyance animations.

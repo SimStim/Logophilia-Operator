@@ -26,6 +26,11 @@ PAID_SENTINELS = [
     b"pendingLeaderboardScores",
 ]
 
+# The shared source pool is tooling input only and must not ship in either edition.
+SOURCE_MASTER_SENTINELS = [
+    b"data/levels/all/",
+]
+
 # Tokens that must be present in a paid artifact to prove it is not accidentally
 # a free build with only the package id changed.
 PAID_REQUIRED = [
@@ -100,7 +105,7 @@ def main() -> int:
         return 1
 
     if args.edition == "free":
-        hits, names = scan_artifact(path, PAID_SENTINELS)
+        hits, names = scan_artifact(path, PAID_SENTINELS + SOURCE_MASTER_SENTINELS)
         if hits:
             print(f"FAIL free artifact scan: {path}")
             for hit in hits:
@@ -109,7 +114,16 @@ def main() -> int:
         print(f"OK   free artifact scan passed: {path} ({len(names)} archive entries/paths scanned)")
         return 0
 
-    hits, names = scan_artifact(path, PAID_REQUIRED)
+    hits, names = scan_artifact(path, PAID_REQUIRED + SOURCE_MASTER_SENTINELS)
+    forbidden_hits = [
+        hit for hit in hits
+        if any(needle.decode("utf-8") in hit for needle in SOURCE_MASTER_SENTINELS)
+    ]
+    if forbidden_hits:
+        print(f"FAIL paid artifact scan: {path}")
+        for hit in forbidden_hits:
+            print(f"  forbidden token in {hit}")
+        return 1
     found = set()
     for hit in hits:
         for needle in PAID_REQUIRED:

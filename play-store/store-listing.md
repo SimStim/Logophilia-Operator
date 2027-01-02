@@ -58,7 +58,7 @@ Use one option per field. Character counts are given for Play Console limits.
 > - Sound and music sliders, plus optional remote soundtrack playback.
 >
 > PLAY GAMES ACHIEVEMENTS AND LEADERBOARDS
-> - 32 Play Games achievements worth 910 points, unlocked through real play.
+> - 32 Play Games achievements worth 1080 points, unlocked through real play.
 > - Ten Google Play Games leaderboards: Common, Uncommon, Rare, Epic and Legendary boards for Free and Paid editions.
 > - Sign in with Google Play Games to sync achievements and climb the boards; the game stays playable offline and shows your local score when signed out.
 >
@@ -83,7 +83,7 @@ Use one option per field. Character counts are given for Play Console limits.
 > - Auto-Resolve finishes guaranteed wins; disable it to dispatch every vehicle yourself.
 > - Five themes: System, Light, Dark, C=64 and ZX Spectrum; five-step font size.
 > - English, German, Spanish and Brazilian Portuguese.
-> - 32 Play Games achievements (910 points) and ten Play Games leaderboards.
+> - 32 Play Games achievements (1080 points) and ten Play Games leaderboards.
 > - Optional remote soundtrack from the Logophilia API, cached for offline play.
 > - No ads, no consumable purchases, no energy, no cheats.
 >
@@ -99,7 +99,7 @@ Use one option per field. Character counts are given for Play Console limits.
 >
 > Play 100 levels across Common, Uncommon, Rare, Epic and Legendary tiers. Vault a level to skip it, restart freely, call Frank for one proven hint at a score cost, and let Auto-Resolve finish a guaranteed win. Choose System, Light, Dark, C=64 or ZX Spectrum, adjust font size, and play in English, German, Spanish or Brazilian Portuguese.
 >
-> Unlock 32 Play Games achievements worth 910 points and climb ten Play Games leaderboards. No ads, no in-app purchases, no cheats. Operator Galore is the separate paid edition with 200 levels. Android 7.0 or newer.
+> Unlock 32 Play Games achievements worth 1080 points and climb ten Play Games leaderboards. No ads, no in-app purchases, no cheats. Operator Galore is the separate paid edition with 200 levels. Android 7.0 or newer.
 
 ## Release notes / What's new (500 characters max)
 
@@ -118,7 +118,7 @@ Use one option per field. Character counts are given for Play Console limits.
 | `screenshots/features/phone-01-home-dark.png` | Meet Frank. A publisher's nightmare — and your guide to the garage. |
 | `screenshots/features/phone-02-level-legendary-dark.png` | Plan the perfect exit. Colour-match buses, fill the bays and clear the garage. |
 | `screenshots/features/phone-03-levels-legendary-dark.png` | Five tiers, 100 levels. Every tier has 20 levels and a score to beat. |
-| `screenshots/features/phone-04-achievements-dark.png` | Bragging rights built in. 32 Play Games achievements worth 910 points. |
+| `screenshots/features/phone-04-achievements-dark.png` | Bragging rights built in. 32 Play Games achievements worth 1080 points. |
 | `screenshots/features/phone-05-leaderboards-dark.png` | Climb the leaderboards. Ten Play Games boards across Free and Paid editions. |
 | `screenshots/features/phone-06-settings-dark.png` | Make it yours. Themes, sound, font size and the three play toggles. |
 | `screenshots/features/phone-07-levels-light.png` | Easy on the eyes. Pearled Ivory light theme, built for daytime. |
@@ -173,7 +173,7 @@ When adding **Logophilia Operator Galore** to Play Console:
 > - Sound and music sliders, plus optional remote soundtrack playback.
 >
 > PLAY GAMES ACHIEVEMENTS AND LEADERBOARDS
-> - 32 Play Games achievements worth 910 points across the shared catalog, unlocked through real play.
+> - 32 Play Games achievements worth 1080 points across the shared catalog, unlocked through real play.
 > - Ten Google Play Games leaderboards: Common, Uncommon, Rare, Epic and Legendary boards for Free and Paid editions.
 > - Free-level wins update both the Free and Paid boards; paid-exclusive wins update Paid only.
 > - Sign in with Google Play Games to sync achievements and climb the boards; the game stays playable offline and shows your local score when signed out.

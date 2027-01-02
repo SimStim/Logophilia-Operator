@@ -1,0 +1,313 @@
+{
+  "colors": [
+    "color-2",
+    "color-1",
+    "color-5",
+    "color-4",
+    "color-3"
+  ],
+  "contentHash": "140d4fd60dedb429c63bc765cacf3651ec4f0a552f88c8c8f0bfbc4a8b57c222",
+  "feed": {
+    "pattern": [
+      0.0,
+      1.0
+    ],
+    "queues": [
+      [
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-1",
+        "color-1",
+        "color-5",
+        "color-5",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3"
+      ],
+      [
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-2",
+        "color-1",
+        "color-1",
+        "color-5",
+        "color-5",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-4",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3",
+        "color-3"
+      ]
+    ]
+  },
+  "garage": {
+    "height": 797.0,
+    "width": 1120.0
+  },
+  "id": "level-0014",
+  "parkingBays": 5.0,
+  "rulesVersion": 2.0,
+  "schemaVersion": 2.0,
+  "solver": {
+    "allWinnable": true,
+    "metrics": {
+      "autoFinishStates": 20.0,
+      "decisionStates": 81.0,
+      "forcedStates": 31.0,
+      "legalFirstMoves": 4.0,
+      "losingFirstMoves": 0.0,
+      "losingStates": 0.0,
+      "maxSolutionDepth": 8.0,
+      "reachableStates": 82.0,
+      "trapStates": 0.0,
+      "winningFirstMoves": 4.0,
+      "winningStates": 82.0
+    },
+    "solutionCount": "224",
+    "solutionCountCapped": false,
+    "solutionFormat": "vehicle_indices_v1",
+    "solutions": [],
+    "solvedWithRulesVersion": 2.0,
+    "winnable": true,
+    "witness": [
+      "v2",
+      "v4",
+      "v6",
+      "v7",
+      "v3",
+      "v5",
+      "v0",
+      "v1"
+    ]
+  },
+  "tier": "common",
+  "title": "Level 0051",
+  "vehicles": [
+    {
+      "capacity": 4.0,
+      "color": "color-1",
+      "exitPaths": [
+        "v5",
+        "v6"
+      ],
+      "id": "v0",
+      "pose": {
+        "angle": 175.0,
+        "length": 170.0,
+        "width": 75.0,
+        "x": 892.0,
+        "y": 559.0
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 12.0,
+      "color": "color-3",
+      "exitPaths": [
+        "v0",
+        "v6"
+      ],
+      "id": "v1",
+      "pose": {
+        "angle": 45.0,
+        "length": 250.0,
+        "width": 95.0,
+        "x": 479.0,
+        "y": 241.0
+      },
+      "type": "coaster"
+    },
+    {
+      "capacity": 16.0,
+      "color": "color-2",
+      "exitPaths": [],
+      "id": "v2",
+      "pose": {
+        "angle": 235.0,
+        "length": 290.0,
+        "width": 100.0,
+        "x": 679.0,
+        "y": 210.0
+      },
+      "type": "long_bus"
+    },
+    {
+      "capacity": 16.0,
+      "color": "color-4",
+      "exitPaths": [
+        "v7"
+      ],
+      "id": "v3",
+      "pose": {
+        "angle": 276.0,
+        "length": 290.0,
+        "width": 100.0,
+        "x": 139.0,
+        "y": 390.0
+      },
+      "type": "long_bus"
+    },
+    {
+      "capacity": 4.0,
+      "color": "color-5",
+      "exitPaths": [],
+      "id": "v4",
+      "pose": {
+        "angle": 37.0,
+        "length": 170.0,
+        "width": 75.0,
+        "x": 969.0,
+        "y": 107.0
+      },
+      "type": "car"
+    },
+    {
+      "capacity": 24.0,
+      "color": "color-3",
+      "exitPaths": [
+        "v3"
+      ],
+      "id": "v5",
+      "pose": {
+        "angle": 195.0,
+        "length": 330.0,
+        "width": 110.0,
+        "x": 383.0,
+        "y": 550.0
+      },
+      "type": "double_decker"
+    },
+    {
+      "capacity": 24.0,
+      "color": "color-2",
+      "exitPaths": [],
+      "id": "v6",
+      "pose": {
+        "angle": 88.0,
+        "length": 330.0,
+        "width": 110.0,
+        "x": 749.0,
+        "y": 537.0
+      },
+      "type": "double_decker"
+    },
+    {
+      "capacity": 24.0,
+      "color": "color-3",
+      "exitPaths": [],
+      "id": "v7",
+      "pose": {
+        "angle": 180.0,
+        "length": 330.0,
+        "width": 110.0,
+        "x": 188.0,
+        "y": 112.0
+      },
+      "type": "double_decker"
+    }
+  ],
+  "waitingSlots": 26.0
+}

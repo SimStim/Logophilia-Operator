@@ -4,7 +4,8 @@ This folder collects the assets needed to prepare a Google Play listing for
 **Logophilia Operator** (`eu.logophilia.operator`), version **0.0.3 (versionCode
 4)**, and its Play Games project **Logophilia Operator** (`501933055057`).
 Everything here is based on Operator's own code and documentation and on
-screen captures of the running free debug build on the API 36 emulator.
+screen captures of the running free debug build on the API 36 Google Play emulator
+(`medium_phone_36_play`, image `system-images;android-36;google_apis_playstore;x86_64`).
 
 The paid edition **Logophilia Operator Galore**
 (`eu.logophilia.operator.galore`) shares the same Play Games project and the
@@ -40,10 +41,13 @@ The emulator screens are 1080×2400 raw captures, scaled and framed into the
 required 1080×1920 (9:16) Play Store format. The captures show seeded local
 progress (saved/solved levels and unlocked achievements) so the achievements
 and legendary level views are populated. The leaderboard capture shows the
-in-app **local fallback row** because the emulator has no signed-in Google Play
-Games profile; the same view shows live Play Games rankings with the player
-highlighted/pinned once signed in. Re-capture that one screen with a signed-in
-profile before publishing if live multiplayer rows are preferred.
+in-app **local fallback row** because the emulator had no signed-in Google Play
+Games profile at capture time; the same view shows live Play Games rankings
+with the player highlighted/pinned once signed in. Re-capture that one screen
+with a signed-in profile on the API 36 Google Play emulator before publishing
+if live multiplayer rows are preferred. The project's emulator setup (image,
+AVD, and commands) is documented in `AGENT.md` under **Android emulator (Play
+Games testing)**.
 
 ## Choosing screenshots
 

@@ -146,9 +146,10 @@ until the release decision is made.
   Publish click.
 - [ ] **Galore:** create `eu.logophilia.operator.galore` in Play Console, link
   it to project `501933055057`, and add its Android OAuth credential.
-- [ ] **Testers:** add internal testers to Play Games services → Testers;
-  testers need a Play Games profile and an allowlisted account to access the
-  Draft project's achievements/leaderboards before publication.
+- [x] **Testers:** `indologie@gmail.com` (and developer account
+  `vidyapitha@proton.me`) allowlisted in Play Games services → Testers;
+  testers need a Play Games profile to access the Draft project's
+  achievements/leaderboards before publication.
 
 ## Testing and rollout
 
@@ -171,10 +172,13 @@ until the release decision is made.
 - Release 0.0.3 artifacts are built and staged; the free AAB is released on
   internal testing. Paid Operator Galore artifacts are staged only (not yet in
   Play Console).
-- The emulator has no signed-in Google Play Games profile, so
-  `phone-05-leaderboards-dark.png` shows the local fallback row rather than
-  live multiplayer rows. Re-capture after signing in if desired; it is not a
-  functional defect.
+- `phone-05-leaderboards-dark.png` was captured before a Google Play Games
+  profile was signed in, so it shows the local fallback row rather than live
+  multiplayer rows. Re-capture on the API 36 Google Play AVD
+  `medium_phone_36_play` (`system-images;android-36;google_apis_playstore;x86_64`)
+  after signing in if desired; it is not a functional defect. See `AGENT.md`
+  under **Android emulator (Play Games testing)** for the standard image,
+  setup, and launch commands.
 - Google Play Games Services uses Google's servers; see `data-safety.md` and
   `privacy-policy.md`. The developer does not operate an account server.
 - Soundtrack sync is gated to validated unmetered connections and is optional;

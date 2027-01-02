@@ -3,20 +3,24 @@
 declare(strict_types=1);
 
 /**
- * Index all existing levels and produce the two edition-specific level sets.
+ * Index all source levels and produce the two edition-specific level sets.
  *
- * The full/paid pool lives in data/levels/paid/*.json and is renumbered/tiered
- * in place as level-0001.json ... level-NNNN.json. For the initial launch the
- * free edition receives every 2nd indexed level (positions 1, 3, 5, ... ->
- * level-0001, level-0003, ...), giving the launch policy ratio of 1:2
- * free:paid levels. New levels generated after launch are paid-first/only.
- * Both pack manifests are updated with their ordered level lists and
- * levelsDir paths.
+ * The source level pool lives in allDir from tools/level_config.json
+ * (default data/levels/all/*.json). It is treated as immutable input.
+ * Indexed copies are written to paidDir (all levels, renumbered/tiered) and
+ * freeDir (all common levels plus every freeStride-th non-common indexed
+ * level, default every 2nd, so the configured free:paid ratio applies only to
+ * the non-common difficulty tiers). Packs and the free-level achievement
+ * marker are written to the paths configured in the same file.
+ * New levels generated after launch are included in the paid edition; the
+ * free non-common subset is recomputed from the full indexed pool according to
+ * freeStride.
  *
- * Levels are sorted easiest -> hardest by baseScore
- * (1000 + 1000 * losing / winning), reachableStates, losingStates and old ID,
- * then split into five balanced quantile tiers
- * (common/uncommon/rare/epic/legendary).
+ * Levels with losingStates == 0 always go to the common tier (tutorial
+ * levels) in both editions. All other levels are sorted easiest -> hardest by
+ * the game's baseScore (1000 + floor((2000 * losing + winning) / (2 * winning))),
+ * reachableStates, losingStates and old ID, then distributed equally across
+ * uncommon/rare/epic/legendary with the highest scorers in legendary.
  *
  * Renumbering changes level IDs/filenames, but local save records and future
  * leaderboard entries are keyed by canonical gameplay contentHash (excluding
@@ -28,19 +32,88 @@ declare(strict_types=1);
  */
 
 const TIERS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-const FREE_LEVEL_STRIDE = 2;
+const NON_COMMON_TIERS = ['uncommon', 'rare', 'epic', 'legendary'];
 $root = dirname(__DIR__);
-$levelsDir = $root . '/data/levels/paid';
-$freeLevelsDir = $root . '/data/levels/free';
-$packPaths = [
-    $root . '/data/packs/free.json',
-    $root . '/data/packs/paid.json',
-];
 
-$dryRun = in_array('--dry-run', $argv, true);
-if (in_array('--help', $argv, true) || in_array('-h', $argv, true)) {
-    fwrite(STDERR, "Usage: php tools/index_levels.php [--dry-run]\n");
-    exit(0);
+function resolve_project_path(string $root, string $value): string {
+    if (str_starts_with($value, 'res://')) {
+        return $root . '/' . substr($value, 6);
+    }
+    if (str_starts_with($value, '/')) {
+        return $value;
+    }
+    return $root . '/' . $value;
+}
+
+function project_res_path(string $root, string $value): string {
+    if (str_starts_with($value, 'res://')) {
+        return $value;
+    }
+    $abs = resolve_project_path($root, $value);
+    $rootPrefix = rtrim($root, '/') . '/';
+    if (str_starts_with($abs, $rootPrefix)) {
+        return 'res://' . substr($abs, strlen($rootPrefix));
+    }
+    return $value;
+}
+
+function load_level_config(string $root): array {
+    $path = $root . '/tools/level_config.json';
+    if (!is_file($path)) {
+        fwrite(STDERR, "Level config not found: $path\n");
+        exit(1);
+    }
+    try {
+        $config = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    } catch (Throwable $e) {
+        fwrite(STDERR, "Invalid level config: $path ({$e->getMessage()})\n");
+        exit(1);
+    }
+    if (!is_array($config)) {
+        fwrite(STDERR, "Invalid level config: $path\n");
+        exit(1);
+    }
+    $defaults = [
+        'allDir' => 'data/levels/all',
+        'freeDir' => 'data/levels/free',
+        'paidDir' => 'data/levels/paid',
+        'freeStride' => 2,
+        'packs' => [
+            'free' => 'data/packs/free.json',
+            'paid' => 'data/packs/paid.json',
+        ],
+        'achievementSetsDir' => 'data/achievement_sets',
+    ];
+    foreach (['allDir', 'freeDir', 'paidDir', 'achievementSetsDir'] as $key) {
+        $value = $config[$key] ?? $defaults[$key];
+        if (!is_string($value) || $value === '') {
+            fwrite(STDERR, "Invalid level config key $key: $path\n");
+            exit(1);
+        }
+        $config[$key] = $value;
+        $config[$key . 'Path'] = resolve_project_path($root, $value);
+    }
+    $stride = (int)($config['freeStride'] ?? $defaults['freeStride']);
+    if ($stride < 1) {
+        fwrite(STDERR, "Invalid level config key freeStride: $path\n");
+        exit(1);
+    }
+    $config['freeStride'] = $stride;
+    $packs = $config['packs'] ?? $defaults['packs'];
+    if (!is_array($packs)) {
+        fwrite(STDERR, "Invalid level config key packs: $path\n");
+        exit(1);
+    }
+    $config['packPaths'] = [];
+    foreach (['free', 'paid'] as $kind) {
+        $value = $packs[$kind] ?? $defaults['packs'][$kind];
+        if (!is_string($value) || $value === '') {
+            fwrite(STDERR, "Invalid level config pack $kind: $path\n");
+            exit(1);
+        }
+        $config['packPaths'][$kind] = resolve_project_path($root, $value);
+    }
+    return $config;
 }
 
 function pretty_json_2(mixed $data): string {
@@ -56,6 +129,34 @@ function base_score(array $metrics): int {
     $losing = max(0, (int)($metrics['losingStates'] ?? 0));
     return 1000 + intdiv(2000 * $losing + $winning, 2 * $winning);
 }
+
+function stage_json_files(string $dir, int $pid, array &$staged): void {
+    $index = count($staged);
+    foreach (glob($dir . '/*.json') ?: [] as $path) {
+        $tmpPath = $path . '.indexing.' . $pid . '.' . $index . '.tmp';
+        if (!rename($path, $tmpPath)) {
+            throw new RuntimeException('Failed to stage ' . $path);
+        }
+        $staged[] = ['orig' => $path, 'tmp' => $tmpPath];
+        $index++;
+    }
+}
+
+$dryRun = in_array('--dry-run', $argv, true);
+if (in_array('--help', $argv, true) || in_array('-h', $argv, true)) {
+    fwrite(STDERR, "Usage: php tools/index_levels.php [--dry-run]\n");
+    exit(0);
+}
+
+$config = load_level_config($root);
+$levelsDir = (string)$config['allDirPath'];
+$freeLevelsDir = (string)$config['freeDirPath'];
+$paidLevelsDir = (string)$config['paidDirPath'];
+$freeStride = (int)$config['freeStride'];
+$packPaths = $config['packPaths'];
+$achievementSetsDir = (string)$config['achievementSetsDirPath'];
+$freeLevelsResDir = project_res_path($root, (string)$config['freeDir']);
+$paidLevelsResDir = project_res_path($root, (string)$config['paidDir']);
 
 $files = glob($levelsDir . '/*.json') ?: [];
 if (count($files) === 0) {
@@ -103,21 +204,52 @@ usort($levels, static function (array $a, array $b): int {
         <=> [$b['baseScore'], $b['reachable'], $b['losing'], $b['oldId']];
 });
 
+$commonLevels = [];
+$scoredLevels = [];
+foreach ($levels as $level) {
+    if ($level['losing'] === 0) {
+        $level['newTier'] = 'common';
+        $commonLevels[] = $level;
+    } else {
+        $scoredLevels[] = $level;
+    }
+}
+$scoredCount = count($scoredLevels);
+$nonCommonTierCount = count(NON_COMMON_TIERS);
+foreach ($scoredLevels as $i => &$level) {
+    $tierIndex = min(
+        $nonCommonTierCount - 1,
+        intdiv($i * $nonCommonTierCount, max(1, $scoredCount))
+    );
+    $level['newTier'] = NON_COMMON_TIERS[$tierIndex];
+}
+unset($level);
+$levels = array_merge($commonLevels, $scoredLevels);
+
 $n = count($levels);
-$tierCount = count(TIERS);
 $tierCounts = array_fill_keys(TIERS, 0);
 $freeCount = 0;
+$freeCommonCount = 0;
+$freeNonCommonCount = 0;
+$nonCommonIndex = 0;
 foreach ($levels as $i => &$level) {
-    $tierIndex = intdiv($i * $tierCount, $n);
-    $newTier = TIERS[$tierIndex];
     $newId = sprintf('level-%04d', $i + 1);
-    $isFree = ($i % FREE_LEVEL_STRIDE) === 0;
+    if ($level['newTier'] === 'common') {
+        $isFree = true;
+    } else {
+        $isFree = ($nonCommonIndex % $freeStride) === 0;
+        $nonCommonIndex++;
+    }
     $level['newId'] = $newId;
-    $level['newTier'] = $newTier;
     $level['isFree'] = $isFree;
-    $tierCounts[$newTier]++;
+    $tierCounts[$level['newTier']]++;
     if ($isFree) {
         $freeCount++;
+        if ($level['newTier'] === 'common') {
+            $freeCommonCount++;
+        } else {
+            $freeNonCommonCount++;
+        }
     }
 }
 unset($level);
@@ -136,12 +268,13 @@ foreach ($levels as $level) {
         $level['isFree'] ? ' [free]' : '',
     );
 }
-$freeStride = FREE_LEVEL_STRIDE;
 echo "Distribution:";
 foreach (TIERS as $tier) {
     echo " $tier={$tierCounts[$tier]}";
 }
-echo " free={$freeCount}/{$n} (every {$freeStride}nd indexed level, initial-launch 1:2 free:paid)\n";
+$nonCommonCount = $n - $freeCommonCount;
+$freeRatio = $nonCommonCount > 0 ? sprintf('%.2f:1', $nonCommonCount / max(1, $freeNonCommonCount)) : 'n/a';
+echo " free={$freeCount}/{$n} (common free={$freeCommonCount}/{$tierCounts['common']}, non-common free={$freeNonCommonCount}/{$nonCommonCount}, freeStride={$freeStride}, non-common paid:free ratio {$freeRatio})\n";
 
 if ($dryRun) {
     echo "Dry run: no files changed.\n";
@@ -157,21 +290,20 @@ foreach ($levels as $level) {
     }
 }
 
-// Stage old paid-pool files under non-.json names so renumbering cannot collide.
-$staged = [];
-foreach ($levels as $i => &$level) {
-    $tmpPath = $level['path'] . '.indexing.' . getmypid() . '.' . $i . '.tmp';
-    if (!rename($level['path'], $tmpPath)) {
-        fwrite(STDERR, "Failed to stage {$level['path']}\n");
-        exit(1);
-    }
-    $level['stagedPath'] = $tmpPath;
-    $staged[] = $tmpPath;
-}
-unset($level);
-
+$paidStaged = [];
+$freeStaged = [];
+$writtenPaid = [];
 $writtenFree = [];
 try {
+    if (!is_dir($paidLevelsDir) && !mkdir($paidLevelsDir, 0775, true) && !is_dir($paidLevelsDir)) {
+        throw new RuntimeException('Failed creating paid level directory ' . $paidLevelsDir);
+    }
+    if (!is_dir($freeLevelsDir) && !mkdir($freeLevelsDir, 0775, true) && !is_dir($freeLevelsDir)) {
+        throw new RuntimeException('Failed creating free level directory ' . $freeLevelsDir);
+    }
+    stage_json_files($paidLevelsDir, getmypid(), $paidStaged);
+    stage_json_files($freeLevelsDir, getmypid(), $freeStaged);
+
     foreach ($levels as &$level) {
         $newText = preg_replace(
             '/^(\s*"id"\s*:\s*)"[^"]*"/m',
@@ -188,20 +320,15 @@ try {
         if (!is_string($newText) || !str_contains($newText, '"id": "' . $level['newId'] . '"')) {
             throw new RuntimeException('Failed updating id/tier in ' . $level['oldId']);
         }
-        $dest = $levelsDir . '/' . $level['newId'] . '.json';
+        $level['newText'] = $newText;
+        $dest = $paidLevelsDir . '/' . $level['newId'] . '.json';
         if (file_put_contents($dest, $newText) === false) {
             throw new RuntimeException('Failed writing ' . $dest);
         }
-        $level['newText'] = $newText;
+        $writtenPaid[] = $dest;
     }
     unset($level);
 
-    if (!is_dir($freeLevelsDir) && !mkdir($freeLevelsDir, 0775, true) && !is_dir($freeLevelsDir)) {
-        throw new RuntimeException('Failed creating free level directory ' . $freeLevelsDir);
-    }
-    foreach (glob($freeLevelsDir . '/*.json') ?: [] as $staleFree) {
-        @unlink($staleFree);
-    }
     foreach ($levels as $level) {
         if (!$level['isFree']) {
             continue;
@@ -214,34 +341,33 @@ try {
     }
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
-    // Best-effort rollback of the paid pool and any free files written.
-    foreach ($levels as $level) {
-        $dest = $levelsDir . '/' . $level['newId'] . '.json';
+    // Best-effort rollback of any new outputs, then restore staged old outputs.
+    foreach ($writtenPaid as $dest) {
         if (is_file($dest)) {
             @unlink($dest);
         }
     }
-    foreach ($writtenFree as $freeFile) {
-        if (is_file($freeFile)) {
-            @unlink($freeFile);
+    foreach ($writtenFree as $dest) {
+        if (is_file($dest)) {
+            @unlink($dest);
         }
     }
-    foreach ($levels as $level) {
-        if (isset($level['stagedPath']) && is_file($level['stagedPath'])) {
-            @rename($level['stagedPath'], $level['path']);
+    foreach (array_merge($paidStaged, $freeStaged) as $stage) {
+        if (isset($stage['tmp']) && is_file($stage['tmp'])) {
+            @rename($stage['tmp'], $stage['orig']);
         }
     }
     exit(1);
 }
 
-foreach ($staged as $tmpPath) {
-    @unlink($tmpPath);
+foreach (array_merge($paidStaged, $freeStaged) as $stage) {
+    @unlink($stage['tmp']);
 }
 
-// Update pack manifests: paid gets the full indexed set, free gets the
-// initial-launch 1:2 subset (every 2nd indexed level); each manifest carries
-// its edition-specific levelsDir.
-foreach ($packPaths as $packPath) {
+// Update pack manifests: paid gets the full indexed set; free gets all common
+// levels plus every freeStride-th non-common level (default 1:2 split for the
+// non-common tiers). Each manifest carries its edition-specific levelsDir.
+foreach ($packPaths as $packKind => $packPath) {
     if (!is_file($packPath)) {
         continue;
     }
@@ -249,13 +375,13 @@ foreach ($packPaths as $packPath) {
     if (!is_array($pack)) {
         continue;
     }
-    $packId = (string)($pack['id'] ?? '');
+    $packId = (string)($pack['id'] ?? $packKind);
     if ($packId === 'free') {
         $pack['levels'] = $freeIds;
-        $pack['levelsDir'] = 'res://data/levels/free';
+        $pack['levelsDir'] = $freeLevelsResDir;
     } elseif ($packId === 'paid') {
         $pack['levels'] = $allIds;
-        $pack['levelsDir'] = 'res://data/levels/paid';
+        $pack['levelsDir'] = $paidLevelsResDir;
     } else {
         continue;
     }
@@ -263,9 +389,8 @@ foreach ($packPaths as $packPath) {
 }
 
 // Achievement set marker: canonical free-edition level hashes, shipped in
-// both editions so Galore can evaluate the Free Completionist achievement
+// both editions so Galore can evaluate the Completionist achievement
 // without exposing free level data in the paid build.
-$achievementSetsDir = $root . '/data/achievement_sets';
 if (!is_dir($achievementSetsDir) && !mkdir($achievementSetsDir, 0775, true) && !is_dir($achievementSetsDir)) {
     fwrite(STDERR, "Failed creating achievement sets directory $achievementSetsDir\n");
     exit(1);
@@ -285,4 +410,4 @@ file_put_contents($freeSetPath, pretty_json_2([
     'levels' => $freeSetEntries,
 ]));
 
-echo "Indexed $n level(s): paid=$n free=$freeCount (stride {$freeStride}). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";
+echo "Indexed $n level(s) from source: paid=$n free=$freeCount (common=$freeCommonCount/{$tierCounts['common']}, non-common=$freeNonCommonCount/$nonCommonCount at stride {$freeStride}). Saves/leaderboards are keyed by contentHash, so surviving levels keep their records; removed levels remain frozen orphans.\n";

@@ -8,12 +8,14 @@ Offline level-generation pipeline, validation/reporting tools and release script
 
 ```sh
 GODOT=/tmp/opencode/godot/Godot_v4.8-stable_linux.x86_64 \
-  php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/paid
+  php tools/generate_levels.php --count=10 --attempts=100   # default out-dir: data/levels/all
 ```
 
-Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--require-losing` (discard all-winnable candidates; only write levels with `losingStates > 0`), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
+New levels are written to `allDir` from `tools/level_config.json` (default `data/levels/all`). The generator checks duplicate `contentHash` values and the next `level-NNNN` number against the configured source/output directories. Run `tools/index_levels.php` afterwards to distribute all source levels into the edition sets.
 
-`tools/generator_ranges.json` controls sampled candidates. `garage.width`/`height` are design-space bounds; generator places each bus centre inside them, rejects footprints leaving bounds, and sweeps forward exit corridors to boundary (camera fits the rectangle, scaling buses on screen). `layout.min_clearance` (default 20 design units) enforces minimum edge-to-edge gap; `placement_attempts`/`max_attempts` control placement effort. Each attempt prints a `TRY` line unless `--quiet`; reachable-state cap is checked before full solve/enumeration.
+Key options: `--ranges=PATH`, `--max-solutions=N`, `--max-reachable-states=N` (default 100000), `--min-losing-states=N` (only write levels with at least N losing states; default from `minLosingStates` in the ranges file, usually 0), `--require-losing` (alias for `--min-losing-states=1`; discard all-winnable candidates and only write levels with `losingStates > 0`), `--attempts=N`, `--seed=N`, `--request-timeout=N` (default 60 s per candidate; timeout kills/restarts bridge), `--quiet`, `--godot=PATH`, `--help/-h`.
+
+`tools/generator_ranges.json` controls sampled candidates and default limits (`maxSolutions`, `maxReachableStates`, `minLosingStates`). `garage.width`/`height` are design-space bounds; generator places each bus centre inside them, rejects footprints leaving bounds, and sweeps forward exit corridors to boundary (camera fits the rectangle, scaling buses on screen). `layout.min_clearance` (default 20 design units) enforces minimum edge-to-edge gap; `placement_attempts`/`max_attempts` control placement effort. Each attempt prints a `TRY` line unless `--quiet`; reachable-state cap is checked before full solve/enumeration.
 
 Generated levels use schema/rules v2 and solver metadata: `witness` (vehicle IDs), `solutionFormat`, `allWinnable`, `metrics` (needed by `index_levels.php`/scoring), and a single `solutions` list. `solutionFormat: "losing_indices_v1"` means `solutions` is the complete minimal losing-prefix antichain (empty when `allWinnable`; early doom triggers when a run extends one; anything off the trie is winning). `solutionFormat: "vehicle_indices_v1"` means complete winning full sequences. The generator stores whichever complete cut is smaller; `solutionCount` may be capped on losing-format non-all-winnable levels because the losing cut is independent of the solution count.
 
@@ -23,13 +25,26 @@ Generated levels use schema/rules v2 and solver metadata: `witness` (vehicle IDs
 php tools/index_levels.php [--dry-run]
 ```
 
-`index_levels.php` reads every paid-pool level in `data/levels/paid/*.json`, requires `solver.winnable = true`, computes:
+Paths and the free/paid distribution ratio are configured in `tools/level_config.json`:
+
+```json
+{
+  "allDir": "data/levels/all",
+  "freeDir": "data/levels/free",
+  "paidDir": "data/levels/paid",
+  "freeStride": 2,
+  "packs": { "free": "data/packs/free.json", "paid": "data/packs/paid.json" },
+  "achievementSetsDir": "data/achievement_sets"
+}
+```
+
+`index_levels.php` reads every source level in `allDir` (`data/levels/all/*.json`) and leaves that directory untouched. It requires `solver.winnable = true`, computes:
 
 ```text
 baseScore = 1000 + floor((2000 * losingStates + winningStates) / (2 * winningStates))
 ```
 
-It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old ID), splits into five balanced quantile tiers (`common`/`uncommon`/`rare`/`epic`/`legendary`), and renumbers the paid set sequentially as `level-0001.json`… in place. It writes the free edition 1:2 subset (every 2nd indexed level starting at `level-0001`: `level-0001`, `level-0003`, …) into `data/levels/free/`, cleans stale free files, and updates `data/packs/free.json` + `data/packs/paid.json` with their ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`). New levels go to the paid edition first/only and are not added to the free edition. `--dry-run` prints mapping/tier/free selection without changes.
+All levels with `losingStates == 0` go into the `common` (tutorial) tier in both editions with no ratio filtering. Remaining levels are sorted easiest→hardest by the game's score algorithm (`baseScore`, `reachableStates`, `losingStates`, old ID) and distributed equally across `uncommon`/`rare`/`epic`/`legendary`, with `legendary` receiving the highest scorers. Levels are renumbered sequentially as `level-0001.json`… (common first, then remaining tiers easiest→hardest) and both edition directories are regenerated: the full set into `paidDir`, while `freeDir` receives all Common levels plus every `freeStride`-th non-Common level (default every 2nd, so the ratio applies only to the non-Common tiers). Stale files in both output directories are removed. It then updates the configured pack manifests with ordered `levels` and `levelsDir` (`res://data/levels/free` / `res://data/levels/paid`) and `data/achievement_sets/free_levels.json`. `--dry-run` prints mapping/tier/free selection without changes.
 
 **Caution:** renumbering changes IDs/filenames; saves/leaderboard records follow canonical gameplay `contentHash` (excludes id/title/tier), so surviving levels retain progress/scores and removed levels remain frozen orphans. Run `--dry-run` first.
 
@@ -54,7 +69,7 @@ It sorts easiest→hardest (`baseScore`, `reachableStates`, `losingStates`, old 
 "$GODOT" --headless --path . --script res://tools/difficulty_report.gd
 ```
 
-**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/` contains 200 paid levels (40 per tier) and 100 free levels (every 2nd indexed level, 20 per tier, 1:2 free:paid); new levels go to the paid edition first/only. Levels generated with `generate_levels.php` include verified proofs/witnesses under these rules.
+**Proof state:** runtime/core boarding is the event-driven SQ/WA + FIFO approach-lane model; `Rules`/solver/validator/generator use the same transition. `data/levels/all/` is the source pool (currently 88 levels); `index_levels.php` currently distributes it into 88 paid levels (50 zero-losing Common tutorials + 38 split across Uncommon/Rare/Epic/Legendary by baseScore) and free levels (all Common levels plus every 2nd non-Common level, 1:2 ratio on non-Common tiers). Levels generated with `generate_levels.php` include verified proofs/witnesses under these rules.
 
 ## Art import
 
@@ -72,8 +87,8 @@ Editable GIMP `.xcf` ground-truth masters live alongside the source sprites unde
 
 ## Release/build scripts
 
-- `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing. Free presets select `data/packs/free.json` + `data/levels/free/**` (excluding paid), paid presets select `data/packs/paid.json` + `data/levels/paid/**` (excluding free).
+- `tools/generate_export_presets.py` — generates git-ignored `export_presets.cfg` from `tools/export_presets.template.cfg` using `keystore.properties`/env overrides; sets Android version code/name and signing. Free presets select `data/packs/free.json` + `data/levels/free/**` (excluding paid and source `all`), paid presets select `data/packs/paid.json` + `data/levels/paid/**` (excluding free and source `all`).
 - `tools/build_release.sh <android-free|android-paid> <debug|release|aab> [output]` — exports the flavor's selected level set, scans artifact isolation, copies R8 mapping beside AAB, and puts the matching official Godot Android release native debug symbols (`Godot_v<tag>_debugsymbols_android_release.zip`, cached in `build/debug-symbols/` or `OPERATOR_DEBUG_SYMBOLS_PATH`) beside every release APK/AAB as `<artifact>-debug-symbols.zip` for Play Console upload. The debug-symbols zip is only rewritten when its contents change (i.e. when the Godot engine version changes).
 - `tools/stage_release.sh <version>` — copies the built free/paid release APKs and AABs to `../Apps/Logophilia-Operator/LogophiliaOperator[-paid]-<version>.{apk,aab}`. It compares native debug symbols with existing `*debug-symbols.zip` files in the destination and only writes new debug-symbols copies when the contents actually changed (normally only with a Godot engine upgrade).
-- `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free level-set/code isolation (free forbids `data/levels/paid/`, paid requires it) and forbidden packaged music.
+- `tools/scan_artifact.py <artifact> --edition <free|paid>` — enforces paid/free level-set/code isolation (free forbids `data/levels/paid/`, paid requires it, both forbid the source `data/levels/all/`) and forbidden packaged music.
 - `tools/ci_checks.sh` — CI gate: core/UI tests, free/paid PCK dry-run exports + scans (no Android templates required).

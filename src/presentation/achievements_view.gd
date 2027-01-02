@@ -8,6 +8,7 @@ const UiText = preload("res://src/app/ui_text.gd")
 
 var _items_cache: Array = []
 var _items_dirty: bool = true
+var _items_language: String = ""
 var _icon_cache: Dictionary = {}
 var _locked_icon_cache: Dictionary = {}
 var _achievement_signal_connected: bool = false
@@ -72,6 +73,7 @@ func refresh_entries() -> void:
 
 func refresh_achievements() -> void:
 	_items_dirty = true
+	_items_language = I18n.current_language()
 	_items_cache = achievement_entries()
 	_scroll_kinetics.stop()
 	scroll_offset = clampf(scroll_offset, 0.0, max_scroll())
@@ -82,6 +84,7 @@ func achievement_entries() -> Array:
 	var rows: Array = []
 	if achievement_service == null:
 		return rows
+	var language: String = I18n.current_language()
 	var is_paid: bool = bool(achievement_service.get("is_paid"))
 	var available: Array[String] = []
 	for key in AchievementDefs.all_keys():
@@ -102,40 +105,43 @@ func achievement_entries() -> Array:
 		if achievement_service.is_unlocked(key2) and not seen.has(key2):
 			seen[key2] = true
 			achieved.append(key2)
-	# Unachieved: alphabetical by display name.
+	# Unachieved: alphabetical by localized display name.
 	var unachieved: Array[String] = []
 	for key3 in available:
 		if not achievement_service.is_unlocked(key3) and not seen.has(key3):
 			unachieved.append(key3)
 	unachieved.sort_custom(func(a: String, b: String) -> bool:
-		var an: String = str((AchievementDefs.CATALOG[a] as Dictionary).get("name", a)).to_lower()
-		var bn: String = str((AchievementDefs.CATALOG[b] as Dictionary).get("name", b)).to_lower()
+		var an: String = AchievementDefs.localized_name(a, language).to_lower()
+		var bn: String = AchievementDefs.localized_name(b, language).to_lower()
 		if an == bn:
 			return a < b
 		return an < bn
 	)
 	for key4 in achieved:
-		rows.append(_row_for_key(key4, true))
+		rows.append(_row_for_key(key4, true, language))
 	for key5 in unachieved:
-		rows.append(_row_for_key(key5, false))
+		rows.append(_row_for_key(key5, false, language))
 	return rows
 
 
-func _row_for_key(key: String, unlocked: bool) -> Dictionary:
+func _row_for_key(key: String, unlocked: bool, language: String = "") -> Dictionary:
+	var lang: String = I18n.current_language() if language == "" else language
 	var data: Dictionary = AchievementDefs.CATALOG.get(key, {})
 	return {
 		"key": key,
-		"name": str(data.get("name", key)),
-		"description": str(data.get("description", "")),
+		"name": AchievementDefs.localized_name(key, lang),
+		"description": AchievementDefs.localized_description(key, lang),
 		"points": int(data.get("points", 0)),
 		"unlocked": unlocked,
 	}
 
 
 func _cached_items() -> Array:
-	if _items_dirty:
+	var language: String = I18n.current_language()
+	if _items_dirty or _items_language != language:
 		_items_cache = achievement_entries()
 		_items_dirty = false
+		_items_language = language
 	return _items_cache
 
 

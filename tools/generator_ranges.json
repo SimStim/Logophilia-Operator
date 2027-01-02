@@ -20,5 +20,6 @@
   },
   "waitingCandidates": [10, 14, 18, 22, 26, 30],
   "maxSolutions": 5000,
-  "maxReachableStates": 100000
+  "maxReachableStates": 100000,
+  "minLosingStates": 0
 }

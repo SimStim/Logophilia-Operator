@@ -13,6 +13,7 @@ const LevelPack = preload("res://src/app/level_pack.gd")
 
 const TYPES_PATH: String = "res://data/vehicle_types.json"
 const LEVELS_DIR: String = "res://data/levels"
+const SOURCE_LEVELS_DIR: String = "res://data/levels/all"
 const PACKS_DIR: String = "res://data/packs"
 
 
@@ -69,7 +70,7 @@ func _initialize() -> void:
 			if not (result["warnings"] as Array).is_empty():
 				warning_suffix = " warnings=" + str(result["warnings"])
 			print("OK   %s  hash=%s%s" % [path, str(result.get("content_hash", "")), warning_suffix])
-			if result.get("level", null) != null:
+			if result.get("level", null) != null and not path.begins_with(SOURCE_LEVELS_DIR + "/"):
 				validated_ids[str(result["level"].id)] = path
 		else:
 			failures += 1
@@ -94,9 +95,10 @@ func _initialize() -> void:
 			var pack: Dictionary = raw_pack
 			var pid: String = str(pack["id"])
 			pack_by_id[pid] = pack
+			var pack_dir: String = str(pack.get("levelsDir", LEVELS_DIR))
 			for lid in pack["levels"]:
 				covered_ids[str(lid)] = true
-				var lpath: String = LEVELS_DIR.path_join(str(lid) + ".json")
+				var lpath: String = pack_dir.path_join(str(lid) + ".json")
 				if not FileAccess.file_exists(lpath):
 					failures += 1
 					print("FAIL pack '%s' references missing level '%s'" % [pid, str(lid)])

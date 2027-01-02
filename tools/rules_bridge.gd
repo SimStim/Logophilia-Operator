@@ -9,7 +9,8 @@ extends SceneTree
 ## Supported commands:
 ##   {"cmd":"ping"}
 ##   {"cmd":"generate","spec":{...},"seed":N,"w_candidates":[10..30],
-##    "max_solutions":N,"max_reachable_states":N,"allow_all_winnable":true}
+##    "max_solutions":N,"max_reachable_states":N,"allow_all_winnable":true,
+##    "min_losing_states":0}
 ##
 ## "spec" has the fields accepted by LevelPipeline.build_template_data:
 ## colors, vehicles, feed, garage, parkingBays, and layout/options. waitingSlots
@@ -127,6 +128,7 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 	var max_solutions: int = max(1, int(req.get("max_solutions", 5000)))
 	var max_reachable: int = max(1, int(req.get("max_reachable_states", 250000)))
 	var allow_all_winnable: bool = bool(req.get("allow_all_winnable", true))
+	var min_losing_states: int = max(0, int(req.get("min_losing_states", 0)))
 	var w1_reach: Dictionary = LevelPipeline.count_reachable_capped(lvl_w1, init_w1, max_reachable)
 	if not bool(w1_reach.get("ok", false)):
 		return {
@@ -172,6 +174,15 @@ func _cmd_generate(req: Dictionary) -> Dictionary:
 			continue
 		var solver_cache = Solver.new_cache()
 		var metrics: Dictionary = Solver.collect_metrics(lvl, init_state, solver_cache)
+		if int(metrics.get("losingStates", 0)) < min_losing_states:
+			w_failures.append({
+				"w": w,
+				"reason": "below_min_losing",
+				"min": min_losing_states,
+				"losing": int(metrics.get("losingStates", 0)),
+				"winning": int(metrics.get("winningStates", 0)),
+			})
+			continue
 		var proof_res: Dictionary = ProofBuilder.build_solver_block(
 			lvl, init_state, max_solutions, solver_cache, metrics, allow_all_winnable
 		)

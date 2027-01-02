@@ -145,14 +145,33 @@ static func _test_catalog(t) -> void:
 		var pts: int = AchievementDefs.points(str(key))
 		t.check(pts >= 5 and pts <= 200 and pts % 5 == 0, "points are 5..200 multiple of 5: %s" % str(key))
 		total += pts
-	t.eq(total, 910, "catalog points total 910")
+	t.eq(total, 1080, "catalog points total 1080")
+	t.eq(AchievementDefs.points("ach_completionist_free"), 100, "Completionist points match Legendary completion")
+	t.eq(AchievementDefs.points("ach_completionist_galore"), 100, "Galore Completionist points match Legendary completion")
+	for lang in I18n.LANGUAGES:
+		for key in AchievementDefs.all_keys():
+			var lname: String = AchievementDefs.localized_name(str(key), str(lang))
+			var ldesc: String = AchievementDefs.localized_description(str(key), str(lang))
+			t.check(lname != "", "localized name present: %s/%s" % [str(key), str(lang)])
+			t.check(ldesc != "", "localized description present: %s/%s" % [str(key), str(lang)])
+	for lang2 in ["de", "es", "pt"]:
+		var table: Dictionary = AchievementDefs.TRANSLATIONS.get(lang2, {})
+		t.eq(table.size(), AchievementDefs.CATALOG.size(), "TRANSLATIONS covers catalog for %s" % lang2)
+		for key2 in AchievementDefs.all_keys():
+			var entry: Dictionary = table.get(key2, {})
+			t.check(str(entry.get("name", "")) != "", "explicit %s name for %s" % [lang2, str(key2)])
+			t.check(str(entry.get("description", "")) != "", "explicit %s description for %s" % [lang2, str(key2)])
+	t.eq(AchievementDefs.localized_name("ach_meet_frank", "de"), "Frank treffen", "German achievement name")
+	t.eq(AchievementDefs.localized_description("ach_meet_frank", "es"), "Visita la pantalla de inicio.", "Spanish achievement description")
+	t.eq(AchievementDefs.localized_name("ach_meet_frank", "pt"), "Conheça Frank", "Portuguese achievement name")
+	t.eq(AchievementDefs.localized_name("ach_meet_frank", "fr"), "Meet Frank", "unsupported language falls back to English")
 	t.eq(AchievementDefs.platinum_prerequisites(false).size(), 29, "free platinum has 29 prerequisites")
 	t.eq(AchievementDefs.platinum_prerequisites(true).size(), 29, "Galore platinum has 29 prerequisites")
 	t.check(AchievementDefs.is_available("ach_seven_lives_remaining", false), "Seven Lives available in free")
 	t.check(not AchievementDefs.is_available("ach_seven_lives_remaining", true), "Seven Lives unavailable in Galore")
 	t.check(AchievementDefs.is_available("ach_completionist_galore", true), "Galore Completionist available in Galore")
 	t.check(not AchievementDefs.is_available("ach_completionist_galore", false), "Galore Completionist unavailable in free")
-	t.check(AchievementDefs.is_available("ach_completionist_free", true), "Free Completionist available in Galore")
+	t.check(AchievementDefs.is_available("ach_completionist_free", true), "Completionist available in Galore")
 	t.check(not AchievementDefs.is_available("ach_platinum_free", true), "Operator Platinum unavailable in Galore")
 	t.check(not AchievementDefs.is_available("ach_platinum_galore", false), "Galore Platinum unavailable in free")
 	# Free-set marker exists and matches the shipped free level content hashes.
@@ -160,7 +179,10 @@ static func _test_catalog(t) -> void:
 	var marker: Variant = JSON.parse_string(marker_text)
 	t.check(typeof(marker) == TYPE_DICTIONARY, "free level marker is a JSON object")
 	var marker_levels: Array = (marker as Dictionary).get("levels", []) if typeof(marker) == TYPE_DICTIONARY else []
-	t.eq(marker_levels.size(), 100, "free level marker has 100 entries")
+	var free_pack_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/packs/free.json"))
+	var expected_free_count: int = ((free_pack_data as Dictionary).get("levels", []) as Array).size() if typeof(free_pack_data) == TYPE_DICTIONARY else -1
+	t.check(expected_free_count > 0, "free pack has levels")
+	t.eq(marker_levels.size(), expected_free_count, "free level marker matches free pack entry count")
 	var marker_ok: bool = not marker_levels.is_empty()
 	for raw in marker_levels:
 		if typeof(raw) != TYPE_DICTIONARY:
@@ -237,13 +259,13 @@ static func _test_free_flow(t) -> void:
 	t.check(service.is_unlocked("ach_first_vault"), "first vault unlocks Into the Vault")
 	_mark(store, catalog, "common-02", true, true, false)
 	service.on_level_won(_level(), false, 0, true)
-	t.check(service.is_unlocked("ach_vaulted_solved"), "solving previously vaulted level unlocks Second Chance")
+	t.check(service.is_unlocked("ach_vaulted_solved"), "solving previously vaulted level unlocks Born Again")
 
 	# Hints/song skip/languages/audio/licenses/themes/instructions/external links/track.
 	service.on_hint_granted()
 	t.check(service.is_unlocked("ach_better_call_frank"), "successful hint unlocks Better Call Frank")
 	service.on_next_song_skipped()
-	t.check(service.is_unlocked("ach_first_song_skip"), "next song unlocks Next Track")
+	t.check(service.is_unlocked("ach_first_song_skip"), "next song unlocks Musical Preference")
 	service.on_language_changed("en", "de")
 	t.check(service.is_unlocked("ach_cosmopolitan"), "language change unlocks Cosmopolitan")
 	t.check(not service.is_unlocked("ach_polyglot"), "Polyglot waits for all languages")
@@ -276,7 +298,7 @@ static func _test_free_flow(t) -> void:
 	service.on_track_downloaded("track.ogg")
 	t.check(service.is_unlocked("ach_soundtrack_downloaded"), "first downloaded track unlocks The Ultimate Soundtracker")
 
-	# Clean all remaining levels: per-tier All Clear, Squeaky Clean, Free Completionist, Operator Platinum.
+	# Clean all remaining levels: per-tier All Clear, Squeaky Clean, Completionist, Operator Platinum.
 	for raw in catalog.entries:
 		var lid: String = str((raw as Dictionary)["id"])
 		_mark(store, catalog, lid, true, true)
@@ -284,7 +306,7 @@ static func _test_free_flow(t) -> void:
 	for tier in ["common", "uncommon", "rare", "epic", "legendary"]:
 		t.check(service.is_unlocked(str(AchievementDefs.TIER_ALL_KEYS[tier])), "all clean tier %s unlocks All Clear" % tier)
 	t.check(service.is_unlocked("ach_squeaky_clean"), "10 clean levels unlocks Squeaky Clean")
-	t.check(service.is_unlocked("ach_completionist_free"), "all clean levels unlocks Free Completionist")
+	t.check(service.is_unlocked("ach_completionist_free"), "all clean levels unlocks Completionist")
 	t.check(service.is_unlocked("ach_platinum_free"), "all free prerequisites unlocks Operator Platinum")
 	t.check(not service.is_unlocked("ach_completionist_galore"), "free service cannot unlock Galore Completionist")
 	t.check(not service.is_unlocked("ach_platinum_galore"), "free service cannot unlock Galore Platinum")
@@ -337,7 +359,7 @@ static func _test_paid_flow(t) -> void:
 		_mark(store, catalog, lid2, true, true)
 	service.on_level_won(_level("rare"), false, 0, false)
 	t.check(service.is_unlocked("ach_completionist_galore"), "all clean Galore levels unlock Galore Completionist")
-	# Free Completionist in Galore uses the canonical free-level marker hashes.
+	# Completionist in Galore uses the canonical free-level marker hashes.
 	var marker: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/achievement_sets/free_levels.json"))
 	var marker_entries: Array = marker.get("levels", [])
 	for raw_m in marker_entries:
@@ -348,7 +370,7 @@ static func _test_paid_flow(t) -> void:
 		store.data["levels"][h] = rec
 	store.save()
 	service.on_level_won(_level("rare"), false, 0, false)
-	t.check(service.is_unlocked("ach_completionist_free"), "Galore can unlock Free Completionist via free-set hashes")
+	t.check(service.is_unlocked("ach_completionist_free"), "Galore can unlock Completionist via free-set hashes")
 
 	# Pre-unlock remaining shared keys, then trigger clean completion -> Galore Platinum.
 	for key in AchievementDefs.shared_keys():

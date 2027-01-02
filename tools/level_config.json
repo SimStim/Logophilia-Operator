@@ -1,0 +1,11 @@
+{
+  "allDir": "data/levels/all",
+  "freeDir": "data/levels/free",
+  "paidDir": "data/levels/paid",
+  "freeStride": 2,
+  "packs": {
+    "free": "data/packs/free.json",
+    "paid": "data/packs/paid.json"
+  },
+  "achievementSetsDir": "data/achievement_sets"
+}
