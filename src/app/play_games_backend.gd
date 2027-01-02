@@ -238,16 +238,27 @@ func get_leaderboard_scores(leaderboard_key: String) -> Dictionary:
 
 func _entry_matches_current_player(entry: Dictionary, self_raw: Variant) -> bool:
 	var self_score: Dictionary = self_raw if typeof(self_raw) == TYPE_DICTIONARY else {}
-	var entry_player_id: String = str(entry.get("player_id", ""))
-	var self_player_id: String = str(self_score.get("player_id", ""))
-	if _current_player_id != "" and entry_player_id != "":
-		return entry_player_id == _current_player_id
-	if self_player_id != "" and entry_player_id != "":
-		return entry_player_id == self_player_id
+	var entry_player_id: String = str(entry.get("player_id", "")).strip_edges()
+	var entry_name: String = str(entry.get("name", "")).strip_edges()
+	var known_ids: Array[String] = []
+	for candidate_id in [str(_current_player_id).strip_edges(), str(self_score.get("player_id", "")).strip_edges()]:
+		if candidate_id != "" and not known_ids.has(candidate_id):
+			known_ids.append(candidate_id)
+	if entry_player_id != "" and known_ids.has(entry_player_id):
+		return true
+	var known_names: Array[String] = []
+	for candidate_name in [str(_current_player_name).strip_edges(), str(self_score.get("name", "")).strip_edges()]:
+		if candidate_name != "" and not known_names.has(candidate_name):
+			known_names.append(candidate_name)
+	if entry_name != "" and known_names.has(entry_name):
+		return true
 	if not self_score.is_empty():
-		return int(entry.get("rank", 0)) == int(self_score.get("rank", 0)) \
-				and int(entry.get("score", 0)) == int(self_score.get("score", 0)) \
-				and str(entry.get("name", "")) == str(self_score.get("name", ""))
+		var entry_rank: int = int(entry.get("rank", 0))
+		var self_rank: int = int(self_score.get("rank", 0))
+		var entry_value: int = int(entry.get("score", 0))
+		var self_value: int = int(self_score.get("score", 0))
+		if entry_value > 0 and entry_value == self_value and entry_rank > 0 and entry_rank == self_rank:
+			return true
 	return false
 
 

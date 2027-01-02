@@ -101,26 +101,14 @@ func _ranking_entries() -> Array:
 				"pinned_self": bool(src.get("pinned_self", false)),
 				"fallback_local": false,
 			})
-	var has_self: bool = false
-	for entry in entries:
-		if bool((entry as Dictionary).get("is_self", false)):
-			has_self = true
-			break
-	if not has_self:
+	var status: String = str(state.get("status", "unavailable"))
+	var play_games_pending: bool = status == "loading" or status == "idle"
+	# Play Games entries are authoritative when present. Local fallback is shown
+	# only when Play Games has no ranking data (unavailable/signed out or empty),
+	# so the player never appears once locally and once from Play Games.
+	if entries.is_empty() and not play_games_pending:
 		var local_score: int = _local_cumulative_score()
-		if not entries.is_empty():
-			if local_score > 0:
-				entries.push_front({
-					"rank": 0,
-					"display_rank": "–",
-					"name": I18n.t(UiText.LEADERBOARDS_YOU),
-					"score": local_score,
-					"display_score": _format_score(local_score),
-					"is_self": true,
-					"pinned_self": true,
-					"fallback_local": true,
-				})
-		elif local_score > 0:
+		if local_score > 0:
 			entries.append({
 				"rank": 1,
 				"display_rank": "1",

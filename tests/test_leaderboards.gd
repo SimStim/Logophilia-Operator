@@ -146,6 +146,7 @@ static func run(t) -> void:
 	_test_submission_and_show(t)
 	_test_play_games_backend(t)
 	_test_play_games_ranking(t)
+	_test_play_games_self_dedup(t)
 
 
 static func _test_id_map(t) -> void:
@@ -390,3 +391,68 @@ static func _test_play_games_ranking(t) -> void:
 	var no_plugin = PlayGamesBackend.new()
 	t.check(not no_plugin.request_leaderboard_scores("free_common"), "desktop/no-plugin ranking request returns false")
 	t.eq(str(no_plugin.get_leaderboard_scores("free_common").get("status", "")), "unavailable", "no-plugin ranking marks unavailable")
+
+
+static func _test_play_games_self_dedup(t) -> void:
+	# Play Games may report different player-id formats for the current player
+	# profile, top-score holder and player score. The top-list self entry must
+	# still be recognised by display name / rank+score so the pinned self score
+	# is not added as a duplicate row.
+	var backend = PlayGamesBackend.new()
+	var plugin := FakePlayGamesPlugin.new()
+	backend._attach_plugin(plugin)
+	plugin.userAuthenticated.emit(true)
+	var common_id: String = str(backend.leaderboard_ids["free_common"])
+	plugin.topScoresLoaded.emit(common_id, JSON.stringify({
+		"leaderboard": {"leaderboardId": common_id, "displayName": "Common (Free)"},
+		"scores": [
+			{
+				"rank": 1, "displayRank": "1", "rawScore": 5000, "displayScore": "5,000",
+				"scoreHolderDisplayName": "Rival", "scoreHolder": {"playerId": "other", "displayName": "Rival"},
+			},
+			{
+				"rank": 2, "displayRank": "2", "rawScore": 4000, "displayScore": "4,000",
+				"scoreHolderDisplayName": "Tester", "scoreHolder": {"playerId": "perapp-self", "displayName": "Tester"},
+			},
+		],
+	}))
+	plugin.currentPlayerLoaded.emit(JSON.stringify({"playerId": "global-self", "displayName": "Tester"}))
+	plugin.scoreLoaded.emit(common_id, JSON.stringify({
+		"rank": 2, "displayRank": "2", "rawScore": 4000, "displayScore": "4,000",
+		"scoreHolderDisplayName": "Tester", "scoreHolder": {"playerId": "perapp-self", "displayName": "Tester"},
+	}))
+	var state: Dictionary = backend.get_leaderboard_scores("free_common")
+	var entries: Array = state.get("entries", [])
+	t.eq(entries.size(), 2, "mismatched Play Games player-id formats do not duplicate self row")
+	var self_count: int = 0
+	for raw in entries:
+		if bool((raw as Dictionary).get("is_self", false)):
+			self_count += 1
+			t.check(not bool((raw as Dictionary).get("pinned_self", false)), "matched top-list self row is not pinned again")
+			t.eq(str((raw as Dictionary).get("name", "")), "Tester", "matched self row keeps Play Games handle")
+	t.eq(self_count, 1, "exactly one Play Games self row is marked")
+
+	# Top scores arriving before the self score/current player must not create a
+	# duplicate once the remaining profile data arrives.
+	var late_backend = PlayGamesBackend.new()
+	var late_plugin := FakePlayGamesPlugin.new()
+	late_backend._attach_plugin(late_plugin)
+	late_plugin.userAuthenticated.emit(true)
+	late_plugin.topScoresLoaded.emit(common_id, JSON.stringify({
+		"leaderboard": {"leaderboardId": common_id, "displayName": "Common (Free)"},
+		"scores": [
+			{
+				"rank": 1, "displayRank": "1", "rawScore": 5000, "displayScore": "5,000",
+				"scoreHolderDisplayName": "Tester", "scoreHolder": {"playerId": "perapp-self", "displayName": "Tester"},
+			},
+		],
+	}))
+	late_plugin.currentPlayerLoaded.emit(JSON.stringify({"playerId": "global-self", "displayName": "Tester"}))
+	late_plugin.scoreLoaded.emit(common_id, JSON.stringify({
+		"rank": 1, "displayRank": "1", "rawScore": 5000, "displayScore": "5,000",
+		"scoreHolderDisplayName": "Tester", "scoreHolder": {"playerId": "perapp-self", "displayName": "Tester"},
+	}))
+	var late_state: Dictionary = late_backend.get_leaderboard_scores("free_common")
+	var late_entries: Array = late_state.get("entries", [])
+	t.eq(late_entries.size(), 1, "late self profile does not duplicate existing top-list self entry")
+	t.check(bool((late_entries[0] as Dictionary).get("is_self", false)), "late self profile still marks top-list row as self")

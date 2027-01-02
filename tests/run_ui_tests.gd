@@ -49,12 +49,19 @@ class FakeLeaderboardViewService extends RefCounted:
 
 	var shown: Array[String] = []
 	var requested: Array[String] = []
+	var local_score: int = 12345
+	var state_status: String = "ready"
+	var state_entries: Array = [
+		{"rank": 1, "display_rank": "1", "name": "Tester", "score": 5000, "display_score": "5,000", "is_self": true},
+		{"rank": 2, "display_rank": "2", "name": "Rival", "score": 4000, "display_score": "4,000", "is_self": false},
+	]
+	var state_self: Dictionary = {}
 
 	func available_board_sets() -> Array:
 		return ["free", "paid"]
 
 	func cumulative_score(_board_set: String, _tier: String) -> int:
-		return 12345
+		return local_score
 
 	func request_scores(board_set: String, tier: String, _force_reload: bool = false) -> bool:
 		requested.append(board_set + "_" + tier)
@@ -63,12 +70,9 @@ class FakeLeaderboardViewService extends RefCounted:
 
 	func scores_state(_board_set: String, _tier: String) -> Dictionary:
 		return {
-			"status": "ready",
-			"entries": [
-				{"rank": 1, "display_rank": "1", "name": "Tester", "score": 5000, "display_score": "5,000", "is_self": true},
-				{"rank": 2, "display_rank": "2", "name": "Rival", "score": 4000, "display_score": "4,000", "is_self": false},
-			],
-			"self": {},
+			"status": state_status,
+			"entries": state_entries,
+			"self": state_self,
 		}
 
 	func show_leaderboard(board_set: String, tier: String) -> bool:
@@ -2020,6 +2024,39 @@ func _test_leaderboard_ui() -> void:
 	t.eq(view.selected_set, "paid", "Paid toggle selects Paid board set")
 	t.check(fake.requested.has("paid_legendary"), "Paid toggle requests selected Paid ranking")
 	view.queue_free()
+	await process_frame
+
+	# Play Games rows are authoritative: do not prepend a local fallback row
+	# when Play Games entries exist without a matched self entry.
+	var rival_fake := FakeLeaderboardViewService.new()
+	rival_fake.state_entries = [
+		{"rank": 1, "display_rank": "1", "name": "Rival", "score": 5000, "display_score": "5,000", "is_self": false},
+	]
+	var rival_view = LeaderboardView.new()
+	root.add_child(rival_view)
+	rival_view.size = Vector2(720, 1280)
+	rival_view.bind_leaderboard(rival_fake, null, null, null, null, null)
+	await process_frame
+	var rival_entries: Array = rival_view._ranking_entries()
+	t.eq(rival_entries.size(), 1, "Play Games ranking without self does not mix local fallback row")
+	t.eq(str((rival_entries[0] as Dictionary).get("name", "")), "Rival", "Play Games row remains shown without local duplicate")
+	rival_view.queue_free()
+	await process_frame
+
+	# Local fallback still appears when Play Games is unavailable / errored.
+	var fallback_fake := FakeLeaderboardViewService.new()
+	fallback_fake.state_status = "error"
+	fallback_fake.state_entries = []
+	var fallback_view = LeaderboardView.new()
+	root.add_child(fallback_view)
+	fallback_view.size = Vector2(720, 1280)
+	fallback_view.bind_leaderboard(fallback_fake, null, null, null, null, null)
+	await process_frame
+	var fallback_entries: Array = fallback_view._ranking_entries()
+	t.eq(fallback_entries.size(), 1, "unavailable Play Games falls back to local row")
+	t.check(bool((fallback_entries[0] as Dictionary).get("fallback_local", false)), "fallback row is flagged local")
+	t.check(bool((fallback_entries[0] as Dictionary).get("is_self", false)), "fallback local row is marked self")
+	fallback_view.queue_free()
 	await process_frame
 
 	var save_path: String = "user://operator_ui_lb_%d.json" % OS.get_process_id()
