@@ -1528,6 +1528,7 @@ func _test_save_and_settings() -> void:
 	t.eq(screen2.mode, UI.ABOUT, "level top-bar About page opens")
 	t.eq(AppIdentity.version(), str(ProjectSettings.get_setting("application/config/version", "")), "app version comes from project version setting")
 	t.eq(screen2.overlay_view._about_version_text(), "Version " + AppIdentity.version(), "About shows version under game name")
+	t.eq(I18n.t(UiText.ABOUT_DEDICATION), "For Marcus,\nand Pitambara.", "About shows dedication text")
 	var godot_license_rect: Rect2 = screen2.overlay_view._about_godot_license_rect()
 	var other_licenses_rect: Rect2 = screen2.overlay_view._about_other_licenses_rect()
 	var about_close_rect: Rect2 = screen2.overlay_view._about_close_rect()
@@ -2535,6 +2536,7 @@ func _test_level_select_scrolling() -> void:
 	t.check(select_view.scroll_offset <= select_view.max_scroll() + 0.01, "explorer inertia stays within content bounds")
 	select_view.select_tier("common")
 	t.check(select_view.scroll_offset > 0.0, "reselecting tier scrolls next playable into view")
+	t.check(not select_view.has_method("_draw_scrollbar"), "level explorer has no drawn scrollbar")
 	select_view._entries = []  # avoid touching synthetic entries during free
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)

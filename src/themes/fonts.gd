@@ -61,6 +61,36 @@ static func centered_baseline(font: Font, font_size: int, center_y: float) -> fl
 	return center_y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
 
 
+static func visual_center_baseline(font: Font, text: String, font_size: int, center_y: float) -> float:
+	## Baseline y that vertically centers the actual rendered glyph ink bounds
+	## (rather than the full ascent/descent line box) on center_y. Useful when
+	## aligning text with a graphic whose visual centre is known.
+	if font == null or text == "":
+		return center_y
+	var text_server: TextServer = TextServerManager.get_primary_interface()
+	var rids: Array[RID] = font.get_rids()
+	if text_server == null or rids.is_empty():
+		return centered_baseline(font, font_size, center_y)
+	var ink_top: float = INF
+	var ink_bottom: float = -INF
+	for i in range(text.length()):
+		var code: int = text.unicode_at(i)
+		if code <= 32:
+			continue
+		var glyph: int = text_server.font_get_glyph_index(rids[0], font_size, code, 0)
+		if glyph == 0:
+			continue
+		var offset: Vector2 = text_server.font_get_glyph_offset(rids[0], Vector2i(font_size, 0), glyph)
+		var glyph_size: Vector2 = text_server.font_get_glyph_size(rids[0], Vector2i(font_size, 0), glyph)
+		if glyph_size.x <= 0.0 and glyph_size.y <= 0.0:
+			continue
+		ink_top = minf(ink_top, offset.y)
+		ink_bottom = maxf(ink_bottom, offset.y + glyph_size.y)
+	if ink_top == INF or ink_bottom == -INF:
+		return centered_baseline(font, font_size, center_y)
+	return center_y - (ink_top + ink_bottom) * 0.5
+
+
 static func fit_size(font: Font, text: String, preferred: int, max_width: float, min_size: int = 12) -> int:
 	var size: int = scaled(preferred)
 	var min_scaled: int = scaled(min_size)

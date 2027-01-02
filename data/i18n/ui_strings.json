@@ -212,6 +212,12 @@
       "es": "Hecho con Godot",
       "pt": "Feito com Godot"
     },
+    "about.dedication": {
+      "en": "For Marcus,\nand Pitambara.",
+      "de": "Für Marcus,\nund Pitambara.",
+      "es": "Para Marcus,\ny Pitambara.",
+      "pt": "Para Marcus,\ne Pitambara."
+    },
     "about.version": {
       "en": "Version %s",
       "de": "Version %s",

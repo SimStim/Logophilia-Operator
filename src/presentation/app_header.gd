@@ -27,9 +27,8 @@ static func draw_title(canvas: CanvasItem, host_size: Vector2, left_inset: float
 		return
 	var font_size: int = Fonts.scaled(int(m["title_font_size"]))
 	var label: String = title_text()
-	var ts: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var x: float = float(m["title_x"]) + left_inset
-	var y: float = float(m["title_center_y"]) + ts.y * 0.32
+	var y: float = Fonts.visual_center_baseline(font, label, font_size, float(m["title_center_y"]))
 	canvas.draw_string(font, Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Palette.WHITE)
 
 

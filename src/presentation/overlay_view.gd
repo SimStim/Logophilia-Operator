@@ -1496,8 +1496,10 @@ func _draw_about() -> void:
 	var button_half_h: float = _about_button_half_h()
 	var area_top: float = panel.position.y + panel.size.y * 0.035
 	var area_bottom: float = _about_other_licenses_center().y - button_half_h - panel.size.y * 0.02
-	# Title, version line, an empty line before "Made with Godot" and the icon.
-	var fixed_h: float = 10.0 + title_h + body_h * 3.0 + 8.0 + godot_h
+	var dedication_gap: float = 8.0
+	var dedication_h: float = body_h * 2.0
+	# Title, version line, an empty line before "Made with Godot", the icon and dedication.
+	var fixed_h: float = 10.0 + title_h + body_h * 3.0 + 8.0 + godot_h + dedication_gap + dedication_h
 	var portrait_h: float = minf(content_w * (4.0 / 3.0), maxf(80.0, area_bottom - area_top - fixed_h))
 	var portrait_w: float = minf(content_w, portrait_h * 0.75)
 	var total_h: float = portrait_h + fixed_h
@@ -1522,6 +1524,18 @@ func _draw_about() -> void:
 	cursor_y += body_h + 8.0
 	var godot_rect := Rect2(panel.get_center().x - godot_h * 0.5, cursor_y, godot_h, godot_h)
 	AssetArt.draw_fit(self, AssetArt.GODOT_ICON, godot_rect)
+	cursor_y += godot_h + dedication_gap
+	var dedication_text: String = I18n.t(UiText.ABOUT_DEDICATION)
+	if body_font != null:
+		var dedication_size: int = Fonts.fit_size(body_font, dedication_text.replace("\n", " "), Fonts.body_size(), panel.size.x * 0.88, 14)
+		var dedication_lines: PackedStringArray = dedication_text.split("\n")
+		var line_step: float = body_h
+		for i in range(dedication_lines.size()):
+			var line_center_y: float = cursor_y + line_step * (float(i) + 0.5)
+			var baseline: float = Fonts.centered_baseline(body_font, dedication_size, line_center_y)
+			draw_string(body_font, Vector2(title_area.position.x, baseline),
+				dedication_lines[i], HORIZONTAL_ALIGNMENT_CENTER, title_area.size.x, dedication_size, Palette.WHITE)
+	cursor_y += dedication_h
 	_draw_text_button(_about_other_licenses_rect(), I18n.t(UiText.OTHER_LICENSES))
 	_draw_text_button(_about_godot_license_rect(), I18n.t(UiText.GODOT_LICENSE))
 	_draw_text_button(_about_close_rect(), I18n.t(UiText.COMMON_CLOSE))

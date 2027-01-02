@@ -1059,7 +1059,6 @@ func _draw() -> void:
 	_draw_tier_tabs(m)
 	if entries.is_empty():
 		_draw_empty_state()
-	_draw_scrollbar(m)
 
 
 func _draw_tier_tabs(_m: Dictionary) -> void:
@@ -1081,21 +1080,6 @@ func _draw_tier_tabs(_m: Dictionary) -> void:
 		var star_color: Color = tier_color if Palette.is_retro() else Color(tier_color, alpha)
 		for s in range(star_count):
 			_draw_star_icon(Vector2(star_start_x + float(s) * star_spacing, star_y), star_r, star_color)
-
-
-func _draw_scrollbar(m: Dictionary) -> void:
-	var max_s: float = max_scroll()
-	if max_s <= 0.5:
-		return
-	var grid_y: float = float(m["grid_y"])
-	var grid_h: float = float(m["grid_h"])
-	var content_h: float = grid_h + max_s
-	var track_w: float = 4.0
-	var track_x: float = float(m["w"]) - float(m["margin"]) * 0.5 - track_w * 0.5
-	var thumb_h: float = clampf(grid_h * grid_h / maxf(1.0, content_h), 28.0, grid_h)
-	var thumb_y: float = grid_y + (grid_h - thumb_h) * clampf(scroll_offset / max_s, 0.0, 1.0)
-	draw_rect(Rect2(track_x, grid_y, track_w, grid_h), Palette.alpha(Palette.BORDER, 0.35), true)
-	draw_rect(Rect2(track_x, thumb_y, track_w, thumb_h), Palette.alpha(Palette.WHITE, 0.65), true)
 
 
 func _draw_levels_button(center: Vector2, radius: float) -> void:
