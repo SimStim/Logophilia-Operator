@@ -18,6 +18,7 @@ const INSTRUCTIONS_POLICY_KEYS: Array[String] = [
 
 signal play_requested
 signal exit_requested
+signal soundtrack_requested
 
 var exit_confirm_open: bool = false
 var instructions_open: bool = false
@@ -104,8 +105,9 @@ func _draw() -> void:
 			Vector2(start_x + prefix_size.x + gap + glyph_w + gap, baseline_y),
 			suffix, HORIZONTAL_ALIGNMENT_LEFT, -1, play_size, Palette.WHITE)
 	_draw_home_achievements_button()
-	_draw_home_help_button()
+	_draw_home_soundtrack_button()
 	_draw_home_leaderboards_button()
+	_draw_home_help_button()
 	if instructions_open:
 		_draw_instructions()
 	elif exit_confirm_open:
@@ -227,6 +229,8 @@ func _extra_button_at(pos: Vector2) -> String:
 		return "home_play"
 	if pos.distance_to(_home_achievements_center()) <= _home_help_radius() * 1.25:
 		return "home_achievements"
+	if pos.distance_to(_home_soundtrack_center()) <= _home_help_radius() * 1.25:
+		return "home_soundtrack"
 	if pos.distance_to(_home_help_center()) <= _home_help_radius() * 1.25:
 		return "home_help"
 	if pos.distance_to(_home_leaderboards_center()) <= _home_help_radius() * 1.25:
@@ -243,6 +247,9 @@ func _handle_extra_button(button: String, _pos: Vector2) -> bool:
 		return true
 	if button == "home_achievements":
 		achievements_requested.emit()
+		return true
+	if button == "home_soundtrack":
+		soundtrack_requested.emit()
 		return true
 	if button == "home_leaderboards":
 		leaderboards_requested.emit()
@@ -327,23 +334,37 @@ func _home_help_radius() -> float:
 	return clampf(float(m["w"]) * 0.040, 22.0, 30.0)
 
 
-func _home_help_center() -> Vector2:
+func _home_extras_row_y() -> float:
 	var play_rect: Rect2 = _home_play_rect()
 	var m: Dictionary = _metrics()
 	var h: float = float(m["h"])
 	var r: float = _home_help_radius()
 	var gap: float = clampf(h * 0.026, 18.0, 38.0)
-	return Vector2(play_rect.get_center().x, play_rect.end.y + gap + r)
+	return play_rect.end.y + gap + r
+
+
+func _home_help_center() -> Vector2:
+	var play_rect: Rect2 = _home_play_rect()
+	var m: Dictionary = _metrics()
+	var h: float = float(m["h"])
+	var r: float = _home_help_radius()
+	var row_step: float = r * 2.0 + clampf(h * 0.020, 14.0, 24.0)
+	return Vector2(play_rect.get_center().x, _home_extras_row_y() + row_step)
 
 
 func _home_achievements_center() -> Vector2:
-	## Left of the help button, vertically aligned under the Levels top icon.
-	return Vector2(_header_levels_center().x, _home_help_center().y)
+	## Left extras button, vertically aligned under the Levels top icon.
+	return Vector2(_header_levels_center().x, _home_extras_row_y())
+
+
+func _home_soundtrack_center() -> Vector2:
+	## Centre extras button, in the position once used by the help button.
+	return Vector2(_home_play_rect().get_center().x, _home_extras_row_y())
 
 
 func _home_leaderboards_center() -> Vector2:
-	## Right of the help button, vertically aligned under the About top icon.
-	return Vector2(_header_about_center().x, _home_help_center().y)
+	## Right extras button, vertically aligned under the About top icon.
+	return Vector2(_header_about_center().x, _home_extras_row_y())
 
 
 func _draw_home_circle_button(center: Vector2, radius: float, icon_key: String) -> void:
@@ -354,6 +375,10 @@ func _draw_home_circle_button(center: Vector2, radius: float, icon_key: String) 
 
 func _draw_home_achievements_button() -> void:
 	_draw_home_circle_button(_home_achievements_center(), _home_help_radius(), "achievements")
+
+
+func _draw_home_soundtrack_button() -> void:
+	_draw_home_circle_button(_home_soundtrack_center(), _home_help_radius(), "music")
 
 
 func _draw_home_help_button() -> void:

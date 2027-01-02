@@ -20,6 +20,7 @@ const LevelSelectView = preload("res://src/presentation/level_select_view.gd")
 const HomeView = preload("res://src/presentation/home_view.gd")
 const LeaderboardView = preload("res://src/presentation/leaderboard_view.gd")
 const AchievementsView = preload("res://src/presentation/achievements_view.gd")
+const SoundtrackView = preload("res://src/presentation/soundtrack_view.gd")
 const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
 const StartupSpinner = preload("res://src/presentation/startup_spinner.gd")
 const WindowOverlay = preload("res://src/presentation/window_overlay.gd")
@@ -49,6 +50,7 @@ var current_view: Control = null
 var level_screen: Control = null
 var leaderboard_view: Control = null
 var achievements_view: Control = null
+var soundtrack_view: Control = null
 var announcement_modal: Control = null
 var startup_spinner: Control = null
 var _startup_pending: bool = true
@@ -211,6 +213,8 @@ func _clear_current() -> void:
 		_close_leaderboards()
 	if _achievements_overlay_open():
 		_close_achievements()
+	if _soundtrack_overlay_open():
+		_close_soundtrack()
 	if current_view != null and is_instance_valid(current_view):
 		if current_view.get_parent() == self:
 			remove_child(current_view)
@@ -232,8 +236,12 @@ func _achievements_overlay_open() -> bool:
 	return achievements_view != null and is_instance_valid(achievements_view)
 
 
+func _soundtrack_overlay_open() -> bool:
+	return soundtrack_view != null and is_instance_valid(soundtrack_view)
+
+
 func _secondary_overlay_open() -> bool:
-	return _leaderboard_overlay_open() or _achievements_overlay_open()
+	return _leaderboard_overlay_open() or _achievements_overlay_open() or _soundtrack_overlay_open()
 
 
 func _pause_underlying_for_overlay() -> void:
@@ -264,6 +272,8 @@ func _show_leaderboards() -> void:
 		return
 	if _achievements_overlay_open():
 		_close_achievements()
+	if _soundtrack_overlay_open():
+		_close_soundtrack()
 	if current_view == null or not is_instance_valid(current_view):
 		return
 	leaderboard_view = LeaderboardView.new()
@@ -304,6 +314,8 @@ func _show_achievements() -> void:
 		return
 	if _leaderboard_overlay_open():
 		_close_leaderboards()
+	if _soundtrack_overlay_open():
+		_close_soundtrack()
 	if current_view == null or not is_instance_valid(current_view):
 		return
 	achievements_view = AchievementsView.new()
@@ -336,6 +348,44 @@ func _close_achievements() -> void:
 	_apply_announcement_block()
 
 
+func _show_soundtrack() -> void:
+	if _announcement_open():
+		return
+	if _soundtrack_overlay_open():
+		if soundtrack_view.has_method("refresh_tracks"):
+			soundtrack_view.refresh_tracks()
+		return
+	if _leaderboard_overlay_open():
+		_close_leaderboards()
+	if _achievements_overlay_open():
+		_close_achievements()
+	if current_view == null or not is_instance_valid(current_view):
+		return
+	soundtrack_view = SoundtrackView.new()
+	add_child(soundtrack_view)
+	soundtrack_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	soundtrack_view.bind_soundtrack(audio_service, catalog, progression, save_store, achievement_service)
+	soundtrack_view.back_requested.connect(_close_soundtrack)
+	soundtrack_view.home_requested.connect(_show_home)
+	soundtrack_view.levels_requested.connect(_show_level_select)
+	soundtrack_view.vault_requested.connect(_show_vault.bind("levels"))
+	_pause_underlying_for_overlay()
+	move_child(soundtrack_view, get_child_count() - 1)
+	_apply_announcement_block()
+
+
+func _close_soundtrack() -> void:
+	if not _soundtrack_overlay_open():
+		return
+	var closing: Control = soundtrack_view
+	soundtrack_view = null
+	if closing.get_parent() == self:
+		remove_child(closing)
+	closing.queue_free()
+	_resume_underlying_after_overlay()
+	_apply_announcement_block()
+
+
 func _apply_announcement_block() -> void:
 	if _announcement_open():
 		move_child(announcement_modal, get_child_count() - 1)
@@ -343,6 +393,8 @@ func _apply_announcement_block() -> void:
 		move_child(leaderboard_view, get_child_count() - 1)
 	if _achievements_overlay_open():
 		move_child(achievements_view, get_child_count() - 1)
+	if _soundtrack_overlay_open():
+		move_child(soundtrack_view, get_child_count() - 1)
 	if current_view == null or not is_instance_valid(current_view):
 		return
 	var blocked: bool = _announcement_open() or _secondary_overlay_open()
@@ -407,6 +459,7 @@ func _show_home() -> void:
 	view.vault_requested.connect(_show_vault.bind("home"))
 	view.leaderboards_requested.connect(_show_leaderboards)
 	view.achievements_requested.connect(_show_achievements)
+	view.soundtrack_requested.connect(_show_soundtrack)
 	view.idle_timeout.connect(_show_demo.bind("home"))
 	view.exit_requested.connect(_on_exit_requested)
 	_apply_announcement_block()

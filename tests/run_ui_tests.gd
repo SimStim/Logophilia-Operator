@@ -37,6 +37,7 @@ const CrtTicker = preload("res://src/presentation/crt_ticker.gd")
 const BoardLayout = preload("res://src/presentation/board_layout.gd")
 const AnnouncementModal = preload("res://src/presentation/announcement_modal.gd")
 const LeaderboardView = preload("res://src/presentation/leaderboard_view.gd")
+const SoundtrackView = preload("res://src/presentation/soundtrack_view.gd")
 const TestWav = preload("res://tests/test_wav.gd")
 
 const SCENE_PATH: String = "res://src/presentation/level_screen.tscn"
@@ -377,6 +378,7 @@ func _initialize() -> void:
 	await _test_home_title_navigation()
 	await _test_leaderboard_ui()
 	await _test_achievements_view()
+	await _test_soundtrack_view()
 	await _test_instructions()
 	await _test_announcement_modal()
 	await _test_rejected_feedback()
@@ -2027,8 +2029,8 @@ func _test_leaderboard_ui() -> void:
 	t.check(not home_view.has_method("_header_leaderboard_center") and not home_view.has_method("_header_achievements_center"), "home title row has no achievements/leaderboard icons")
 	t.eq(home_view.button_at(home_view._home_leaderboards_center()), "home_leaderboards", "home leaderboard circle button hit")
 	t.check(absf(home_view._home_leaderboards_center().x - home_view._header_about_center().x) < 0.01, "home leaderboard icon aligns under About top icon")
-	t.check(home_view._home_leaderboards_center().x > home_view._home_help_center().x, "home leaderboard icon sits right of help button")
-	t.check(absf(home_view._home_leaderboards_center().y - home_view._home_help_center().y) < 0.01, "home leaderboard icon shares help row height")
+	t.check(home_view._home_leaderboards_center().x > home_view._home_soundtrack_center().x, "home leaderboard icon sits right of music button")
+	t.check(absf(home_view._home_leaderboards_center().y - home_view._home_soundtrack_center().y) < 0.01, "home leaderboard icon shares extras row height")
 	home_view._handle_pointer(home_view._home_leaderboards_center())
 	await process_frame
 	t.check(app.leaderboard_view != null, "home leaderboard button opens overlay screen")
@@ -2060,8 +2062,8 @@ func _test_achievements_view() -> void:
 	var home_view = app.current_view
 	t.eq(home_view.button_at(home_view._home_achievements_center()), "home_achievements", "home achievements circle button hit")
 	t.check(absf(home_view._home_achievements_center().x - home_view._header_levels_center().x) < 0.01, "home achievements icon aligns under Levels top icon")
-	t.check(home_view._home_achievements_center().x < home_view._home_help_center().x, "home achievements icon sits left of help button")
-	t.check(absf(home_view._home_achievements_center().y - home_view._home_help_center().y) < 0.01, "home achievements icon shares help row height")
+	t.check(home_view._home_achievements_center().x < home_view._home_soundtrack_center().x, "home achievements icon sits left of music button")
+	t.check(absf(home_view._home_achievements_center().y - home_view._home_soundtrack_center().y) < 0.01, "home achievements icon shares extras row height")
 	app.achievement_service.unlock("ach_smartass")
 	app.achievement_service.unlock("ach_cosmopolitan")
 	home_view._handle_pointer(home_view._home_achievements_center())
@@ -2154,6 +2156,141 @@ func _test_achievements_view() -> void:
 	t.check(app.achievements_view == null and home_view.is_processing(), "closing achievements restores home")
 	await _free_screen(app, true)
 	_cleanup_save_file(save_path)
+
+
+func _test_soundtrack_view() -> void:
+	var base: String = "user://operator_ui_soundtrack_%d" % OS.get_process_id()
+	var save_path: String = base + ".json"
+	_cleanup_save_file(save_path)
+	var track_paths: Array = []
+	for i in range(10):
+		var p: String = "%s_%d.wav" % [base, i]
+		_cleanup_save_file(p)
+		var f: FileAccess = FileAccess.open(ProjectSettings.globalize_path(p), FileAccess.WRITE)
+		f.store_buffer(TestWav.tone_bytes(0.35, 300.0 + float(i) * 35.0))
+		f.close()
+		track_paths.append(p)
+	var store = load("res://src/app/save_store.gd").new(save_path)
+	store.load_save()
+	var audio = load("res://src/app/audio_service.gd").new()
+	root.add_child(audio)
+	await process_frame
+	audio.configure(100, 100, store)
+	audio.set_music_tracks(track_paths)
+	await process_frame
+	await process_frame
+	var view = SoundtrackView.new()
+	root.add_child(view)
+	view.size = Vector2(720, 1280)
+	view.bind_soundtrack(audio, null, null, store, null)
+	await process_frame
+	await process_frame
+	t.eq(view.track_count(), 10, "Soundtracker lists all cached tracks")
+	t.eq(I18n.t(UiText.SOUNDTRACK_TITLE), "The Ultimate Soundtracker", "Soundtracker page title")
+	t.eq(view.button_at(view._header_vault_center()), "vault", "soundtrack top menu has Vault")
+	t.eq(view.button_at(view._header_levels_center()), "levels", "soundtrack top menu has Levels")
+	t.eq(view.button_at(view._header_flag_center()), "language", "soundtrack top menu has flag")
+	t.eq(view.button_at(view._header_about_center()), "about", "soundtrack top menu has About")
+	t.eq(view.button_at(view._header_settings_center()), "settings", "soundtrack top menu has Settings")
+	var levels_emitted: Array = [false]
+	view.levels_requested.connect(func() -> void: levels_emitted[0] = true)
+	view._handle_pointer(view._header_levels_center())
+	t.check(bool(levels_emitted[0]), "soundtrack Levels menu emits navigation")
+	var m: Dictionary = view._metrics()
+	var player: Dictionary = m["player_layout"]
+	var controls: Dictionary = player["controls"]
+	for key in ["prev", "play_pause", "restart", "next"]:
+		t.eq(view.button_at((controls[key] as Rect2).get_center()), "soundtrack_" + str(key), "transport button %s hit" % key)
+	var eq: Dictionary = m["eq_layout"]
+	t.eq(view.button_at((eq["toggle_rect"] as Rect2).get_center()), "eq_toggle", "EQ on/off button hit")
+	var presets: Dictionary = eq["presets"]
+	t.eq(view.button_at((presets["jazz"] as Rect2).get_center()), "preset:jazz", "Jazz preset button hit")
+	var counts_before: Dictionary = store.get_music_play_counts()
+	view._handle_pointer((presets["jazz"] as Rect2).get_center())
+	t.check(audio.eq_enabled() and audio.eq_preset() == "jazz", "tapping Jazz enables and selects preset")
+	view._handle_pointer((eq["toggle_rect"] as Rect2).get_center())
+	t.check(not audio.eq_enabled(), "EQ toggle turns off")
+	view._handle_pointer((eq["toggle_rect"] as Rect2).get_center())
+	t.check(audio.eq_enabled(), "EQ toggle turns back on")
+	view._handle_pointer((controls["play_pause"] as Rect2).get_center())
+	t.check(audio.is_music_paused(), "play/pause button pauses music")
+	view._handle_pointer((controls["play_pause"] as Rect2).get_center())
+	t.check(not audio.is_music_paused(), "play/pause button resumes music")
+	view._handle_pointer((controls["next"] as Rect2).get_center())
+	var after_next: int = audio.current_music_track_index()
+	view._handle_pointer((controls["prev"] as Rect2).get_center())
+	t.check(audio.current_music_track_index() != after_next, "previous steps back to a different track")
+	view._handle_pointer((controls["restart"] as Rect2).get_center())
+	t.check(audio.music_playback_position() < 0.5, "restart starts current track near beginning")
+	t.eq(store.get_music_play_counts(), counts_before, "Soundtracker transport does not change played counts")
+	t.check(view.max_scroll() > 0.0, "playlist is scrollable with many tracks")
+	var list_rect: Rect2 = m["list_rect"]
+	var pl: Dictionary = m["playlist_layout"]
+	var first_point: Vector2 = list_rect.position + Vector2(list_rect.size.x * 0.5, float(pl["row_h"]) * 0.5)
+	t.eq(view.button_at(first_point), "track:0", "playlist row tap hit")
+	view._handle_pointer(first_point)
+	t.eq(audio.current_music_track_index(), 0, "tapping playlist row plays that track")
+	t.eq(store.get_music_play_counts(), counts_before, "playlist tap does not change played counts")
+	view.scroll_by(120.0)
+	t.check(view.scroll_offset > 0.0, "playlist scrolls")
+	view.scroll_by(-100000.0)
+	t.eq(view.scroll_offset, 0.0, "playlist scroll clamps at top")
+	var upper_point := Vector2(m["eq_rect"].get_center().x, m["eq_rect"].get_center().y)
+	view._begin_scroll_press(upper_point, 1.0)
+	view._update_scroll_drag(upper_point + Vector2(0.0, -90.0), 1.02)
+	view._update_scroll_drag(upper_point + Vector2(0.0, -180.0), 1.04)
+	view._end_scroll_press(upper_point + Vector2(0.0, -180.0), 1.06)
+	t.eq(view.scroll_offset, 0.0, "drag starting on upper decks does not scroll playlist")
+	t.check(not view._scroll_kinetics.active, "upper-deck drag does not start playlist inertia")
+	var playlist_rect: Rect2 = m["playlist_rect"]
+	var playlist_header_point := Vector2(
+		playlist_rect.get_center().x,
+		playlist_rect.position.y + float(pl["header_h"]) * 0.5
+	)
+	view._begin_scroll_press(playlist_header_point, 1.1)
+	view._update_scroll_drag(playlist_header_point + Vector2(0.0, -90.0), 1.12)
+	view._end_scroll_press(playlist_header_point + Vector2(0.0, -90.0), 1.13)
+	t.eq(view.scroll_offset, 0.0, "drag starting on playlist header does not scroll playlist")
+	var drag_start := Vector2(list_rect.get_center().x, list_rect.position.y + list_rect.size.y * 0.65)
+	view._begin_scroll_press(drag_start, 2.0)
+	view._update_scroll_drag(drag_start + Vector2(0.0, -90.0), 2.02)
+	view._update_scroll_drag(drag_start + Vector2(0.0, -180.0), 2.04)
+	view._end_scroll_press(drag_start + Vector2(0.0, -180.0), 2.06)
+	t.check(view.scroll_offset > 0.0, "drag inside playlist viewport scrolls")
+	t.check(view._scroll_kinetics.active, "playlist drag release starts inertia")
+	view.set_scroll_offset(0.0)
+	# Empty state and live track-list changes.
+	audio.set_music_tracks([])
+	await process_frame
+	t.eq(view.track_count(), 0, "empty track list clears playlist")
+	t.eq(view.max_scroll(), 0.0, "empty playlist has no scroll")
+	view.queue_free()
+	audio.queue_free()
+	await process_frame
+	for p_cleanup in track_paths:
+		_cleanup_save_file(str(p_cleanup))
+	_cleanup_save_file(save_path)
+
+	# Home placement and overlay lifecycle in the app shell.
+	var app_save: String = "user://operator_ui_soundtrack_app_%d.json" % OS.get_process_id()
+	_cleanup_save_file(app_save)
+	var app = await _spawn_app(app_save, "free", true)
+	var home_view = app.current_view
+	t.eq(home_view.button_at(home_view._home_soundtrack_center()), "home_soundtrack", "home music circle button hit")
+	t.check(absf(home_view._home_soundtrack_center().x - home_view.size.x * 0.5) < 0.01, "home music button centered")
+	t.check(absf(home_view._home_soundtrack_center().y - home_view._home_achievements_center().y) < 0.01, "home music shares extras row height")
+	t.check(absf(home_view._home_help_center().x - home_view.size.x * 0.5) < 0.01, "home help remains centered below extras")
+	t.check(home_view._home_help_center().y > home_view._home_soundtrack_center().y + home_view._home_help_radius(), "home help sits one row below extras")
+	home_view._handle_pointer(home_view._home_soundtrack_center())
+	await process_frame
+	t.check(app.soundtrack_view != null, "home music button opens soundtrack overlay")
+	t.check(not home_view.is_processing(), "home processing paused under soundtrack overlay")
+	app._close_soundtrack()
+	await process_frame
+	t.check(app.soundtrack_view == null and home_view.is_processing(), "closing soundtrack restores home")
+	I18n.apply_language("en")
+	await _free_screen(app, true)
+	_cleanup_save_file(app_save)
 
 
 func _test_level_select_and_progression() -> void:

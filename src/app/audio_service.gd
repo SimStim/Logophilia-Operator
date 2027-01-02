@@ -7,12 +7,23 @@ extends Node
 ## between tracks. Audio never gates gameplay or input.
 
 const AudioSettings = preload("res://src/app/audio_settings.gd")
+const MusicEqPresets = preload("res://src/app/music_eq_presets.gd")
+const MusicMetadata = preload("res://src/app/music_metadata.gd")
 
 signal music_started(track_title: String)
+signal music_tracks_changed
+signal music_playback_changed
 
 const SAMPLE_RATE: int = 22050
 const SFX_PLAYERS: int = 3
 const MUSIC_GAP_SECONDS: float = 3.0
+const MUSIC_BUS_NAME: String = "Music"
+const EQUALIZER_EFFECT_NAME: String = "SoundtrackerEQ10"
+const SPECTRUM_EFFECT_NAME: String = "SoundtrackerSpectrum"
+const SPECTRUM_FFT_SIZE: int = 2 # FftSize enum index: 256, 512, 1024, 2048, 4096
+const SPECTRUM_BUFFER_LENGTH: float = 0.2
+const EQ_ENABLED_SETTING_KEY: String = "musicEqEnabled"
+const EQ_PRESET_SETTING_KEY: String = "musicEqPreset"
 
 var sound_volume: int = AudioSettings.DEFAULT_SOUND_VOLUME
 var music_volume: int = AudioSettings.DEFAULT_MUSIC_VOLUME
@@ -33,6 +44,16 @@ var _music_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _save_store: RefCounted = null
 var _local_music_counts: Dictionary = {}
 var _music_tracks: Array[String] = []
+var _music_bus_index: int = -1
+var _music_eq_effect_index: int = -1
+var _music_spectrum_effect_index: int = -1
+var _music_eq: AudioEffectEQ10 = null
+var _music_spectrum: AudioEffectSpectrumAnalyzer = null
+var _music_paused: bool = false
+var _music_pause_position: float = 0.0
+var _eq_enabled: bool = false
+var _eq_preset: String = MusicEqPresets.DEFAULT_PRESET
+var _metadata_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -41,18 +62,56 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		_sfx_players.append(p)
+	_setup_music_bus()
 	_music_player = AudioStreamPlayer.new()
-	_music_player.bus = "Master"
+	_music_player.bus = MUSIC_BUS_NAME
 	_music_player.volume_db = 0.0
 	_music_player.finished.connect(_on_music_finished)
 	add_child(_music_player)
 	_music_rng.randomize()
 	set_process(true)
 	_apply_sfx_volume()
+	_apply_eq_state()
+
+
+func _setup_music_bus() -> void:
+	_music_bus_index = AudioServer.get_bus_index(MUSIC_BUS_NAME)
+	if _music_bus_index < 0:
+		AudioServer.add_bus()
+		_music_bus_index = AudioServer.get_bus_count() - 1
+		AudioServer.set_bus_name(_music_bus_index, MUSIC_BUS_NAME)
+		AudioServer.set_bus_send(_music_bus_index, "Master")
+	for i in range(AudioServer.get_bus_effect_count(_music_bus_index)):
+		var effect: AudioEffect = AudioServer.get_bus_effect(_music_bus_index, i)
+		if effect is AudioEffectEQ10:
+			_music_eq = effect as AudioEffectEQ10
+			_music_eq_effect_index = i
+		elif effect is AudioEffectSpectrumAnalyzer:
+			_music_spectrum = effect as AudioEffectSpectrumAnalyzer
+			_music_spectrum_effect_index = i
+	if _music_eq == null:
+		var eq := AudioEffectEQ10.new()
+		eq.resource_name = EQUALIZER_EFFECT_NAME
+		AudioServer.add_bus_effect(_music_bus_index, eq)
+		_music_eq_effect_index = AudioServer.get_bus_effect_count(_music_bus_index) - 1
+		_music_eq = eq
+	if _music_spectrum == null:
+		var analyzer := AudioEffectSpectrumAnalyzer.new()
+		analyzer.resource_name = SPECTRUM_EFFECT_NAME
+		analyzer.fft_size = SPECTRUM_FFT_SIZE
+		analyzer.buffer_length = SPECTRUM_BUFFER_LENGTH
+		AudioServer.add_bus_effect(_music_bus_index, analyzer)
+		_music_spectrum_effect_index = AudioServer.get_bus_effect_count(_music_bus_index) - 1
+		_music_spectrum = analyzer
+	else:
+		_music_spectrum.fft_size = SPECTRUM_FFT_SIZE
+		_music_spectrum.buffer_length = SPECTRUM_BUFFER_LENGTH
 
 
 func _process(delta: float) -> void:
 	if not _music_configured or _music_player == null or music_volume <= 0:
+		return
+	if _music_paused:
 		return
 	if _music_between_tracks:
 		_music_gap_remaining = maxf(0.0, _music_gap_remaining - delta)
@@ -77,7 +136,7 @@ func _process(delta: float) -> void:
 
 
 func _on_music_finished() -> void:
-	if music_volume <= 0:
+	if music_volume <= 0 or _music_paused:
 		return
 	_begin_music_gap()
 
@@ -94,8 +153,12 @@ func configure(sound_percent: int, music_percent: int, p_save_store: RefCounted 
 	music_volume = AudioSettings.normalize_volume(music_percent, AudioSettings.DEFAULT_MUSIC_VOLUME)
 	if p_save_store != null:
 		_save_store = p_save_store
+		var settings: Dictionary = p_save_store.get_settings() if p_save_store.has_method("get_settings") else {}
+		_eq_enabled = bool(settings.get(EQ_ENABLED_SETTING_KEY, false))
+		_eq_preset = MusicEqPresets.normalize_preset(str(settings.get(EQ_PRESET_SETTING_KEY, MusicEqPresets.DEFAULT_PRESET)))
 	_music_configured = true
 	_apply_sfx_volume()
+	_apply_eq_state()
 	_apply_music_state()
 
 
@@ -119,6 +182,8 @@ func _apply_music_state() -> void:
 	if _music_player == null:
 		return
 	if music_volume <= 0:
+		_music_paused = false
+		_music_player.stream_paused = false
 		if _music_player.playing:
 			_music_player.stop()
 		if _music_track_index >= 0 and not _music_between_tracks and _music_player.stream != null:
@@ -126,6 +191,9 @@ func _apply_music_state() -> void:
 		return
 	_music_player.volume_db = AudioSettings.percent_to_db(music_volume)
 	if not _music_configured:
+		return
+	if _music_paused:
+		_music_player.stream_paused = true
 		return
 	if _music_between_tracks:
 		return
@@ -173,7 +241,250 @@ func current_playing_music_title() -> String:
 		return ""
 	if _music_between_tracks or music_volume <= 0 or _music_zero_stopped:
 		return ""
+	if _music_paused or _music_player.stream_paused:
+		return ""
 	return current_music_track_title()
+
+
+func is_music_paused() -> bool:
+	return _music_paused
+
+
+func is_music_playing() -> bool:
+	if _music_player == null or not _music_player.playing:
+		return false
+	if _music_paused or _music_player.stream_paused:
+		return false
+	if _music_between_tracks or _music_zero_stopped or music_volume <= 0:
+		return false
+	return true
+
+
+func music_playback_position() -> float:
+	if _music_player == null or _music_player.stream == null:
+		return 0.0
+	if _music_paused:
+		return maxf(0.0, _music_pause_position)
+	return maxf(0.0, _music_player.get_playback_position())
+
+
+func music_stream_length() -> float:
+	if _music_player != null and _music_player.stream != null:
+		return maxf(0.0, _music_player.stream.get_length())
+	var meta: Dictionary = music_track_metadata(_music_track_index)
+	return float(meta.get("duration", 0.0))
+
+
+func music_track_metadata(index: int) -> Dictionary:
+	var path: String = music_track_path_at(index)
+	if path == "":
+		return {}
+	if not _metadata_cache.has(path):
+		_metadata_cache[path] = MusicMetadata.describe(path)
+	var info: Dictionary = (_metadata_cache[path] as Dictionary).duplicate(true)
+	info["title"] = music_track_title_at(index)
+	if index == _music_track_index and _music_player != null and _music_player.stream != null:
+		var live_length: float = _music_player.stream.get_length()
+		if live_length > 0.0:
+			info["duration"] = live_length
+	return info
+
+
+func invalidate_music_metadata(path: String = "") -> void:
+	if path == "":
+		_metadata_cache.clear()
+	else:
+		_metadata_cache.erase(path)
+
+
+func eq_presets() -> Array[String]:
+	return MusicEqPresets.PRESET_ORDER.duplicate()
+
+
+func eq_bands_hz() -> Array[float]:
+	return MusicEqPresets.BANDS_HZ.duplicate()
+
+
+func eq_enabled() -> bool:
+	return _eq_enabled
+
+
+func eq_preset() -> String:
+	return _eq_preset
+
+
+func eq_display_gains_db() -> Array[float]:
+	return MusicEqPresets.gains_for_preset(_eq_preset)
+
+
+func eq_applied_gains_db() -> Array[float]:
+	if not _eq_enabled:
+		return MusicEqPresets.flat_gains()
+	return MusicEqPresets.gains_for_preset(_eq_preset)
+
+
+func set_eq_enabled(enabled: bool) -> bool:
+	if _eq_enabled == enabled:
+		return true
+	_eq_enabled = enabled
+	_apply_eq_state()
+	_persist_eq_setting(EQ_ENABLED_SETTING_KEY, enabled)
+	music_playback_changed.emit()
+	return true
+
+
+func toggle_eq_enabled() -> bool:
+	return set_eq_enabled(not _eq_enabled)
+
+
+func select_eq_preset(preset_key: String) -> bool:
+	if not MusicEqPresets.has_preset(preset_key):
+		return false
+	_eq_preset = preset_key
+	_eq_enabled = true
+	_apply_eq_state()
+	_persist_eq_setting(EQ_PRESET_SETTING_KEY, preset_key)
+	_persist_eq_setting(EQ_ENABLED_SETTING_KEY, true)
+	music_playback_changed.emit()
+	return true
+
+
+func _persist_eq_setting(key: String, value: Variant) -> void:
+	if _save_store != null and _save_store.has_method("set_setting"):
+		_save_store.set_setting(key, value)
+
+
+func _apply_eq_state() -> void:
+	if _music_eq == null:
+		return
+	var gains: Array[float] = eq_applied_gains_db()
+	var band_count: int = _music_eq.get_band_count()
+	for i in range(band_count):
+		var value: float = gains[i] if i < gains.size() else 0.0
+		_music_eq.set_band_gain_db(i, value)
+	if _music_bus_index >= 0 and _music_eq_effect_index >= 0:
+		AudioServer.set_bus_effect_enabled(_music_bus_index, _music_eq_effect_index, _eq_enabled)
+
+
+func spectrum_band_magnitudes(count: int = 18, min_hz: float = 40.0, max_hz: float = 16000.0) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var bands: int = maxi(1, count)
+	out.resize(bands)
+	out.fill(0.0)
+	if _music_bus_index < 0 or _music_spectrum_effect_index < 0 or _music_player == null:
+		return out
+	if not _music_player.playing or _music_paused or _music_player.stream_paused:
+		return out
+	if _music_between_tracks or _music_zero_stopped or music_volume <= 0:
+		return out
+	var raw_instance: Variant = AudioServer.get_bus_effect_instance(_music_bus_index, _music_spectrum_effect_index)
+	if not (raw_instance is AudioEffectSpectrumAnalyzerInstance):
+		return out
+	var analyzer: AudioEffectSpectrumAnalyzerInstance = raw_instance as AudioEffectSpectrumAnalyzerInstance
+	var lo_hz: float = maxf(1.0, min_hz)
+	var hi_hz: float = maxf(lo_hz + 1.0, max_hz)
+	var ratio: float = hi_hz / lo_hz
+	for i in range(bands):
+		var f0: float = lo_hz * pow(ratio, float(i) / float(bands))
+		var f1: float = lo_hz * pow(ratio, float(i + 1) / float(bands))
+		var mag: Vector2 = analyzer.get_magnitude_for_frequency_range(
+			f0, f1, AudioEffectSpectrumAnalyzerInstance.MAGNITUDE_AVERAGE
+		)
+		var raw: float = (mag.x + mag.y) * 0.5
+		out[i] = clampf(pow(maxf(raw, 0.0), 0.28) * 1.15, 0.0, 1.0)
+	return out
+
+
+func play_music_track_index(index: int, record_play: bool = false) -> bool:
+	if _music_player == null or index < 0 or index >= _music_tracks.size():
+		return false
+	var stream: AudioStream = _load_music_stream(music_track_path_at(index))
+	if stream == null:
+		return false
+	_make_non_looping(stream)
+	_music_track_index = index
+	_music_between_tracks = false
+	_music_gap_remaining = 0.0
+	_music_zero_stopped = false
+	_music_paused = false
+	_music_pause_position = 0.0
+	_music_player.stream_paused = false
+	if _music_player.playing:
+		_music_player.stop()
+	_music_player.stream = stream
+	_music_player.volume_db = AudioSettings.percent_to_db(music_volume)
+	if music_volume > 0:
+		_music_player.play()
+		_music_start_grace = 0.5
+		if record_play:
+			_record_music_play(music_track_id_at(index))
+		music_started.emit(music_track_title_at(index))
+	music_playback_changed.emit()
+	return true
+
+
+func toggle_music_pause() -> bool:
+	if _music_player == null or _music_player.stream == null:
+		return false
+	if _music_paused:
+		_music_paused = false
+		_music_player.stream_paused = false
+		if not _music_player.playing and music_volume > 0:
+			_music_player.play()
+			_music_player.seek(_music_pause_position)
+			_music_start_grace = 0.5
+		music_playback_changed.emit()
+		return true
+	if not _music_player.playing or _music_between_tracks:
+		return false
+	_music_pause_position = _music_player.get_playback_position()
+	_music_paused = true
+	_music_player.stream_paused = true
+	music_playback_changed.emit()
+	return true
+
+
+func restart_current_music_track() -> bool:
+	if _music_player == null or _music_tracks.is_empty():
+		return false
+	if _music_track_index < 0:
+		return play_music_track_index(0, false)
+	if _music_player.stream == null:
+		return play_music_track_index(_music_track_index, false)
+	_music_paused = false
+	_music_pause_position = 0.0
+	_music_between_tracks = false
+	_music_gap_remaining = 0.0
+	_music_zero_stopped = false
+	_music_player.stream_paused = false
+	_music_player.stop()
+	_music_player.volume_db = AudioSettings.percent_to_db(music_volume)
+	if music_volume > 0:
+		_music_player.play()
+		_music_start_grace = 0.5
+		music_started.emit(current_music_track_title())
+	music_playback_changed.emit()
+	return true
+
+
+func previous_music_track() -> bool:
+	if _music_player == null or _music_tracks.is_empty():
+		return false
+	var index: int = 0
+	if _music_track_index > 0:
+		index = _music_track_index - 1
+	elif _music_track_index == 0:
+		index = _music_tracks.size() - 1
+	return play_music_track_index(index, false)
+
+
+func next_playlist_music_track() -> bool:
+	if _music_player == null or _music_tracks.is_empty():
+		return false
+	var index: int = 0
+	if _music_track_index >= 0:
+		index = (_music_track_index + 1) % _music_tracks.size()
+	return play_music_track_index(index, false)
 
 
 func next_music_track() -> bool:
@@ -191,25 +502,40 @@ func set_music_tracks(paths: Array) -> void:
 		if p != "" and not normalized.has(p):
 			normalized.append(p)
 	var playing_id: String = current_music_track_id()
+	var changed: bool = normalized != _music_tracks
 	_music_tracks = normalized
+	if changed:
+		_metadata_cache.clear()
 	if _music_tracks.is_empty():
 		if _music_player != null and _music_player.playing:
 			_music_player.stop()
 		_music_track_index = -1
 		_music_between_tracks = false
 		_music_zero_stopped = false
+		_music_paused = false
+		if _music_player != null:
+			_music_player.stream_paused = false
+		if changed:
+			music_tracks_changed.emit()
 		return
 	if playing_id != "":
 		for i in range(_music_tracks.size()):
 			if music_track_id_at(i) == playing_id:
 				_music_track_index = i
+				if changed:
+					music_tracks_changed.emit()
 				return
 	_music_track_index = -1
 	_music_between_tracks = false
 	_music_gap_remaining = 0.0
 	_music_zero_stopped = false
-	if _music_player != null and _music_player.playing:
-		_music_player.stop()
+	_music_paused = false
+	if _music_player != null:
+		_music_player.stream_paused = false
+		if _music_player.playing:
+			_music_player.stop()
+	if changed:
+		music_tracks_changed.emit()
 	if _music_configured and music_volume > 0:
 		_start_next_music_track()
 
@@ -217,10 +543,13 @@ func set_music_tracks(paths: Array) -> void:
 func add_music_track(path: String) -> int:
 	if path == "":
 		return -1
+	_metadata_cache.erase(path)
 	for i in range(_music_tracks.size()):
 		if _music_tracks[i] == path:
+			music_tracks_changed.emit()
 			return i
 	_music_tracks.append(path)
+	music_tracks_changed.emit()
 	return _music_tracks.size() - 1
 
 
@@ -238,6 +567,9 @@ func play_track_immediately(path: String, track_id: String = "") -> bool:
 	_music_between_tracks = false
 	_music_gap_remaining = 0.0
 	_music_zero_stopped = false
+	_music_paused = false
+	_music_pause_position = 0.0
+	_music_player.stream_paused = false
 	if _music_player.playing:
 		_music_player.stop()
 	_music_player.stream = stream
@@ -248,6 +580,7 @@ func play_track_immediately(path: String, track_id: String = "") -> bool:
 		var play_id: String = track_id if track_id != "" else music_track_id_at(index)
 		_record_music_play(play_id)
 		music_started.emit(music_track_title_at(index))
+	music_playback_changed.emit()
 	return true
 
 
@@ -342,12 +675,16 @@ func _start_next_music_track() -> void:
 	_music_between_tracks = false
 	_music_gap_remaining = 0.0
 	_music_zero_stopped = false
+	_music_paused = false
+	_music_pause_position = 0.0
+	_music_player.stream_paused = false
 	_music_player.stream = stream
 	_music_player.volume_db = AudioSettings.percent_to_db(music_volume)
 	_music_player.play()
 	_music_start_grace = 0.5
 	_record_music_play(music_track_id_at(index))
 	music_started.emit(music_track_title_at(index))
+	music_playback_changed.emit()
 
 
 func play_cue(cue_name: String, variation: int = 0) -> void:

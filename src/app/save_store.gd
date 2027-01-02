@@ -12,6 +12,7 @@ extends RefCounted
 const AudioSettings = preload("res://src/app/audio_settings.gd")
 const FontScale = preload("res://src/app/font_scale.gd")
 const I18n = preload("res://src/app/i18n.gd")
+const MusicEqPresets = preload("res://src/app/music_eq_presets.gd")
 
 const SAVE_VERSION: int = 3
 const DEFAULT_PATH: String = "user://save.json"
@@ -24,6 +25,8 @@ const THEME_VALUES: Array[String] = ["system", "light", "dark", "c64", "zx"]
 const DEFAULT_THEME: String = "system"
 const LANGUAGE_SETTING_KEY: String = I18n.LANGUAGE_SETTING_KEY
 const DEFAULT_LANGUAGE: String = I18n.DEFAULT_LANGUAGE
+const MUSIC_EQ_ENABLED_SETTING_KEY: String = "musicEqEnabled"
+const MUSIC_EQ_PRESET_SETTING_KEY: String = "musicEqPreset"
 
 var path: String = DEFAULT_PATH
 var timestamp_provider: Callable = Callable()
@@ -78,6 +81,8 @@ func _clean_data() -> Dictionary:
 			"fontScale": FontScale.DEFAULT_VALUE,
 			"theme": DEFAULT_THEME,
 			"language": DEFAULT_LANGUAGE,
+			"musicEqEnabled": false,
+			"musicEqPreset": MusicEqPresets.DEFAULT_PRESET,
 		},
 		"levels": {},
 		"musicPlayCounts": {},
@@ -141,6 +146,15 @@ func _migrate(raw: Dictionary) -> Dictionary:
 			out["settings"][LANGUAGE_SETTING_KEY] = str(raw_language)
 		else:
 			out["settings"][LANGUAGE_SETTING_KEY] = DEFAULT_LANGUAGE
+		if s.has(MUSIC_EQ_ENABLED_SETTING_KEY):
+			out["settings"][MUSIC_EQ_ENABLED_SETTING_KEY] = bool(s[MUSIC_EQ_ENABLED_SETTING_KEY])
+		else:
+			out["settings"][MUSIC_EQ_ENABLED_SETTING_KEY] = false
+		var raw_eq_preset: Variant = s.get(MUSIC_EQ_PRESET_SETTING_KEY, MusicEqPresets.DEFAULT_PRESET)
+		if typeof(raw_eq_preset) == TYPE_STRING and MusicEqPresets.has_preset(str(raw_eq_preset)):
+			out["settings"][MUSIC_EQ_PRESET_SETTING_KEY] = str(raw_eq_preset)
+		else:
+			out["settings"][MUSIC_EQ_PRESET_SETTING_KEY] = MusicEqPresets.DEFAULT_PRESET
 
 	# Keys are canonical gameplay content hashes. Legacy saveVersion 1 keys
 	# (level ids) are preserved untouched as inert orphan records: the game
@@ -302,6 +316,20 @@ func set_setting(key: String, value: Variant) -> bool:
 		if str(s.get(LANGUAGE_SETTING_KEY, DEFAULT_LANGUAGE)) == language_value:
 			return true
 		s[LANGUAGE_SETTING_KEY] = language_value
+		return save()
+	if key == MUSIC_EQ_ENABLED_SETTING_KEY:
+		var eq_enabled: bool = bool(value)
+		if bool(s.get(MUSIC_EQ_ENABLED_SETTING_KEY, false)) == eq_enabled:
+			return true
+		s[MUSIC_EQ_ENABLED_SETTING_KEY] = eq_enabled
+		return save()
+	if key == MUSIC_EQ_PRESET_SETTING_KEY:
+		var preset_value: String = str(value)
+		if not MusicEqPresets.has_preset(preset_value):
+			return false
+		if str(s.get(MUSIC_EQ_PRESET_SETTING_KEY, MusicEqPresets.DEFAULT_PRESET)) == preset_value:
+			return true
+		s[MUSIC_EQ_PRESET_SETTING_KEY] = preset_value
 		return save()
 	if not SETTING_KEYS.has(key):
 		return false

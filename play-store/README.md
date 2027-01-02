@@ -66,8 +66,10 @@ series to choose from:
 
 ## Screenshots show
 
-- Home with Frank and the three circle buttons (achievements, help,
-  leaderboards).
+- Home with Frank and the circle buttons (Achievements, Soundtracker music note,
+  Leaderboards on the extras row; Help centered on the row below). The existing
+  screenshots predate the Soundtracker/Home-row update; re-capture before final
+  release if desired.
 - Legendary gameplay with the Better Call Frank billboard and the CRT garage.
 - The legendary tier in the level explorer with the Font Awesome manuscript
   and car icons, stars-only tier tabs and populated scores.

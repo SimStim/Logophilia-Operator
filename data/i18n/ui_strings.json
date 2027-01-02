@@ -439,6 +439,66 @@
       "de": "Auto-Auflösen",
       "es": "Auto-resolver",
       "pt": "Auto-resolver"
+    },
+    "soundtrack.title": {
+      "en": "The Ultimate Soundtracker",
+      "de": "Der ultimative Soundtracker",
+      "es": "El soundtracker definitivo",
+      "pt": "O soundtracker definitivo"
+    },
+    "soundtrack.player": {
+      "en": "PLAYER",
+      "de": "SPIELER",
+      "es": "REPRODUCTOR",
+      "pt": "REPRODUTOR"
+    },
+    "soundtrack.equalizer": {
+      "en": "EQUALIZER",
+      "de": "EQUALIZER",
+      "es": "ECUALIZADOR",
+      "pt": "EQUALIZADOR"
+    },
+    "soundtrack.playlist": {
+      "en": "PLAYLIST",
+      "de": "PLAYLIST",
+      "es": "LISTA",
+      "pt": "LISTA"
+    },
+    "soundtrack.empty": {
+      "en": "No music downloaded yet",
+      "de": "Noch keine Musik geladen",
+      "es": "Aún no hay música descargada",
+      "pt": "Ainda não há música baixada"
+    },
+    "soundtrack.eq": {
+      "en": "EQ",
+      "de": "EQ",
+      "es": "EQ",
+      "pt": "EQ"
+    },
+    "soundtrack.preset.rock": {
+      "en": "Rock",
+      "de": "Rock",
+      "es": "Rock",
+      "pt": "Rock"
+    },
+    "soundtrack.preset.pop": {
+      "en": "Pop",
+      "de": "Pop",
+      "es": "Pop",
+      "pt": "Pop"
+    },
+    "soundtrack.preset.jazz": {
+      "en": "Jazz",
+      "de": "Jazz",
+      "es": "Jazz",
+      "pt": "Jazz"
+    },
+    "soundtrack.preset.techno": {
+      "en": "Techno",
+      "de": "Techno",
+      "es": "Techno",
+      "pt": "Techno"
     }
   }
 }

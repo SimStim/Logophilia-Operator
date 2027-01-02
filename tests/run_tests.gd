@@ -20,6 +20,7 @@ const TEST_SCRIPTS: Array = [
 	preload("res://tests/test_progression.gd"),
 	preload("res://tests/test_pipeline.gd"),
 	preload("res://tests/test_music_sync.gd"),
+	preload("res://tests/test_soundtrack.gd"),
 	preload("res://tests/test_achievements.gd"),
 	preload("res://tests/test_leaderboards.gd"),
 ]

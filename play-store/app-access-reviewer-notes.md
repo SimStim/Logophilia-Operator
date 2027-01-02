@@ -18,18 +18,23 @@
 > 1. Launch the app. A short plain spinner may appear while availability and
 >    soundtrack metadata are checked; in the free edition an announcement modal
 >    may appear if the Logophilia API returns one (tap Close). Home shows Frank,
->    the app name and three circle buttons under "Press on Tape".
+>    the app name and three circle buttons on the extras row under "Press on
+>    Tape" (Achievements, Soundtracker music note, Leaderboards), with the "?"
+>    help button centered on the row below.
 > 2. Tap a level card in the level explorer to play. Choose an unblocked vehicle
 >    in the garage; it exits forward to a free parking bay (or waits in the
 >    approach lane if parking is full), fills with matching tourists and
 >    departs when full. Fill all vehicles to win. After 15 seconds without
 >    input, Auto Play on Idle demonstrates a level; tap the board to take over.
 >    Restart and Vault are in the top bar; Settings is the gear icon.
-> 3. Tap the left circle button on Home for Achievements, the middle "?" for
->    the three instruction pages, and the right trophy for Leaderboards. The
->    Leaderboards view has Free/Paid toggles and five stars-only tier tabs; it
->    reads Google Play Games rankings when signed in and falls back to the local
->    cumulative score when signed out or offline.
+> 3. Tap the left circle button on Home for Achievements, the centre music note
+>    for the Soundtracker music player/playlist, the right trophy for
+>    Leaderboards, and the "?" button on the row below for the three instruction
+>    pages. The Leaderboards view has Free/Paid toggles and five stars-only tier
+>    tabs; it reads Google Play Games rankings when signed in and falls back to
+>    the local cumulative score when signed out or offline. Soundtracker opens a
+>    retro three-deck player with a live spectrum, real EQ presets and a cached
+>    playlist; it is optional and does not affect play-count rotation.
 > 4. Open Settings (top-bar gear) to choose System, Light, Dark, C=64 or ZX
 >    Spectrum theme, adjust Sound/Music and Font size, and toggle Auto Play on
 >    Idle, Weather Effects and Auto-Resolve. The free edition's fresh-install
